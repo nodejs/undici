@@ -14,13 +14,13 @@ Uppercase environment variables are also supported: `HTTP_PROXY`, `HTTPS_PROXY`,
 
 Arguments:
 
-* **options** `EnvHttpProxyAgentOptions` (optional) - extends the `Agent` options.
+* **options** `EnvHttpProxyAgentOptions` (optional) - extends the `ProxyAgent` options, except `uri`.
 
 Returns: `EnvHttpProxyAgent`
 
 ### Parameter: `EnvHttpProxyAgentOptions`
 
-Extends: [`AgentOptions`](Agent.md#parameter-agentoptions)
+Extends: [`ProxyAgentOptions`](ProxyAgent.md#parameter-proxyagentoptions), except `uri`
 
 * **httpProxy** `string` (optional) - When set, it will override the `HTTP_PROXY` environment variable.
 * **httpsProxy** `string` (optional) - When set, it will override the `HTTPS_PROXY` environment variable.

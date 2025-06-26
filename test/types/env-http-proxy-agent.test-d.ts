@@ -1,9 +1,39 @@
 import { Duplex, Readable, Writable } from 'stream'
-import { expectAssignable } from 'tsd'
-import { EnvHttpProxyAgent, setGlobalDispatcher, getGlobalDispatcher, Dispatcher } from '../..'
+import { expectAssignable, expectNotAssignable } from 'tsd'
+import { URL } from 'url'
+import { EnvHttpProxyAgent, ProxyAgent, setGlobalDispatcher, getGlobalDispatcher, Dispatcher, Pool } from '../..'
 
 expectAssignable<EnvHttpProxyAgent>(new EnvHttpProxyAgent())
 expectAssignable<EnvHttpProxyAgent>(new EnvHttpProxyAgent({ httpProxy: 'http://localhost:8080', httpsProxy: 'http://localhost:8443', noProxy: 'localhost' }))
+
+// ProxyAgent options, except `uri`, are accepted
+expectAssignable<EnvHttpProxyAgent.Options>({ requestTls: { ca: [''], key: '', cert: '', servername: '', rejectUnauthorized: false } })
+expectAssignable<EnvHttpProxyAgent.Options>({ proxyTls: { ca: [''], key: '', cert: '', servername: '', rejectUnauthorized: false } })
+expectAssignable<EnvHttpProxyAgent.Options>({ auth: 'dXNlcjpwYXNz' })
+expectAssignable<EnvHttpProxyAgent.Options>({ headers: { 'x-custom': 'value' } })
+expectAssignable<EnvHttpProxyAgent.Options>({ proxyTunnel: false })
+expectAssignable<EnvHttpProxyAgent.Options>({ clientFactory: (origin: URL, opts: object) => new Pool(origin, opts) })
+expectAssignable<EnvHttpProxyAgent>(new EnvHttpProxyAgent({
+  httpProxy: 'http://localhost:8080',
+  httpsProxy: 'http://localhost:8443',
+  noProxy: 'localhost',
+  connections: 1,
+  connect: { rejectUnauthorized: false },
+  requestTls: { servername: '' },
+  proxyTls: { servername: '' },
+  token: 'Bearer token',
+  headers: { 'x-custom': 'value' }
+}))
+
+// `uri` is required by ProxyAgent but not accepted by EnvHttpProxyAgent,
+// which takes the proxy from httpProxy, httpsProxy or the environment
+expectNotAssignable<ProxyAgent.Options>({ token: 'Bearer token' })
+expectAssignable<EnvHttpProxyAgent.Options>({ token: 'Bearer token' })
+expectNotAssignable<EnvHttpProxyAgent.Options>({ uri: 'http://localhost:8080' })
+
+// the ProxyAgent options keep their types
+expectNotAssignable<EnvHttpProxyAgent.Options>({ requestTls: 'invalid' })
+expectNotAssignable<EnvHttpProxyAgent.Options>({ token: 1 })
 
 {
   const agent = new EnvHttpProxyAgent()
