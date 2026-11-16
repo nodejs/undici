@@ -2123,6 +2123,94 @@ describe('Cache Interceptor', () => {
     }
   })
 
+  test('304 revalidation refetches when a 304 adds both Vary and Cache-Control', async () => {
+    const storeSetups = [
+      { name: 'memory', create: () => new MemoryCacheStore(), close: () => {} }
+    ]
+
+    if (runtimeFeatures.has('sqlite')) {
+      storeSetups.push({
+        name: 'sqlite',
+        create: () => new SqliteCacheStore(),
+        close: store => store.close()
+      })
+    }
+
+    for (const { create, close } of storeSetups) {
+      const clock = FakeTimers.install({ toFake: ['Date'] })
+      const store = create()
+
+      let conditionalRequests = 0
+      let unconditionalRefetches = 0
+      const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
+        res.setHeader('date', new Date().toUTCString())
+
+        if (req.headers['if-none-match'] || req.headers['if-modified-since']) {
+          conditionalRequests++
+          res.statusCode = 304
+          res.setHeader('etag', '"v1"')
+          res.setHeader('vary', 'Authorization')
+          res.setHeader('cache-control', 'public, max-age=0, s-maxage=0')
+          res.end()
+          return
+        }
+
+        if (req.headers.authorization === 'Bearer Alice') {
+          res.setHeader('cache-control', 'public, max-age=0, s-maxage=0')
+          res.setHeader('etag', '"v1"')
+          res.setHeader('content-type', 'text/plain')
+          res.end('alice-secret')
+          return
+        }
+
+        unconditionalRefetches++
+        res.setHeader('cache-control', 'public, max-age=0, s-maxage=0')
+        res.setHeader('vary', 'Authorization')
+        res.setHeader('etag', '"v1"')
+        res.setHeader('content-type', 'text/plain')
+        res.end('bob-secret')
+      }).listen(0)
+
+      const client = new Client(`http://localhost:${server.address().port}`)
+        .compose(interceptors.cache({ store, type: 'shared' }))
+
+      try {
+        await once(server, 'listening')
+
+        {
+          const res = await client.request({
+            origin: 'localhost',
+            method: 'GET',
+            path: '/resource',
+            headers: { authorization: 'Bearer Alice' }
+          })
+          strictEqual(await res.body.text(), 'alice-secret')
+        }
+
+        // The 304 both adds a new Vary field and updates Cache-Control. The new
+        // Vary field must trigger an unconditional refetch rather than serving
+        // the body cached for the previous caller.
+        {
+          const res = await client.request({
+            origin: 'localhost',
+            method: 'GET',
+            path: '/resource',
+            headers: { authorization: 'Bearer Bob' }
+          })
+          strictEqual(await res.body.text(), 'bob-secret')
+        }
+
+        equal(conditionalRequests, 1)
+        equal(unconditionalRefetches, 1)
+      } finally {
+        await client.close()
+        close(store)
+        await new Promise(resolve => server.close(resolve))
+        clock.uninstall()
+      }
+    }
+  })
+
   test('304 stale-while-revalidate metadata that forbids reuse evicts the cached response', async () => {
     for (const testCase of [
       { name: 'no-store', headers: { 'cache-control': 'no-store' } },
