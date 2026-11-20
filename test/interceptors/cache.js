@@ -1893,6 +1893,8 @@ describe('Cache Interceptor', () => {
     for (const testCase of [
       { name: 'no-store', headers: { 'cache-control': 'no-store' } },
       { name: 'private', headers: { 'cache-control': 'private' } },
+      { name: 'qualified-private', headers: { 'cache-control': 'private="X-Account"' } },
+      { name: 'qualified-private-list', headers: { 'cache-control': 'public, max-age=60, private="X-Other, X-Account"' } },
       { name: 'set-cookie', headers: { 'set-cookie': 'session=secret' } },
       { name: 'vary-star', headers: { vary: '*' } },
       { name: 'malformed-vary', headers: { vary: 'cookie authorization' } }
@@ -1921,6 +1923,7 @@ describe('Cache Interceptor', () => {
         if (requestsToOrigin === 1) {
           res.setHeader('cache-control', 'public, max-age=1')
           res.setHeader('etag', '"cached"')
+          res.setHeader('x-account', 'cached')
           res.end('cached')
           return
         }
@@ -1955,6 +1958,7 @@ describe('Cache Interceptor', () => {
           const res = await client.request(request)
           equal(conditionalRequests, 1, testCase.name)
           equal(unconditionalRefetches, 1, testCase.name)
+          strictEqual(res.headers['x-account'], undefined, testCase.name)
           strictEqual(await res.body.text(), 'refetched', testCase.name)
         }
       } finally {
@@ -1962,6 +1966,71 @@ describe('Cache Interceptor', () => {
         await new Promise(resolve => server.close(resolve))
         clock.uninstall()
       }
+    }
+  })
+
+  test('304 synchronous revalidation does not replay a field marked private to another caller', async () => {
+    const clock = FakeTimers.install({
+      toFake: ['Date']
+    })
+
+    const requests = []
+    const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
+      const conditional = req.headers['if-none-match'] !== undefined
+      requests.push({ authorization: req.headers.authorization, conditional })
+      res.setHeader('date', new Date().toUTCString())
+
+      if (conditional) {
+        res.statusCode = 304
+        res.setHeader('etag', '"shared-v1"')
+        res.setHeader('cache-control', 'private="X-Account"')
+        res.end()
+        return
+      }
+
+      const user = req.headers.authorization.slice('Bearer '.length)
+      res.setHeader('cache-control', 'public, max-age=1')
+      res.setHeader('etag', '"shared-v1"')
+      res.setHeader('x-account', user)
+      res.end(`${user} body`)
+    }).listen(0)
+
+    const client = new Client(`http://localhost:${server.address().port}`)
+      .compose(interceptors.cache({ type: 'shared' }))
+
+    try {
+      await once(server, 'listening')
+
+      const request = user => ({
+        origin: 'localhost',
+        method: 'GET',
+        path: '/account',
+        headers: { authorization: `Bearer ${user}` }
+      })
+
+      {
+        const res = await client.request(request('alpha'))
+        strictEqual(res.headers['x-account'], 'alpha')
+        strictEqual(await res.body.text(), 'alpha body')
+      }
+
+      clock.tick(1500)
+
+      {
+        const res = await client.request(request('beta'))
+        strictEqual(res.headers['x-account'], 'beta')
+        strictEqual(await res.body.text(), 'beta body')
+      }
+
+      // The 304 for beta must be followed by an unconditional refetch.
+      equal(requests.length, 3)
+      equal(requests[1].conditional, true)
+      equal(requests[2].conditional, false)
+      equal(requests[2].authorization, 'Bearer beta')
+    } finally {
+      await client.close()
+      await new Promise(resolve => server.close(resolve))
+      clock.uninstall()
     }
   })
 
@@ -2207,6 +2276,80 @@ describe('Cache Interceptor', () => {
         await new Promise(resolve => server.close(resolve))
         clock.uninstall()
       }
+    }
+  })
+
+  test('304 stale-while-revalidate strips fields marked private from the refreshed entry', async () => {
+    const clock = FakeTimers.install({
+      toFake: ['Date']
+    })
+
+    let requestsToOrigin = 0
+    let conditionalRequests = 0
+    const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
+      requestsToOrigin++
+      res.setHeader('date', new Date().toUTCString())
+
+      if (req.headers['if-none-match']) {
+        conditionalRequests++
+        res.statusCode = 304
+        res.setHeader('etag', '"cached"')
+        res.setHeader('cache-control', 'public, max-age=60, private="X-Account, X-Session"')
+        res.end()
+        return
+      }
+
+      res.setHeader('cache-control', 'public, max-age=1, stale-while-revalidate=10')
+      res.setHeader('etag', '"cached"')
+      res.setHeader('x-account', 'alpha')
+      res.setHeader('x-session', 'alpha-session')
+      res.setHeader('x-public', 'shared')
+      res.end('cached')
+    }).listen(0)
+
+    const client = new Client(`http://localhost:${server.address().port}`)
+      .compose(interceptors.cache({ type: 'shared' }))
+
+    try {
+      await once(server, 'listening')
+
+      const request = {
+        origin: 'localhost',
+        method: 'GET',
+        path: '/'
+      }
+
+      {
+        const res = await client.request(request)
+        strictEqual(res.headers['x-account'], 'alpha')
+        strictEqual(await res.body.text(), 'cached')
+      }
+
+      clock.tick(1500)
+
+      // Served stale while the background revalidation runs.
+      {
+        const res = await client.request(request)
+        strictEqual(await res.body.text(), 'cached')
+      }
+
+      await sleep(100)
+      equal(conditionalRequests, 1)
+
+      // Served fresh from the refreshed entry, without the private fields.
+      {
+        const res = await client.request(request)
+        equal(requestsToOrigin, 2)
+        strictEqual(res.headers['x-account'], undefined)
+        strictEqual(res.headers['x-session'], undefined)
+        strictEqual(res.headers['x-public'], 'shared')
+        strictEqual(res.headers.warning, undefined)
+        strictEqual(await res.body.text(), 'cached')
+      }
+    } finally {
+      await client.close()
+      await new Promise(resolve => server.close(resolve))
+      clock.uninstall()
     }
   })
 
