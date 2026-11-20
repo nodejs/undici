@@ -2034,6 +2034,71 @@ describe('Cache Interceptor', () => {
     }
   })
 
+  test('304 synchronous revalidation does not replay a field marked no-cache to another caller', async () => {
+    const clock = FakeTimers.install({
+      toFake: ['Date']
+    })
+
+    const requests = []
+    const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
+      const conditional = req.headers['if-none-match'] !== undefined
+      requests.push({ authorization: req.headers.authorization, conditional })
+      res.setHeader('date', new Date().toUTCString())
+
+      if (conditional) {
+        res.statusCode = 304
+        res.setHeader('etag', '"shared-v1"')
+        res.setHeader('cache-control', 'no-cache="X-Account"')
+        res.end()
+        return
+      }
+
+      const user = req.headers.authorization.slice('Bearer '.length)
+      res.setHeader('cache-control', 'public, max-age=1')
+      res.setHeader('etag', '"shared-v1"')
+      res.setHeader('x-account', user)
+      res.end(`${user} body`)
+    }).listen(0)
+
+    const client = new Client(`http://localhost:${server.address().port}`)
+      .compose(interceptors.cache({ type: 'shared' }))
+
+    try {
+      await once(server, 'listening')
+
+      const request = user => ({
+        origin: 'localhost',
+        method: 'GET',
+        path: '/account',
+        headers: { authorization: `Bearer ${user}` }
+      })
+
+      {
+        const res = await client.request(request('alpha'))
+        strictEqual(res.headers['x-account'], 'alpha')
+        strictEqual(await res.body.text(), 'alpha body')
+      }
+
+      clock.tick(1500)
+
+      {
+        const res = await client.request(request('beta'))
+        strictEqual(res.headers['x-account'], 'beta')
+        strictEqual(await res.body.text(), 'beta body')
+      }
+
+      // The 304 for beta must be followed by an unconditional refetch.
+      equal(requests.length, 3)
+      equal(requests[1].conditional, true)
+      equal(requests[2].conditional, false)
+      equal(requests[2].authorization, 'Bearer beta')
+    } finally {
+      await client.close()
+      await new Promise(resolve => server.close(resolve))
+      clock.uninstall()
+    }
+  })
+
   test('304 synchronous revalidation refetches when Vary adds a request header', async () => {
     const clock = FakeTimers.install({
       toFake: ['Date']
