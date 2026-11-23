@@ -877,3 +877,17 @@ test('#3975 - keep event loop ticking', async t => {
   suite.ok(output.includes('UND_ERR_REQ_RETRY'))
   suite.ok(output.includes('RequestRetryError: Request failed'))
 })
+
+test('not crash when a truncated response is dumped and composed with retry (GHSA-pj2v-wx4q-45vc)', async t => {
+  const suite = tspl(t, { plan: 3 })
+
+  const res = spawnSync('node', ['./test/fixtures/interceptors/dump-retry-truncated.js'], {
+    stdio: 'pipe'
+  })
+
+  // The truncated response must not surface as an unhandled 'error' event on
+  // the internal Client that terminates the process.
+  suite.strictEqual(res.status, 0)
+  suite.ok(res.stdout.includes('process survived'))
+  suite.ok(!res.stderr.includes('Cannot destructure property'))
+})
