@@ -1685,3 +1685,93 @@ test('#3736 - Aborted Response (without consuming body)', async (t) => {
 
   await plan.completed
 })
+
+test('errorless body.destroy() on fully buffered response does not emit unhandled error', async (t) => {
+  const plan = tspl(t, { plan: 7 })
+
+  const sockets = []
+  const server = createServer((req, res) => {
+    sockets.push(req.socket)
+    res.end('hello world')
+  })
+
+  server.listen(0)
+  await EE.once(server, 'listening')
+
+  const client = new Client(`http://localhost:${server.address().port}`)
+  after(() => {
+    server.closeAllConnections?.()
+    server.close()
+  })
+  after(() => client.destroy())
+
+  let disconnected = false
+  client.on('disconnect', () => {
+    disconnected = true
+  })
+
+  const { statusCode, body } = await client.request({
+    path: '/',
+    method: 'GET'
+  })
+  plan.strictEqual(statusCode, 200)
+
+  // Wait for the response to be buffered without reading it.
+  if (!body._readableState.ended) {
+    await EE.once(client, 'drain')
+  }
+  plan.strictEqual(body._readableState.ended, true)
+  plan.strictEqual(body._readableState.endEmitted, false)
+
+  const closed = new Promise(resolve => body.on('close', resolve))
+  body.destroy()
+  await closed
+
+  plan.ok(body.errored instanceof errors.RequestAbortedError)
+  plan.strictEqual(disconnected, false)
+
+  const res2 = await client.request({ path: '/', method: 'GET' })
+  plan.strictEqual(await res2.body.text(), 'hello world')
+  plan.strictEqual(sockets[1], sockets[0])
+
+  await plan.completed
+})
+
+test('errorless body.destroy() on in-flight response does not add duplicate error listeners', async (t) => {
+  const plan = tspl(t, { plan: 3 })
+
+  const server = createServer((req, res) => {
+    res.writeHead(200)
+    res.write('partial')
+  })
+
+  server.listen(0)
+  await EE.once(server, 'listening')
+
+  const client = new Client(`http://localhost:${server.address().port}`)
+  const warnings = []
+  const onWarning = (warning) => warnings.push(warning)
+  process.on('warning', onWarning)
+  after(() => {
+    process.off('warning', onWarning)
+    server.closeAllConnections?.()
+    server.close()
+  })
+  after(() => client.destroy())
+
+  const { body } = await client.request({
+    path: '/',
+    method: 'GET'
+  })
+
+  body.setMaxListeners(1)
+  const closed = new Promise(resolve => body.on('close', resolve))
+  body.destroy()
+  await closed
+
+  plan.ok(body.errored instanceof errors.RequestAbortedError)
+  plan.strictEqual(body.listenerCount('error'), 0)
+  plan.strictEqual(warnings.filter(w => w.name === 'MaxListenersExceededWarning').length, 0)
+
+  await plan.completed
+})
