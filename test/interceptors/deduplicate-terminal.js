@@ -11,7 +11,9 @@ for (const errorCallbackThrows of [false, true]) {
     const callbackError = new Error('error callback failed')
     const controller = { aborted: false }
     const trailers = { checksum: 'value' }
+    let primaryController
     const handler = new DeduplicationHandler({
+      onRequestStart (controller) { primaryController = controller },
       onResponseEnd (receivedController, receivedTrailers) {
         events.push(['primary end', receivedController, receivedTrailers])
         throw endError
@@ -58,8 +60,8 @@ for (const errorCallbackThrows of [false, true]) {
     t.assert.strictEqual(handler.addWaitingHandler({}), false)
     t.assert.deepStrictEqual(events, [
       ['cleanup'],
-      ['primary end', controller, trailers],
-      ['primary error', controller, endError],
+      ['primary end', primaryController, trailers],
+      ['primary error', primaryController, endError],
       ['waiting end', waitingController, trailers],
       ['waiting error', waitingController, endError, false],
       ['other end', trailers]
