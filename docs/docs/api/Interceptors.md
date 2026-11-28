@@ -397,6 +397,9 @@ completes. Only safe HTTP methods (e.g. `GET`, `HEAD`) may be deduplicated.
 Requests that carry a body are never deduplicated, since the body is not part
 of the deduplication key.
 
+Aborting one of the callers rejects only that caller. The in-flight request is
+aborted once every caller that shares it has aborted.
+
 **Parameters**
 
 * `opts` {Object} (optional)
