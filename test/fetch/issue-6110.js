@@ -129,6 +129,27 @@ test('aborting an HTTP response after integrity validation errors its final body
   await t.assert.rejects(response.text(), (error) => error === reason)
 })
 
+test('aborting an empty HTTP body after consuming a clone leaves the original closed', async (t) => {
+  const server = createServer((request, response) => response.end())
+  t.after(async () => {
+    server.closeAllConnections()
+    await new Promise((resolve) => server.close(resolve))
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const controller = new AbortController()
+  const response = await fetch(`http://127.0.0.1:${server.address().port}`, { signal: controller.signal })
+  t.assert.strictEqual(await response.clone().text(), '')
+  const reader = response.body.getReader()
+  try {
+    controller.abort()
+    t.assert.strictEqual((await reader.read()).done, true)
+    await reader.closed
+  } finally {
+    reader.releaseLock()
+  }
+})
+
 test('an adopted source error reaches reader.closed without a pending read', async (t) => {
   let sourceController
   const source = new ReadableStream({
@@ -194,10 +215,10 @@ test('finishing an adopted body releases its source reader without cancellation'
     const first = await reader.read(new Uint8Array(8))
     t.assert.deepStrictEqual(first.value, new Uint8Array([104, 105]))
     t.assert.strictEqual(first.done, false)
+    await reader.closed
     const end = await reader.read(new Uint8Array(8))
     t.assert.strictEqual(end.done, true)
     t.assert.strictEqual(end.value.byteLength, 0)
-    await reader.closed
     t.assert.strictEqual(source.locked, false)
     t.assert.strictEqual(cancellations, 0)
   } finally {
