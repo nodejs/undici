@@ -323,3 +323,33 @@ test('fetch follows copied request signals after garbage collection', {
     }
   }
 })
+
+/**
+ * Creates requests whose source signals become unreachable together with them.
+ * Kept out of the test function so no source signal stays on its stack.
+ */
+function createRequestsWithSourceSignals (count) {
+  const signals = []
+
+  for (let i = 0; i < count; i++) {
+    const controller = new AbortController()
+    // eslint-disable-next-line no-new
+    new Request('http://localhost', { signal: controller.signal })
+    signals.push(new WeakRef(controller.signal))
+  }
+
+  return signals
+}
+
+test('a source signal is collected with its request without waiting for the finalizer', {
+  skip: typeof global.gc !== 'function'
+}, async () => {
+  const signals = createRequestsWithSourceSignals(32)
+
+  await setImmediate()
+  global.gc()
+
+  for (const signal of signals) {
+    assert.strictEqual(signal.deref(), undefined)
+  }
+})
