@@ -200,3 +200,35 @@ describe('Agent teardown of factory dispatchers without an internal url', () => 
     assert.equal(innerAgent[kClients].size, 0, 'expected the unused wrapper to be removed')
   })
 })
+
+// https://github.com/nodejs/undici/issues/3979
+test('Agent passes dispatch options to the factory', async (t) => {
+  const server = createServer((_req, res) => {
+    res.end('ok')
+  }).listen(0)
+
+  t.after(() => {
+    server.closeAllConnections?.()
+    server.close()
+  })
+
+  let dispatchOptions
+  const agent = new Agent({
+    factory: (origin, opts, dispatchOpts) => {
+      dispatchOptions = dispatchOpts
+      return new Pool(origin, opts)
+    }
+  })
+  t.after(() => agent.close())
+
+  const { statusCode } = await request(`http://localhost:${server.address().port}/some/path`, {
+    dispatcher: agent,
+    method: 'POST',
+    body: 'payload'
+  })
+
+  assert.equal(statusCode, 200)
+  assert.equal(dispatchOptions.path, '/some/path')
+  assert.equal(dispatchOptions.method, 'POST')
+  assert.equal(dispatchOptions.body, 'payload')
+})
