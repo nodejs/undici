@@ -905,7 +905,7 @@ test('ProxyAgent - connects to IPv6 SOCKS5 proxy and tunnels IPv6 target', async
 for (const [name, createDispatcher] of [
   ['Socks5ProxyAgent', (uri) => new Socks5ProxyAgent(uri)],
   ['ProxyAgent', (uri) => new ProxyAgent(uri)],
-  ['EnvHttpProxyAgent', (uri) => new EnvHttpProxyAgent({ httpProxy: uri })]
+  ['EnvHttpProxyAgent', (uri) => new EnvHttpProxyAgent({ httpProxy: uri, noProxy: '' })]
 ]) {
   test(`${name} - socks5h:// proxy sends the target host name to the proxy`, async (t) => {
     const p = tspl(t, { plan: 3 })
