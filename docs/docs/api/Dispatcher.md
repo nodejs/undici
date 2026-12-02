@@ -723,6 +723,14 @@ stored under the trusted origin's cache key and replayed to unrelated callers
 (see GHSA-75VM-9G8F-99J4, GHSA-MQG3-3V4R-CM32, GHSA-4W7W-5XRC-9H26 and
 GHSA-7XG3-FPHP-28HG).
 
+The `InvalidArgumentError` check is a best-effort guard against common
+mistakes. It only sees the interceptors passed to a single `compose()` call, so
+it cannot detect every unsafe composition, such as one built with chained
+`compose()` calls or with custom interceptors. Interceptor ordering is outside
+undici's threat model; see
+[Interceptor composition order](https://github.com/nodejs/undici/blob/main/SECURITY.md#interceptor-composition-order)
+in the security policy.
+
 ```js
 // Correct: cache is composed after redirect.
 new Agent().compose(interceptors.redirect({ maxRedirections: 5 }), interceptors.cache({}))
