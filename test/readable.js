@@ -3,6 +3,7 @@
 const { tspl } = require('@matteo.collina/tspl')
 const { test, describe } = require('node:test')
 const { Readable } = require('../lib/api/readable')
+const { RequestAbortedError } = require('../lib/core/errors')
 
 describe('Readable', () => {
   test('consume a body whose end has already been emitted', async function (t) {
@@ -426,5 +427,78 @@ describe('Readable', () => {
 
     t.deepStrictEqual(await pj, { hello: 'world' })
     await t.rejects(pt, { name: 'TypeError', message: 'unusable' })
+  })
+
+  test('destroy() without error before end does not cause unhandled error', async function (t) {
+    t = tspl(t, { plan: 7 })
+
+    let aborted = 0
+    let abortReason
+    const r1 = new Readable({
+      resume () {},
+      abort (reason) {
+        aborted++
+        abortReason = reason
+      }
+    })
+
+    r1.push(Buffer.from('hello'))
+    r1.destroy()
+
+    await new Promise(resolve => r1.on('close', resolve))
+
+    t.strictEqual(aborted, 1)
+    t.ok(r1.errored instanceof RequestAbortedError)
+    t.strictEqual(abortReason, r1.errored)
+    t.strictEqual(r1.listenerCount('error'), 0)
+    await t.rejects(r1.text(), RequestAbortedError)
+
+    const r2 = new Readable({
+      resume () {},
+      abort () {}
+    })
+    const emitted = new Promise(resolve => r2.on('error', resolve))
+    r2.push(Buffer.from('hello'))
+    r2.destroy()
+    t.strictEqual(r2.listenerCount('error'), 1)
+    t.ok((await emitted) instanceof RequestAbortedError)
+  })
+
+  test('destroy() without error while reading does not cause unhandled error', async function (t) {
+    t = tspl(t, { plan: 3 })
+
+    let aborted = 0
+    const r = new Readable({
+      resume () {},
+      abort () { aborted++ }
+    })
+
+    r.on('data', () => {
+      r.destroy()
+    })
+
+    r.push(Buffer.from('hello'))
+
+    await new Promise(resolve => r.on('close', resolve))
+
+    t.strictEqual(aborted, 1)
+    t.ok(r.errored instanceof RequestAbortedError)
+    t.strictEqual(r.listenerCount('error'), 0)
+  })
+
+  test('destroy(err) with explicit error does not attach internal error listener', async function (t) {
+    t = tspl(t, { plan: 2 })
+
+    const r = new Readable({
+      resume () {},
+      abort () {}
+    })
+
+    const boom = new Error('boom')
+    r.destroy(boom)
+    t.strictEqual(r.listenerCount('error'), 0)
+
+    const emitted = await new Promise(resolve => r.on('error', resolve))
+    t.strictEqual(emitted, boom)
   })
 })
