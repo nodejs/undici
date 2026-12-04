@@ -70,8 +70,10 @@ added: v7.23.0
     `servername` defaults to the proxy host name.
   * `requestTls` {BuildOptions} TLS options applied to the end-to-end connection
     to an HTTPS target through the tunnel, such as `ca`, `cert`, `key`,
-    `rejectUnauthorized`, and `servername`. `servername` defaults to the target
-    host name.
+    `rejectUnauthorized`, and `servername`. When set, `servername` is used for
+    every request. Otherwise each request uses its own server name, as on a
+    direct connection: the `servername` dispatch option or the hostname of its
+    `host` header, then the target host name.
 
 Throws an `InvalidArgumentError` if `proxyUrl` is missing or does not use the
 `socks5:` or `socks:` protocol, or if `connectTimeout`, `proxyTls.timeout`, or
