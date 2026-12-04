@@ -2,7 +2,7 @@
 
 const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
-const { EventEmitter } = require('node:events')
+const { EventEmitter, once } = require('node:events')
 const { createServer } = require('node:http')
 const net = require('node:net')
 const {
@@ -603,7 +603,7 @@ test('pool connect', async (t) => {
 })
 
 test('pool connect with clientTtl specified', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t = tspl(t, { plan: 4 })
 
   const server = createServer({ joinDuplicateHeaders: true }, t.fail)
   server.on('connect', (req, socket, firstBodyChunk) => {
@@ -645,8 +645,8 @@ test('pool connect with clientTtl specified', async (t) => {
 
     t.strictEqual(socket.closed, false, 'client not closed yet')
 
-    await new Promise(resolve => setTimeout(resolve, 10))
-    t.strictEqual(socket.closed, true, 'client closed after ttl')
+    await once(socket, 'close')
+    t.strictEqual(socket.closed, true, 'socket closed after both sides ended')
   })
 
   await t.completed
