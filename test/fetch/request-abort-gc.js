@@ -323,3 +323,64 @@ test('fetch follows copied request signals after garbage collection', {
     }
   }
 })
+
+/**
+ * Creates requests whose source signals become unreachable together with them.
+ * Kept out of the test function so no source signal stays on its stack.
+ */
+function createRequestsWithSourceSignals (count) {
+  const signals = []
+
+  for (let i = 0; i < count; i++) {
+    const controller = new AbortController()
+    // eslint-disable-next-line no-new
+    new Request('http://localhost', { signal: controller.signal })
+    signals.push(new WeakRef(controller.signal))
+  }
+
+  return signals
+}
+
+test('a source signal is collected with its request without waiting for the finalizer', {
+  skip: typeof global.gc !== 'function'
+}, async () => {
+  const signals = createRequestsWithSourceSignals(32)
+
+  await setImmediate()
+  global.gc()
+
+  for (const signal of signals) {
+    assert.strictEqual(signal.deref(), undefined)
+  }
+})
+
+/**
+ * Creates clones reachable from a listener on their parent request's signal,
+ * as code that watches a request for cancellation and keeps a clone does.
+ * Kept out of the test function so no request stays on its stack.
+ */
+function createWatchedClones (count) {
+  const clones = []
+
+  for (let i = 0; i < count; i++) {
+    const holder = {}
+    const request = new Request('http://localhost')
+    request.signal.addEventListener('abort', () => holder)
+    holder.clone = request.clone()
+    clones.push(new WeakRef(holder.clone))
+  }
+
+  return clones
+}
+
+test('a clone reachable from a listener on its parent signal is collected', {
+  skip: typeof global.gc !== 'function'
+}, async () => {
+  const clones = createWatchedClones(32)
+
+  await collectGarbage()
+
+  for (const clone of clones) {
+    assert.strictEqual(clone.deref(), undefined)
+  }
+})
