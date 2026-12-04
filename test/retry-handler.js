@@ -1922,3 +1922,35 @@ test('Should ignore a late retry decision after an abort during the backoff', as
 
   await t.completed
 })
+
+for (const statusCode of [204, 304]) {
+  test(`Should not expect a body for a ${statusCode} that carries Content-Length (gh-6328)`, async t => {
+    t = tspl(t, { plan: 3 })
+
+    const server = createServer((req, res) => {
+      res.writeHead(statusCode, { etag: '"abc"', 'content-length': '1234' })
+      res.end()
+    })
+
+    server.listen(0)
+    await once(server, 'listening')
+
+    const client = new RetryAgent(new Client(`http://localhost:${server.address().port}`))
+
+    after(async () => {
+      await client.close()
+      server.close()
+      await once(server, 'close')
+    })
+
+    const response = await client.request({
+      method: 'GET',
+      path: '/',
+      headers: { 'if-none-match': '"abc"' }
+    })
+
+    t.strictEqual(response.statusCode, statusCode)
+    t.strictEqual(response.headers['content-length'], '1234')
+    t.strictEqual(await response.body.text(), '')
+  })
+}
