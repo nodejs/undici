@@ -721,8 +721,25 @@ test('Set-Cookie parser does not recurse unboundedly on many empty attributes', 
   assert.strictEqual(cookies.length, 1)
   assert.strictEqual(cookies[0].name, 'a')
   assert.strictEqual(cookies[0].value, 'b')
-  assert.strictEqual(cookies[0].unparsed.length, 5000)
-  assert.ok(cookies[0].unparsed.every((entry) => entry === '='))
+  assert.strictEqual(cookies[0].unparsed, undefined)
+})
+
+test('Set-Cookie parser ignores empty attributes', () => {
+  assert.deepEqual(parseCookie('id=a3fWa; Path=/; HttpOnly;'), {
+    name: 'id',
+    value: 'a3fWa',
+    path: '/',
+    httpOnly: true
+  })
+  assert.deepEqual(parseCookie('id=a3fWa; ; =x; Secure'), {
+    name: 'id',
+    value: 'a3fWa',
+    secure: true
+  })
+
+  const headers = new Headers()
+  setCookie(headers, parseCookie('id=a3fWa; Path=/;'))
+  assert.strictEqual(headers.get('set-cookie'), 'id=a3fWa; Path=/')
 })
 
 test('Set-Cookie parser does not percent-decode cookie values', () => {
