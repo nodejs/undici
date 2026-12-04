@@ -51,19 +51,20 @@ function createRequestCopies (request, operation, count = 32) {
   return signals
 }
 
-test('request copies share and release their source listener', {
+test('request copies do not retain their signals or leak listeners after garbage collection', {
   skip: typeof global.gc !== 'function'
 }, async (t) => {
   for (const operation of ['constructor', 'clone', 'mixed']) {
     await t.test(operation, async () => {
-      const request = new Request('http://localhost')
+      const controller = new AbortController()
+      const request = new Request('http://localhost', { signal: controller.signal })
       const signals = createRequestCopies(request, operation)
 
-      assert.strictEqual(getEventListeners(request.signal, 'abort').length, 1)
+      assert.strictEqual(getEventListeners(controller.signal, 'abort').length, 0)
+      assert.strictEqual(getEventListeners(request.signal, 'abort').length, 0)
 
       await collectGarbage()
 
-      assert.strictEqual(getEventListeners(request.signal, 'abort').length, 0)
       for (const signal of signals) {
         assert.strictEqual(signal.deref(), undefined)
       }
@@ -322,4 +323,35 @@ test('fetch follows copied request signals after garbage collection', {
       })
     }
   }
+})
+
+test('request signal does not keep unreferenced source controller alive', {
+  skip: typeof global.gc !== 'function'
+}, async () => {
+  let sourceRef
+  let request
+  ;(() => {
+    const controller = new AbortController()
+    sourceRef = new WeakRef(controller.signal)
+    request = new Request('http://localhost', { signal: controller.signal })
+  })()
+
+  await collectGarbage()
+
+  assert.strictEqual(sourceRef.deref(), undefined)
+  assert.strictEqual(request.signal.aborted, false)
+})
+
+test('request signal aborts before earlier listeners registered on source signal', () => {
+  const controller = new AbortController()
+  let observed
+
+  controller.signal.addEventListener('abort', () => {
+    observed = request.signal.aborted
+  }, { once: true })
+
+  const request = new Request('http://localhost', { signal: controller.signal })
+  controller.abort()
+
+  assert.strictEqual(observed, true)
 })
