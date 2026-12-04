@@ -3,11 +3,11 @@
 const { test, after } = require('node:test')
 const { once } = require('node:events')
 const { tspl } = require('@matteo.collina/tspl')
-const { createSecureServer } = require('node:http2')
+const { createSecureServer, createServer } = require('node:http2')
 
 const pem = require('@metcoder95/https-pem')
 
-const { Client } = require('..')
+const { Client, H2CClient } = require('..')
 const { InformationalError } = require('../lib/core/errors')
 
 test('should surface invalid HTTP/2 connection headers as a catchable error and resume queued requests', async (t) => {
@@ -85,7 +85,7 @@ test('should surface invalid HTTP/2 connection headers as a catchable error and 
   t.strictEqual(err.cause.code, 'ERR_HTTP2_INVALID_CONNECTION_HEADERS')
 
   const response = await secondRequest
-  t.strictEqual(connectCount, 2)
+  t.strictEqual(connectCount, 1)
   t.strictEqual(streamCount, 1)
   t.strictEqual(await response.body.text(), 'hello world')
 
@@ -142,6 +142,50 @@ test('should surface HTTP/2 request header validation errors as a catchable erro
   const response = await secondRequest
   t.strictEqual(streamCount, 1)
   t.strictEqual(await response.body.text(), 'hello world')
+
+  await t.completed
+})
+
+test('invalid connection-specific headers do not fail other in-flight streams', async (t) => {
+  t = tspl(t, { plan: 2 })
+
+  const server = createServer()
+  const held = []
+  let allArrived
+  const arrived = new Promise(resolve => { allArrived = resolve })
+  server.on('stream', (stream, headers) => {
+    stream.on('error', () => {})
+    held.push([stream, headers[':path']])
+    if (held.length === 3) allArrived()
+  })
+
+  after(() => server.close())
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+
+  const client = new H2CClient(`http://127.0.0.1:${server.address().port}`)
+  after(() => client.destroy())
+
+  const siblings = [1, 2, 3].map(async i => {
+    try {
+      const res = await client.request({ path: `/held/${i}`, method: 'GET' })
+      return await res.body.text()
+    } catch (err) {
+      return `${err.code}: ${err.cause?.code}`
+    }
+  })
+  await arrived
+
+  await t.rejects(client.request({ path: '/bad', method: 'GET', headers: { te: 'gzip' } }))
+
+  for (const [stream, path] of held) {
+    if (!stream.destroyed) {
+      stream.respond({ ':status': 200 })
+      stream.end(path)
+    }
+  }
+
+  t.deepStrictEqual(await Promise.all(siblings), ['/held/1', '/held/2', '/held/3'])
 
   await t.completed
 })
