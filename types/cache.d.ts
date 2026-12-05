@@ -8,11 +8,6 @@ export interface CacheStorage {
   keys (): Promise<string[]>
 }
 
-declare const CacheStorage: {
-  prototype: CacheStorage
-  new(): CacheStorage
-}
-
 export interface Cache {
   match (request: RequestInfo, options?: CacheQueryOptions): Promise<Response | undefined>,
   matchAll (request?: RequestInfo, options?: CacheQueryOptions): Promise<readonly Response[]>,
