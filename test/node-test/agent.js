@@ -80,6 +80,29 @@ test('Agent enforces maxOrigins', async (t) => {
   await p.completed
 })
 
+test('Agent releases a new origin after a rejected request', async (t) => {
+  const server = http.createServer((req, res) => res.end('ok'))
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(closeServerAsPromise(server))
+
+  const origin = `http://127.0.0.1:${server.address().port}`
+
+  for (const connections of [undefined, 1]) {
+    const agent = new Agent({ maxOrigins: 1, connections })
+    t.after(() => agent.close())
+    assert.equal(Object.keys(agent.stats).length, 0)
+    await assert.rejects(
+      agent.request({ origin: 'http://localhost:1', path: '/', method: 'GET', headers: { 'bad header': 'x' } }),
+      errors.InvalidArgumentError
+    )
+    assert.equal(Object.keys(agent.stats).length, 0)
+
+    const { body } = await agent.request({ origin, path: '/', method: 'GET' })
+    assert.equal(await body.text(), 'ok')
+  }
+})
+
 test('agent should call callback after closing internal pools', async (t) => {
   const p = tspl(t, { plan: 2 })
 
