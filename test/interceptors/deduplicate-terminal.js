@@ -11,7 +11,11 @@ for (const errorCallbackThrows of [false, true]) {
     const callbackError = new Error('error callback failed')
     const controller = { aborted: false }
     const trailers = { checksum: 'value' }
+    let primaryController
     const handler = new DeduplicationHandler({
+      onRequestStart (controller) {
+        primaryController = controller
+      },
       onResponseEnd (receivedController, receivedTrailers) {
         events.push(['primary end', receivedController, receivedTrailers])
         throw endError
@@ -58,8 +62,8 @@ for (const errorCallbackThrows of [false, true]) {
     t.assert.strictEqual(handler.addWaitingHandler({}), false)
     t.assert.deepStrictEqual(events, [
       ['cleanup'],
-      ['primary end', controller, trailers],
-      ['primary error', controller, endError],
+      ['primary end', primaryController, trailers],
+      ['primary error', primaryController, endError],
       ['waiting end', waitingController, trailers],
       ['waiting error', waitingController, endError, false],
       ['other end', trailers]
@@ -170,6 +174,35 @@ test('a throwing primary error callback does not prevent cleanup or waiting erro
     ['primary error', responseError],
     ['waiting error', responseError],
     ['other error', responseError]
+  ])
+})
+
+test('a primary handler aborted before the request starts receives an aborted controller', t => {
+  const events = []
+  const reason = new Error('primary gave up')
+  const handler = new DeduplicationHandler({
+    onResponseError (controller, err) {
+      events.push(['primary error', controller.aborted, controller.reason, err])
+    }
+  }, () => events.push(['cleanup']))
+
+  handler.addWaitingHandler({
+    onResponseEnd () {
+      events.push(['waiting end'])
+    }
+  })
+
+  let abortPrimary
+  handler.onQueued(() => events.push(['cancel']), abort => { abortPrimary = abort })
+  abortPrimary(reason)
+  t.assert.deepStrictEqual(events, [['primary error', true, reason, reason]])
+
+  handler.onRequestStart({}, null)
+  handler.onResponseEnd({}, {})
+  t.assert.deepStrictEqual(events, [
+    ['primary error', true, reason, reason],
+    ['cleanup'],
+    ['waiting end']
   ])
 })
 
