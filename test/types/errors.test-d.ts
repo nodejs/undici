@@ -111,6 +111,11 @@ expectAssignable<errors.SecureProxyConnectionError>(new errors.SecureProxyConnec
 expectAssignable<'SecureProxyConnectionError'>(new errors.SecureProxyConnectionError().name)
 expectAssignable<'UND_ERR_PRX_TLS'>(new errors.SecureProxyConnectionError().code)
 
+expectAssignable<errors.UndiciError>(new errors.ProxyConnectionError())
+expectAssignable<errors.ProxyConnectionError>(new errors.ProxyConnectionError())
+expectAssignable<'ProxyConnectionError'>(new errors.ProxyConnectionError().name)
+expectAssignable<'UND_ERR_PRX_CONN'>(new errors.ProxyConnectionError().code)
+
 {
   // @ts-ignore
   function f (): errors.HeadersTimeoutError | errors.ConnectTimeoutError { return }
