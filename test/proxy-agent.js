@@ -1690,6 +1690,19 @@ test('ProxyAgent keeps customized host in request headers - #3019', async (t) =>
   proxyAgent.close()
 })
 
+test('ProxyAgent does not pass an IP address as the TLS servername for an HTTPS proxy', async () => {
+  const proxyAgent = new ProxyAgent('https://127.0.0.1:9')
+
+  try {
+    await assert.rejects(
+      request('http://example.test/', { dispatcher: proxyAgent }),
+      (err) => err.code !== 'ERR_INVALID_ARG_VALUE'
+    )
+  } finally {
+    await proxyAgent.destroy()
+  }
+})
+
 test('ProxyAgent handles multiple concurrent HTTP requests via HTTP proxy', async (t) => {
   t = tspl(t, { plan: 20 })
   // Start target HTTP server
