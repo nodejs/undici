@@ -73,8 +73,10 @@ added: v1.0.0
   * `maxResponseSize` {number|null} The maximum length of a response body, in
     bytes. Set to `-1` to disable it. **Default:** `-1`.
   * `maxRequestsPerClient` {number|null} The maximum number of requests to send
-    over a single connection before the socket is reset. Use `0` to disable this
-    limit. **Default:** `null`.
+    over a single connection. For HTTP/2, once this limit is reached, the client
+    lets existing streams finish and closes the session before sending queued
+    requests on a new connection. Use `0` to disable this limit. **Default:**
+    `null`.
   * `localAddress` {string|null} The local IP address the socket should connect
     from. **Default:** `null`.
   * `pipelining` {number|null} The number of concurrent requests sent over the
@@ -113,7 +115,7 @@ added: v1.0.0
     higher priority through ALPN negotiation. **Default:** `true`.
   * `useH2c` {boolean} _Deprecated: use h2Options.useH2c instead_ Enforces h2c (HTTP/2 cleartext) for non-HTTPS
   connections. **Default:** `false`.
-  * `maxConcurrentStreams` {number} _Deprecated: use h2Options.useH2c instead_ The maximum number of concurrent HTTP/2
+  * `maxConcurrentStreams` {number} _Deprecated: use h2Options.maxConcurrentStreams instead_ The maximum number of concurrent HTTP/2
     streams for a single session. Once h2 is negotiated this — not `pipelining`,
     which is HTTP/1.1 only — is the ceiling used to dispatch in-flight requests.
     The server's `SETTINGS_MAX_CONCURRENT_STREAMS` can lower this limit, but
@@ -131,7 +133,11 @@ added: v1.0.0
       streams for a single session. Once h2 is negotiated this — not `pipelining`,
       which is HTTP/1.1 only — is the ceiling used to dispatch in-flight requests.
       The server's `SETTINGS_MAX_CONCURRENT_STREAMS` can lower this limit, but
-      not raise it. **Default:** `100`.
+      not raise it. Until the server's SETTINGS frame is received on a new
+      connection, requests whose body can be replayed are dispatched up to the
+      lower of this limit and `100`, and a stream refused by a lower server limit
+      is retried once; a request with a streaming body waits for the SETTINGS
+      frame while another request is in flight. **Default:** `100`.
     * `connectionWindowSize` {number} The HTTP/2 connection-level flow-control
       window size set via `ClientHttp2Session.setLocalWindowSize()`. Must be a
       positive integer. **Default:** `524288`.
@@ -171,6 +177,9 @@ eagerly.
 > * The server must support HTTP/2 and select it during ALPN negotiation, and
 >   must not give HTTP/1.1 a higher priority than HTTP/2.
 > * `PUSH` frames are not supported.
+> * Aborting a request, for example through its `signal`, resets its stream
+>   with `RST_STREAM` and the `CANCEL` error code, including when part of the
+>   request body has not been sent yet.
 
 ```mjs displayName="Basic instantiation"
 import { Client } from 'undici'

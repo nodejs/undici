@@ -125,7 +125,7 @@ test('request dump', async (t) => {
 })
 
 test('request dump with abort signal', async (t) => {
-  t = tspl(t, { plan: 10 })
+  t = tspl(t, { plan: 4 })
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.write('hello')
   })
@@ -147,15 +147,10 @@ test('request dump with abort signal', async (t) => {
       body.dump({ signal: ac.signal }).catch((err) => {
         t.strictEqual(err.name, 'AbortError')
         t.strictEqual(err.message, 'This operation was aborted')
-        const stackLines = err.stack.split('\n').map((l) => l.trim())
-
-        t.ok(stackLines[0].startsWith('AbortError: This operation was aborted'))
-        t.ok(stackLines[1].startsWith('at new DOMException'))
-        t.ok(stackLines[2].startsWith('at AbortController.abort'))
-        t.ok(/client-request.js/.test(stackLines[3]))
-        t.ok(stackLines[4].startsWith('at RequestHandler.runInAsyncScope'))
-        t.ok(stackLines[5].startsWith('at RequestHandler.onResponseStart'))
-        t.ok(stackLines[6].startsWith('at Request.onResponseStart'))
+        // Node.js 26.14.0 no longer captures a stack for the default abort
+        // reason, so check that the reason itself is rejected rather than
+        // its stack. The stack of a custom reason is checked below.
+        t.strictEqual(err, ac.signal.reason)
       })
       ac.abort()
     })
@@ -1687,6 +1682,96 @@ test('#3736 - Aborted Response (without consuming body)', async (t) => {
   controller.abort()
 
   await plan.rejects(promise, { message: 'This operation was aborted' })
+
+  await plan.completed
+})
+
+test('errorless body.destroy() on fully buffered response does not emit unhandled error', async (t) => {
+  const plan = tspl(t, { plan: 7 })
+
+  const sockets = []
+  const server = createServer((req, res) => {
+    sockets.push(req.socket)
+    res.end('hello world')
+  })
+
+  server.listen(0)
+  await EE.once(server, 'listening')
+
+  const client = new Client(`http://localhost:${server.address().port}`)
+  after(() => {
+    server.closeAllConnections?.()
+    server.close()
+  })
+  after(() => client.destroy())
+
+  let disconnected = false
+  client.on('disconnect', () => {
+    disconnected = true
+  })
+
+  const { statusCode, body } = await client.request({
+    path: '/',
+    method: 'GET'
+  })
+  plan.strictEqual(statusCode, 200)
+
+  // Wait for the response to be buffered without reading it.
+  if (!body._readableState.ended) {
+    await EE.once(client, 'drain')
+  }
+  plan.strictEqual(body._readableState.ended, true)
+  plan.strictEqual(body._readableState.endEmitted, false)
+
+  const closed = new Promise(resolve => body.on('close', resolve))
+  body.destroy()
+  await closed
+
+  plan.ok(body.errored instanceof errors.RequestAbortedError)
+  plan.strictEqual(disconnected, false)
+
+  const res2 = await client.request({ path: '/', method: 'GET' })
+  plan.strictEqual(await res2.body.text(), 'hello world')
+  plan.strictEqual(sockets[1], sockets[0])
+
+  await plan.completed
+})
+
+test('errorless body.destroy() on in-flight response does not add duplicate error listeners', async (t) => {
+  const plan = tspl(t, { plan: 3 })
+
+  const server = createServer((req, res) => {
+    res.writeHead(200)
+    res.write('partial')
+  })
+
+  server.listen(0)
+  await EE.once(server, 'listening')
+
+  const client = new Client(`http://localhost:${server.address().port}`)
+  const warnings = []
+  const onWarning = (warning) => warnings.push(warning)
+  process.on('warning', onWarning)
+  after(() => {
+    process.off('warning', onWarning)
+    server.closeAllConnections?.()
+    server.close()
+  })
+  after(() => client.destroy())
+
+  const { body } = await client.request({
+    path: '/',
+    method: 'GET'
+  })
+
+  body.setMaxListeners(1)
+  const closed = new Promise(resolve => body.on('close', resolve))
+  body.destroy()
+  await closed
+
+  plan.ok(body.errored instanceof errors.RequestAbortedError)
+  plan.strictEqual(body.listenerCount('error'), 0)
+  plan.strictEqual(warnings.filter(w => w.name === 'MaxListenersExceededWarning').length, 0)
 
   await plan.completed
 })
