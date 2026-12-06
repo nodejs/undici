@@ -581,6 +581,7 @@ Unlike browsers, Undici does not implement CORS (Cross-Origin Resource Sharing) 
 - No preflight requests are automatically sent for cross-origin requests
 - No validation of `Access-Control-Allow-Origin` headers is performed
 - Requests to any origin are allowed regardless of the source
+- The `mode` option (`'cors'`, `'no-cors'`, `'same-origin'`) does not restrict or filter responses, and `response.type` is `'basic'`, also after a redirect to another origin
 
 This behavior is intentional for server-side environments where CORS restrictions are typically unnecessary. If your application requires CORS-like protections, you will need to implement these checks manually.
 
