@@ -100,8 +100,8 @@ added: v5.15.0
   present.
 
 Parses every `Set-Cookie` header of `headers` and returns the resulting
-[`Cookie`][] objects. A header that fails to parse yields a `null` entry at its
-position in the returned array.
+[`Cookie`][] objects. A header that fails to parse is skipped, so the returned
+array only contains cookies.
 
 ```mjs
 import { getSetCookies, Headers } from 'undici'

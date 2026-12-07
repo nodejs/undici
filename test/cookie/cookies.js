@@ -877,3 +877,16 @@ test('Set-Cookie parser ignores an unparseable Expires', () => {
     value: 'a3fWa'
   }])
 })
+
+test('getSetCookies skips Set-Cookie headers that the parser ignores', () => {
+  const headers = new Headers()
+  headers.append('set-cookie', 'a=1')
+  // A control character makes RFC 6265bis ignore the whole set-cookie-string.
+  headers.append('set-cookie', 'b=\x01')
+  headers.append('set-cookie', 'c=3')
+
+  assert.deepEqual(getSetCookies(headers), [
+    { name: 'a', value: '1' },
+    { name: 'c', value: '3' }
+  ])
+})
