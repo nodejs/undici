@@ -54,6 +54,91 @@ describe('Cache Interceptor', () => {
     }
   })
 
+  // Regression for GHSA-8GC2-Q8WW-GHWG: a cacheable response delivered as many
+  // one-byte HTTP/1.1 chunks must not retain one Buffer object per chunk (which
+  // exhausts the heap while the byte accounting still satisfies the limits).
+  test('caches a one-byte chunked response without per-chunk heap amplification', async () => {
+    const oneByteChunks = 30000
+    let requestsToOrigin = 0
+    const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
+      requestsToOrigin++
+      res.setHeader('cache-control', 'public, max-age=600')
+      if (req.url.startsWith('/chunked')) {
+        // Each `write` becomes a separate one-byte HTTP/1.1 chunk.
+        for (let i = 0; i < oneByteChunks; i++) {
+          res.write(Buffer.from([0x78]))
+        }
+        res.end()
+      } else {
+        // Equal-byte Content-Length control.
+        res.setHeader('content-length', String(oneByteChunks))
+        res.end(Buffer.alloc(oneByteChunks, 0x78))
+      }
+    }).listen(0)
+
+    const store = new MemoryCacheStore()
+    const client = new Client(`http://localhost:${server.address().port}`)
+      .compose(interceptors.cache({ type: 'shared', store }))
+
+    after(async () => {
+      server.close()
+      await client.close()
+    })
+
+    await once(server, 'listening')
+
+    const request = { origin: 'localhost', method: 'GET' }
+
+    // Chunked arm: miss then hit.
+    for (let i = 0; i < 2; i++) {
+      const res = await client.request({ ...request, path: '/chunked' })
+      let bytes = 0
+      for await (const chunk of res.body) bytes += chunk.byteLength
+      equal(bytes, oneByteChunks)
+    }
+    equal(requestsToOrigin, 1, 'chunked response should be served from cache on the second request')
+
+    // Equal-byte Content-Length control still works and is cacheable.
+    for (let i = 0; i < 2; i++) {
+      const res = await client.request({ ...request, path: '/control' })
+      let bytes = 0
+      for await (const chunk of res.body) bytes += chunk.byteLength
+      equal(bytes, oneByteChunks)
+    }
+    equal(requestsToOrigin, 2, 'control response should be served from cache on the second request')
+
+    // The store must not retain one Buffer per incoming chunk.
+    const storeKeyOrigin = `http://localhost:${server.address().port}`
+    const cached = store.get({ origin: storeKeyOrigin, method: 'GET', path: '/chunked' })
+    notEqual(cached, undefined)
+    equal(
+      cached.body.length < oneByteChunks / 100,
+      true,
+      'retained chunk count must be bounded (coalesced), not scale with incoming chunks'
+    )
+
+    // Concurrent case whose aggregate stays below maxSize (100 MiB default).
+    const concurrency = 8
+    const concurrentStore = new MemoryCacheStore()
+    const concurrentClient = new Client(`http://localhost:${server.address().port}`)
+      .compose(interceptors.cache({ type: 'shared', store: concurrentStore }))
+    after(async () => {
+      await concurrentClient.close()
+    })
+
+    const results = await Promise.all(
+      Array.from({ length: concurrency }, (_, i) => concurrentClient.request({ ...request, path: `/chunked/${i}` }).then(async (res) => {
+        let bytes = 0
+        for await (const chunk of res.body) bytes += chunk.byteLength
+        return bytes
+      }))
+    )
+    equal(results.length, concurrency)
+    for (const bytes of results) {
+      equal(bytes, oneByteChunks)
+    }
+  })
+
   // https://github.com/nodejs/undici/issues/5818
   test('successful cached response is not aborted', async () => {
     const server = createServer({ joinDuplicateHeaders: true }, (_, res) => {
@@ -114,17 +199,66 @@ describe('Cache Interceptor', () => {
 
     await (await client.request(request)).body.dump()
 
-    const aborted = await new Promise((resolve, reject) => {
+    const { controller, error } = await new Promise((resolve, reject) => {
       client.dispatch(request, {
         onRequestStart (controller) {
           controller.abort()
         },
         onResponseEnd () { reject(new Error('expected abort')) },
-        onResponseError (controller) { resolve(controller.aborted) }
+        onResponseError (controller, error) { resolve({ controller, error }) }
       })
     })
 
-    strictEqual(aborted, true)
+    strictEqual(controller.aborted, true)
+    strictEqual(controller.reason, error)
+    controller.abort(new Error('second abort'))
+    strictEqual(controller.reason, error)
+  })
+
+  test('aborting a completed cached response preserves the first reason', async () => {
+    let requestsToOrigin = 0
+    const server = createServer({ joinDuplicateHeaders: true }, (_, res) => {
+      requestsToOrigin++
+      res.setHeader('cache-control', 'max-age=60')
+      res.end('ok')
+    }).listen(0)
+
+    const client = new Client(`http://localhost:${server.address().port}`)
+      .compose(interceptors.cache())
+
+    after(async () => {
+      server.close()
+      await client.close()
+    })
+
+    await once(server, 'listening')
+
+    const request = {
+      origin: 'localhost',
+      method: 'GET',
+      path: '/'
+    }
+
+    await (await client.request(request)).body.dump()
+
+    const controller = await new Promise((resolve, reject) => {
+      client.dispatch(request, {
+        onResponseEnd (controller) { resolve(controller) },
+        onResponseError (controller, error) { reject(error) }
+      })
+    })
+
+    strictEqual(requestsToOrigin, 1)
+    strictEqual(controller.aborted, false)
+    strictEqual(controller.reason, null)
+
+    const reason = new Error('abort after completion')
+    controller.abort(reason)
+    strictEqual(controller.aborted, true)
+    strictEqual(controller.reason, reason)
+
+    controller.abort(new Error('second abort'))
+    strictEqual(controller.reason, reason)
   })
 
   test('shared cache does not store responses with Set-Cookie', async () => {
@@ -561,7 +695,7 @@ describe('Cache Interceptor', () => {
     }
   })
 
-  test('revalidates reponses with no-cache directive, regardless of cacheByDefault', async () => {
+  test('revalidates responses with no-cache directive, regardless of cacheByDefault', async () => {
     let requestCount = 0
     const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
       ++requestCount
@@ -699,6 +833,63 @@ describe('Cache Interceptor', () => {
     // Send second request. The response was stored but is already stale, so
     //  this should be a revalidation request answered with a 304 and served
     //  from the cache
+    {
+      const res = await client.request(request)
+      strictEqual(await res.body.text(), 'asd')
+      strictEqual(requestsToOrigin, 1)
+      strictEqual(revalidationRequests, 1)
+    }
+  })
+
+  test('stores response with max-age=0 and etag, revalidates it on reuse within the same millisecond', async () => {
+    // Freeze the clock on a whole second so the Date header carries no apparent
+    //  age and both requests observe now === staleAt
+    const clock = FakeTimers.install({
+      now: 1000,
+      toFake: ['Date']
+    })
+    after(() => clock.uninstall())
+
+    let requestsToOrigin = 0
+    let revalidationRequests = 0
+    const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
+      res.sendDate = false
+      res.setHeader('date', new Date().toUTCString())
+      if (req.headers['if-none-match'] === '"asd123"') {
+        revalidationRequests++
+        res.statusCode = 304
+        res.end()
+      } else {
+        requestsToOrigin++
+        res.setHeader('cache-control', 'max-age=0')
+        res.setHeader('etag', '"asd123"')
+        res.end('asd')
+      }
+    }).listen(0)
+
+    const client = new Client(`http://localhost:${server.address().port}`)
+      .compose(interceptors.cache())
+
+    after(async () => {
+      server.close()
+      await client.close()
+    })
+
+    await once(server, 'listening')
+
+    const request = {
+      origin: 'localhost',
+      method: 'GET',
+      path: '/'
+    }
+
+    {
+      const res = await client.request(request)
+      strictEqual(await res.body.text(), 'asd')
+      strictEqual(requestsToOrigin, 1)
+      strictEqual(revalidationRequests, 0)
+    }
+
     {
       const res = await client.request(request)
       strictEqual(await res.body.text(), 'asd')
@@ -1357,7 +1548,7 @@ describe('Cache Interceptor', () => {
       'proxy-connection',
       'te',
       'upgrade',
-      // Headers we need to specifiy to be stripped
+      // Headers we need to specify to be stripped
       'should-be-stripped'
     ]
 
@@ -2913,7 +3104,7 @@ describe('Cache Interceptor', () => {
 
       const store = new MemoryCacheStore()
       store.createWriteStream = () => {
-        fail('shouln\'t have reached this')
+        fail('shouldn\'t have reached this')
       }
 
       const client = new Client(`http://localhost:${server.address().port}`)
@@ -3572,6 +3763,383 @@ describe('Cache Interceptor', () => {
       strictEqual(body, 'updated-response')
       equal(requestsToOrigin, 1) // Still only one origin request
       equal(revalidationRequests >= 1, true, 'Background revalidation should have occurred')
+    }
+  })
+
+  test('background revalidation discards a 304 whose ETag differs from the cached representation', async () => {
+    const clock = FakeTimers.install({ toFake: ['Date'] })
+
+    let requestsToOrigin = 0
+    let conditionalRequests = 0
+    let unconditionalRefetches = 0
+    const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
+      res.setHeader('date', new Date().toUTCString())
+
+      if (req.headers['if-none-match'] || req.headers['if-modified-since']) {
+        conditionalRequests++
+        // The origin "changed" its representation, but returns a 304 carrying a
+        // different ETag — a malformed validating response that must not
+        // freshen the stored body or replay it under a foreign validator.
+        res.statusCode = 304
+        res.setHeader('etag', '"v2"')
+        res.setHeader('cache-control', 'public, max-age=60')
+        res.end()
+        return
+      }
+
+      requestsToOrigin++
+      if (requestsToOrigin === 1) {
+        res.setHeader('cache-control', 'public, max-age=1, stale-while-revalidate=60')
+        res.setHeader('etag', '"v1"')
+        res.setHeader('x-account', 'alice')
+        res.end('alice-body')
+        return
+      }
+
+      // Unconditional refetch after the mismatched 304 was discarded.
+      unconditionalRefetches++
+      res.setHeader('cache-control', 'public, max-age=60')
+      res.setHeader('etag', '"v2"')
+      res.setHeader('x-account', 'bob')
+      res.end('bob-body')
+    }).listen(0)
+
+    const store = new MemoryCacheStore()
+    const client = new Client(`http://localhost:${server.address().port}`)
+      .compose(interceptors.cache({ type: 'shared', store }))
+
+    // Detect the second cache write (the unconditional refetch) so the test
+    // does not race the fire-and-forget background revalidation.
+    const originalCreate = store.createWriteStream.bind(store)
+    let writes = 0
+    let secondWriteResolve
+    const secondWrite = new Promise(resolve => { secondWriteResolve = resolve })
+    store.createWriteStream = (...args) => {
+      const stream = originalCreate(...args)
+      writes++
+      if (writes >= 2 && stream) stream.once('finish', secondWriteResolve)
+      return stream
+    }
+
+    after(async () => {
+      server.close()
+      await client.close()
+      clock.uninstall()
+    })
+
+    await once(server, 'listening')
+
+    const request = user => ({
+      origin: 'localhost',
+      method: 'GET',
+      path: '/',
+      headers: { 'x-user': user }
+    })
+
+    {
+      const res = await client.request(request('a'))
+      equal(requestsToOrigin, 1)
+      strictEqual(await res.body.text(), 'alice-body')
+    }
+
+    clock.tick(1500)
+
+    // Serves stale immediately and triggers a background revalidation.
+    {
+      const res = await client.request(request('b'))
+      strictEqual(await res.body.text(), 'alice-body')
+    }
+
+    await Promise.race([
+      secondWrite,
+      sleep(5000).then(() => { throw new Error('background revalidation did not complete') })
+    ])
+
+    equal(conditionalRequests, 1)
+    equal(unconditionalRefetches, 1)
+
+    // The mismatched 304 must not be bound to the old body; the cache now holds
+    // the origin's currently selected representation with the new validator.
+    {
+      const res = await client.request(request('b'))
+      // One initial request plus the unconditional refetch: the third request
+      // must be served from cache without another origin round-trip.
+      equal(requestsToOrigin, 2)
+      strictEqual(await res.body.text(), 'bob-body')
+      equal(res.headers['x-account'], 'bob')
+      equal(res.headers.etag, '"v2"')
+    }
+  })
+
+  test('background revalidation reuses the cached representation when the 304 ETag matches', async () => {
+    const clock = FakeTimers.install({ toFake: ['Date'] })
+
+    let requestsToOrigin = 0
+    let conditionalRequests = 0
+    const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
+      res.setHeader('date', new Date().toUTCString())
+
+      if (req.headers['if-none-match'] || req.headers['if-modified-since']) {
+        conditionalRequests++
+        res.statusCode = 304
+        res.setHeader('etag', '"v1"')
+        res.setHeader('cache-control', 'public, max-age=60')
+        res.end()
+        return
+      }
+
+      requestsToOrigin++
+      if (requestsToOrigin === 1) {
+        res.setHeader('cache-control', 'public, max-age=1, stale-while-revalidate=60')
+        res.setHeader('etag', '"v1"')
+        res.setHeader('x-account', 'alice')
+        res.end('alice-body')
+        return
+      }
+
+      res.setHeader('cache-control', 'public, max-age=60')
+      res.setHeader('etag', '"v1"')
+      res.setHeader('x-account', 'alice')
+      res.end('unexpected-request')
+    }).listen(0)
+
+    const store = new MemoryCacheStore()
+    const client = new Client(`http://localhost:${server.address().port}`)
+      .compose(interceptors.cache({ type: 'shared', store }))
+
+    // Detect the second cache write (the 304 merge/freshen) so the test does
+    // not race the fire-and-forget background revalidation.
+    const originalCreate = store.createWriteStream.bind(store)
+    let writes = 0
+    let secondWriteResolve
+    const secondWrite = new Promise(resolve => { secondWriteResolve = resolve })
+    store.createWriteStream = (...args) => {
+      const stream = originalCreate(...args)
+      writes++
+      if (writes >= 2 && stream) stream.once('finish', secondWriteResolve)
+      return stream
+    }
+
+    after(async () => {
+      server.close()
+      await client.close()
+      clock.uninstall()
+    })
+
+    await once(server, 'listening')
+
+    const request = user => ({
+      origin: 'localhost',
+      method: 'GET',
+      path: '/',
+      headers: { 'x-user': user }
+    })
+
+    {
+      const res = await client.request(request('a'))
+      equal(requestsToOrigin, 1)
+      strictEqual(await res.body.text(), 'alice-body')
+    }
+
+    clock.tick(1500)
+
+    // Serves stale immediately and triggers a background revalidation.
+    {
+      const res = await client.request(request('b'))
+      strictEqual(await res.body.text(), 'alice-body')
+    }
+
+    await Promise.race([
+      secondWrite,
+      sleep(5000).then(() => { throw new Error('background revalidation did not complete') })
+    ])
+
+    equal(conditionalRequests, 1)
+
+    // A matching ETag freshens the cached body, so the representation is
+    // reused with its original body and validator.
+    {
+      const res = await client.request(request('b'))
+      equal(requestsToOrigin, 1)
+      strictEqual(await res.body.text(), 'alice-body')
+      equal(res.headers['x-account'], 'alice')
+      equal(res.headers.etag, '"v1"')
+    }
+  })
+
+  test('background revalidation refetches when a matching-ETag 304 adds a new Vary field', async () => {
+    // Background/SWR path: the stored 200 has no Vary, so
+    // the shared cache treats it as non-personalized and serves it stale to a
+    // different caller. The background 304 keeps the same ETag but ADDS
+    // `Vary: x-user`, revealing the response is actually personalized. The
+    // background path must invalidate and refetch (as it does for a mismatched
+    // ETag), otherwise one caller's body keeps being served to another.
+    const clock = FakeTimers.install({ toFake: ['Date'] })
+
+    let requestsToOrigin = 0
+    let conditionalRequests = 0
+    let unconditionalRefetches = 0
+    const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
+      res.setHeader('date', new Date().toUTCString())
+
+      if (req.headers['if-none-match'] || req.headers['if-modified-since']) {
+        conditionalRequests++
+        // Matching ETag, but the 304 now declares the response varies on x-user.
+        res.statusCode = 304
+        res.setHeader('etag', '"v1"')
+        res.setHeader('vary', 'x-user')
+        res.setHeader('cache-control', 'public, max-age=0, s-maxage=0')
+        res.end()
+        return
+      }
+
+      requestsToOrigin++
+      if (requestsToOrigin === 1) {
+        res.setHeader('cache-control', 'public, max-age=1, stale-while-revalidate=60')
+        res.setHeader('etag', '"v1"')
+        res.setHeader('x-account', 'alice')
+        res.end('alice-body')
+        return
+      }
+
+      unconditionalRefetches++
+      res.setHeader('cache-control', 'public, max-age=60')
+      res.setHeader('etag', '"v1"')
+      res.setHeader('x-account', 'bob')
+      res.end('bob-body')
+    }).listen(0)
+
+    const store = new MemoryCacheStore()
+    const client = new Client(`http://localhost:${server.address().port}`)
+      .compose(interceptors.cache({ type: 'shared', store }))
+
+    const originalCreate = store.createWriteStream.bind(store)
+    let writes = 0
+    let secondWriteResolve
+    const secondWrite = new Promise(resolve => { secondWriteResolve = resolve })
+    store.createWriteStream = (...args) => {
+      const stream = originalCreate(...args)
+      writes++
+      if (writes >= 2 && stream) stream.once('finish', secondWriteResolve)
+      return stream
+    }
+
+    after(async () => {
+      server.close()
+      await client.close()
+      clock.uninstall()
+    })
+
+    await once(server, 'listening')
+
+    const request = user => ({
+      origin: 'localhost',
+      method: 'GET',
+      path: '/',
+      headers: { 'x-user': user }
+    })
+
+    {
+      const res = await client.request(request('a'))
+      equal(requestsToOrigin, 1)
+      strictEqual(await res.body.text(), 'alice-body')
+    }
+
+    clock.tick(1500)
+
+    // Serves stale immediately and triggers a background revalidation.
+    {
+      const res = await client.request(request('b'))
+      strictEqual(await res.body.text(), 'alice-body')
+    }
+
+    // Bounded wait for the background revalidation to settle (does not throw if
+    // no second write happens, so the disclosure shows as a clean assertion
+    // failure below rather than a timeout).
+    await Promise.race([secondWrite, sleep(1500)])
+
+    // Secure behavior: the new Vary field must have forced an unconditional
+    // refetch, so a later x-user:b request is served the origin's fresh body,
+    // not caller a's stale body.
+    {
+      const res = await client.request(request('b'))
+      const body = await res.body.text()
+      strictEqual(body, 'bob-body')
+      equal(res.headers['x-account'], 'bob')
+    }
+    equal(conditionalRequests, 1)
+    equal(unconditionalRefetches, 1)
+  })
+
+  test('synchronous revalidation refetches when the 304 ETag differs from the cached representation', async () => {
+    const clock = FakeTimers.install({ toFake: ['Date'] })
+
+    let requestsToOrigin = 0
+    let conditionalRequests = 0
+    let unconditionalRefetches = 0
+    const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
+      res.setHeader('date', new Date().toUTCString())
+
+      if (req.headers['if-none-match'] || req.headers['if-modified-since']) {
+        conditionalRequests++
+        res.statusCode = 304
+        res.setHeader('etag', '"v2"')
+        res.setHeader('cache-control', 'public, max-age=60')
+        res.end()
+        return
+      }
+
+      requestsToOrigin++
+      if (requestsToOrigin === 1) {
+        res.setHeader('cache-control', 'public, max-age=1')
+        res.setHeader('etag', '"v1"')
+        res.setHeader('x-account', 'alice')
+        res.end('alice-body')
+        return
+      }
+
+      unconditionalRefetches++
+      res.setHeader('cache-control', 'public, max-age=60')
+      res.setHeader('etag', '"v2"')
+      res.setHeader('x-account', 'bob')
+      res.end('bob-body')
+    }).listen(0)
+
+    const store = new MemoryCacheStore()
+    const client = new Client(`http://localhost:${server.address().port}`)
+      .compose(interceptors.cache({ type: 'shared', store }))
+
+    after(async () => {
+      server.close()
+      await client.close()
+      clock.uninstall()
+    })
+
+    await once(server, 'listening')
+
+    const request = user => ({
+      origin: 'localhost',
+      method: 'GET',
+      path: '/',
+      headers: { 'x-user': user }
+    })
+
+    {
+      const res = await client.request(request('a'))
+      equal(requestsToOrigin, 1)
+      strictEqual(await res.body.text(), 'alice-body')
+    }
+
+    clock.tick(1500)
+
+    // Stale with no stale-while-revalidate window -> synchronous revalidation.
+    {
+      const res = await client.request(request('b'))
+      equal(conditionalRequests, 1)
+      equal(unconditionalRefetches, 1)
+      strictEqual(await res.body.text(), 'bob-body')
+      equal(res.headers['x-account'], 'bob')
+      equal(res.headers.etag, '"v2"')
     }
   })
 

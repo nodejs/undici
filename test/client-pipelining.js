@@ -195,17 +195,26 @@ test('pipeline 1 is 1 active request', async (t) => {
 })
 
 test('pipelined chunked POST stream', async (t) => {
-  t = tspl(t, { plan: 4 + 8 + 8 })
+  t = tspl(t, { plan: 4 + 2 + 2 })
 
   let a = 0
   let b = 0
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
+    // Node.js may deliver several request body chunks in one 'data' event,
+    // so check the whole body instead of counting events.
+    let body = ''
+    let interleaved = false
     req.on('data', chunk => {
       // Make sure a and b don't interleave.
-      t.ok(a === 9 || b === 0)
+      interleaved ||= !(a === 9 || b === 0)
+      body += chunk
       res.write(chunk)
     }).on('end', () => {
+      if (req.method === 'POST') {
+        t.ok(body === 'aaaaaaaa' || body === 'bbbbbbbb', body)
+        t.ok(!interleaved)
+      }
       res.end()
     })
   })
@@ -269,17 +278,26 @@ test('pipelined chunked POST stream', async (t) => {
 })
 
 test('pipelined chunked POST iterator', async (t) => {
-  t = tspl(t, { plan: 4 + 8 + 8 })
+  t = tspl(t, { plan: 4 + 2 + 2 })
 
   let a = 0
   let b = 0
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
+    // Node.js may deliver several request body chunks in one 'data' event,
+    // so check the whole body instead of counting events.
+    let body = ''
+    let interleaved = false
     req.on('data', chunk => {
       // Make sure a and b don't interleave.
-      t.ok(a === 9 || b === 0)
+      interleaved ||= !(a === 9 || b === 0)
+      body += chunk
       res.write(chunk)
     }).on('end', () => {
+      if (req.method === 'POST') {
+        t.ok(body === 'aaaaaaaa' || body === 'bbbbbbbb', body)
+        t.ok(!interleaved)
+      }
       res.end()
     })
   })
@@ -342,7 +360,7 @@ test('pipelined chunked POST iterator', async (t) => {
   await t.completed
 })
 
-function errordInflightPost (bodyType) {
+function erroredInflightPost (bodyType) {
   test(`errored POST body lets inflight complete ${bodyType}`, async (t) => {
     t = tspl(t, { plan: 6 })
 
@@ -399,8 +417,8 @@ function errordInflightPost (bodyType) {
   })
 }
 
-errordInflightPost(consts.STREAM)
-errordInflightPost(consts.ASYNC_ITERATOR)
+erroredInflightPost(consts.STREAM)
+erroredInflightPost(consts.ASYNC_ITERATOR)
 
 test('pipelining non-idempotent', async (t) => {
   t = tspl(t, { plan: 4 })
