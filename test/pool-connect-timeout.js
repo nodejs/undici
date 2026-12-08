@@ -29,7 +29,7 @@ test('queued requests share the connect timeout of the failed protocol probe', {
   const url = `https://127.0.0.1:${server.address().port}/`
   const started = performance.now()
 
-  const elapsed = await Promise.all([1, 2, 3, 4].map(async () => {
+  const elapsed = await Promise.all([1, 2, 3, 4, 5, 6].map(async () => {
     await assert.rejects(fetch(url, { dispatcher }), (err) => err.cause?.code === 'UND_ERR_CONNECT_TIMEOUT')
     return performance.now() - started
   }))
