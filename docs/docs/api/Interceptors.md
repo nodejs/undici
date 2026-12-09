@@ -366,6 +366,12 @@ backing store.
 
 **Returns:** {Dispatcher.DispatcherComposeInterceptor}
 
+> **Cookie requests:** as a defense in depth beyond RFC 9111, a shared cache
+> does not store or reuse an otherwise unkeyed response for a request containing
+> `Cookie`. The response must either include `Vary: Cookie` or explicitly permit
+> shared caching with `public`, `s-maxage`, or `must-revalidate`. Private caches
+> are unchanged.
+
 > **Ordering:** the `cache` interceptor must be composed **after** the
 > `redirect` interceptor. When `cache` is composed before `redirect`, the cache
 > handler is wrapped above the redirect handler, so it never observes the
