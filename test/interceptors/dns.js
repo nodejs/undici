@@ -2524,3 +2524,31 @@ test('Should handle a 1xx response before the final response', async t => {
   t.equal(response.status, 200)
   t.equal(await response.text(), 'ok')
 })
+
+test('Should keep one TLS connection per hostname when hostnames share an address', async t => {
+  t = tspl(t, { plan: 5 })
+
+  const handshakes = []
+  const server = createSecureServer(pem, (req, res) => res.end(req.headers.host))
+  server.on('secureConnection', socket => handshakes.push(socket.servername))
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+
+  const agent = new Agent({ connections: 1, connect: { rejectUnauthorized: false } })
+  after(async () => {
+    await agent.close()
+    server.close()
+  })
+
+  const dispatcher = agent.compose(dns({
+    lookup: (_origin, _opts, cb) => cb(null, [{ address: '127.0.0.1', family: 4 }])
+  }))
+
+  for (const hostname of ['a.test', 'b.test', 'a.test', 'b.test']) {
+    const host = `${hostname}:${server.address().port}`
+    const response = await fetch(`https://${host}`, { dispatcher })
+    t.equal(await response.text(), host)
+  }
+
+  t.deepStrictEqual(handshakes, ['a.test', 'b.test'])
+})
