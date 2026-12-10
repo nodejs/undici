@@ -11,14 +11,20 @@ declare namespace Errors {
 
   /** Connect timeout error. */
   export class ConnectTimeoutError extends UndiciError {
+    constructor (message?: string, options?: ErrorOptions & { timeout?: number })
     name: 'ConnectTimeoutError'
     code: 'UND_ERR_CONNECT_TIMEOUT'
+    /** The timeout configured for the operation, in milliseconds. Set when the error is raised by undici. */
+    timeout?: number
   }
 
   /** A header exceeds the `headersTimeout` option. */
   export class HeadersTimeoutError extends UndiciError {
+    constructor (message?: string, options?: ErrorOptions & { timeout?: number })
     name: 'HeadersTimeoutError'
     code: 'UND_ERR_HEADERS_TIMEOUT'
+    /** The timeout configured for the operation, in milliseconds. Set when the error is raised by undici. */
+    timeout?: number
   }
 
   /** Headers overflow error. */
@@ -29,8 +35,11 @@ declare namespace Errors {
 
   /** A body exceeds the `bodyTimeout` option. */
   export class BodyTimeoutError extends UndiciError {
+    constructor (message?: string, options?: ErrorOptions & { timeout?: number })
     name: 'BodyTimeoutError'
     code: 'UND_ERR_BODY_TIMEOUT'
+    /** The timeout configured for the operation, in milliseconds. Set when the error is raised by undici. */
+    timeout?: number
   }
 
   export class ResponseError extends UndiciError {

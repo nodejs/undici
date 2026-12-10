@@ -36,7 +36,7 @@ net.connect = function (options) {
 }
 
 async function assertConnectTimeout (dispatcher, t) {
-  t.plan(3)
+  t.plan(4)
 
   await new Promise((resolve, reject) => {
     // Connection timeouts use FastTimers, which have a deliberately low
@@ -54,6 +54,7 @@ async function assertConnectTimeout (dispatcher, t) {
         t.assert.ok(err instanceof errors.ConnectTimeoutError)
         t.assert.strictEqual(err.code, 'UND_ERR_CONNECT_TIMEOUT')
         t.assert.strictEqual(err.message, 'Connect Timeout Error (attempted address: localhost:9000, timeout: 1000ms)')
+        t.assert.strictEqual(err.timeout, 1000)
         resolve()
       } catch (error) {
         reject(error)
@@ -83,7 +84,7 @@ test('connect-timeout (Pool)', { skip }, async t => {
 })
 
 test('autoSelectFamily AggregateError with ETIMEDOUT is normalized to ConnectTimeoutError', { skip }, async t => {
-  t.plan(5)
+  t.plan(6)
 
   const aggregate = new AggregateError([
     Object.assign(new Error('connect ETIMEDOUT 127.0.0.1:9000'), { code: 'ETIMEDOUT' }),
@@ -118,6 +119,7 @@ test('autoSelectFamily AggregateError with ETIMEDOUT is normalized to ConnectTim
         t.assert.ok(err instanceof errors.ConnectTimeoutError)
         t.assert.strictEqual(err.code, 'UND_ERR_CONNECT_TIMEOUT')
         t.assert.strictEqual(err.message, 'Connect Timeout Error (attempted addresses: 127.0.0.1:9000, ::1:9000, timeout: 1000ms)')
+        t.assert.strictEqual(err.timeout, 1000)
         t.assert.ok(err.cause instanceof AggregateError)
         t.assert.strictEqual(err.cause, aggregate)
         resolve()
@@ -125,6 +127,43 @@ test('autoSelectFamily AggregateError with ETIMEDOUT is normalized to ConnectTim
         reject(error)
       } finally {
         clearTimeout(timeout)
+      }
+    })
+  })
+})
+
+test('normalized ConnectTimeoutError has no timeout when connectTimeout is disabled', { skip }, async t => {
+  t.plan(2)
+
+  const aggregate = new AggregateError([
+    Object.assign(new Error('connect ETIMEDOUT 127.0.0.1:9000'), { code: 'ETIMEDOUT' })
+  ], 'connect ETIMEDOUT')
+  aggregate.code = 'ETIMEDOUT'
+
+  net.connect = function (options) {
+    const socket = new net.Socket(options)
+    setImmediate(() => {
+      socket.destroy(aggregate)
+    })
+    return socket
+  }
+
+  const client = new Client('http://localhost:9000', {
+    connectTimeout: 0
+  })
+  t.after(() => client.close().catch(() => {}))
+
+  await new Promise((resolve, reject) => {
+    client.request({
+      path: '/',
+      method: 'GET'
+    }, (err) => {
+      try {
+        t.assert.strictEqual(err.code, 'UND_ERR_CONNECT_TIMEOUT')
+        t.assert.strictEqual('timeout' in err, false)
+        resolve()
+      } catch (error) {
+        reject(error)
       }
     })
   })
