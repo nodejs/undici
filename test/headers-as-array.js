@@ -283,3 +283,80 @@ test('fail if duplicate host headers (same case)', async (t) => {
 
   await t.completed
 })
+
+test('fail if header key is not a string (array form)', async (t) => {
+  const keys = [0, 1.5, true, null, {}, [], () => {}, Symbol('key')]
+  t = tspl(t, { plan: keys.length * 2 })
+
+  const server = createServer({ joinDuplicateHeaders: true }, (req, res) => { res.end() })
+  after(() => server.close())
+  await new Promise(resolve => server.listen(0, resolve))
+
+  const client = new Client(`http://localhost:${server.address().port}`)
+  after(() => client.close())
+
+  for (const key of keys) {
+    const err = await client.request({
+      path: '/',
+      method: 'GET',
+      headers: [key, 'value']
+    }).then(() => null, (err) => err)
+
+    t.ok(err instanceof errors.InvalidArgumentError)
+    t.strictEqual(err.message, 'invalid header key')
+  }
+
+  await t.completed
+})
+
+test('fail if header key is not a string (iterable form)', async (t) => {
+  t = tspl(t, { plan: 2 })
+
+  const server = createServer({ joinDuplicateHeaders: true }, (req, res) => { res.end() })
+  after(() => server.close())
+  await new Promise(resolve => server.listen(0, resolve))
+
+  const client = new Client(`http://localhost:${server.address().port}`)
+  after(() => client.close())
+
+  const err = await client.request({
+    path: '/',
+    method: 'GET',
+    headers: new Map([[0, 'value']])
+  }).then(() => null, (err) => err)
+
+  t.ok(err instanceof errors.InvalidArgumentError)
+  t.strictEqual(err.message, 'invalid header key')
+
+  await t.completed
+})
+
+test('fail if header key is not a string without coercing it', async (t) => {
+  t = tspl(t, { plan: 3 })
+  let coercions = 0
+  const key = {
+    toString () {
+      coercions++
+      return 'accept'
+    }
+  }
+
+  const server = createServer({ joinDuplicateHeaders: true }, (req, res) => { res.end() })
+  after(() => server.close())
+  await new Promise(resolve => server.listen(0, resolve))
+
+  const client = new Client(`http://localhost:${server.address().port}`)
+  after(() => client.close())
+
+  const err = await client.request({
+    path: '/',
+    method: 'GET',
+    headers: [key, 'value']
+  }).then(() => null, (err) => err)
+
+  t.ok(err instanceof errors.InvalidArgumentError)
+  t.strictEqual(err.message, 'invalid header key')
+  t.strictEqual(coercions, 0)
+
+  await t.completed
+})
