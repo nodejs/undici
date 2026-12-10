@@ -507,21 +507,22 @@ This is useful for verifying that deduplication is working, monitoring the numbe
 of concurrent in-flight requests, and debugging deduplication behaviour in
 production.
 
-## Event: `'undici:interceptor:enter'`
+## Event: `'undici:interceptor:start'`
 
 Published when a request enters an interceptor in a [composed][`Dispatcher.compose`]
 dispatcher chain. One event fires per interceptor per dispatch. The payload is:
 
 * **interceptor** `string` — the interceptor's `function.name`, or `'anonymous'`
   if the interceptor is an anonymous function.
-* **requestId** `string` — formatted as `${process.pid}-${counter}`, unique
-  per `(interceptor, dispatch)` pair within a Node.js process. The same
-  value is published on the paired `enter` / `exit` / `error` event, letting
-  subscribers correlate the hop lifecycle without relying on request identity
-  (which may be rewritten across the chain). Serializable: APM / tracing
-  libraries can persist it directly as a span attribute. To correlate hops
-  across one logical request through the compose chain, join on the
-  `request` object emitted by [`'undici:request:create'`][].
+* **requestId** `string` — formatted as `${process.pid}-${counter.toString(36)}`,
+  unique per `(interceptor, dispatch)` pair within a Node.js process. The counter
+  wraps at 2^31 - 1 (fastify's `req-id-gen-factory` pattern) so it stays in V8
+  Smi territory. The same value is published on the paired `start` / `end` /
+  `error` event, letting subscribers correlate the hop lifecycle without
+  relying on request identity (which may be rewritten across the chain).
+  Serializable: APM / tracing libraries can persist it directly as a span
+  attribute. To correlate hops across one logical request through the compose
+  chain, join on the `request` object emitted by [`'undici:request:create'`][].
 * **method** `string | undefined` — HTTP method, as seen by this interceptor.
 * **origin** `string | URL | undefined` — origin, as seen by this interceptor.
 * **path** `string | undefined` — path, as seen by this interceptor.
@@ -530,21 +531,21 @@ dispatcher chain. One event fires per interceptor per dispatch. The payload is:
 ```js
 import diagnosticsChannel from 'node:diagnostics_channel'
 
-diagnosticsChannel.channel('undici:interceptor:enter').subscribe((msg) => {
-  console.log('enter', msg.interceptor, msg.method, msg.path)
+diagnosticsChannel.channel('undici:interceptor:start').subscribe((msg) => {
+  console.log('start', msg.interceptor, msg.method, msg.path)
 })
 ```
 
-## Event: `'undici:interceptor:exit'`
+## Event: `'undici:interceptor:end'`
 
 Published when a request exits an interceptor on the success path (that is,
 when the wrapped handler's `onResponseEnd` fires). The payload adds a
-`duration` field; the other fields match the paired `enter` event.
+`duration` field; the other fields match the paired `start` event.
 
 * **interceptor** `string`
 * **requestId** `string`
-* **method**, **origin**, **path** — same as `enter`
-* **duration** `number` — milliseconds from `enter` to `exit`,
+* **method**, **origin**, **path** — same as `start`
+* **duration** `number` — milliseconds from `start` to `end`,
   measured via `performance.now()`.
 
 ## Event: `'undici:interceptor:error'`
@@ -555,8 +556,8 @@ synchronously. The payload adds `duration` and `error`:
 
 * **interceptor** `string`
 * **requestId** `string`
-* **method**, **origin**, **path** — same as `enter`
-* **duration** `number` — milliseconds from `enter` to `error`.
+* **method**, **origin**, **path** — same as `start`
+* **duration** `number` — milliseconds from `start` to `error`.
 * **error** `Error` — the error passed to `onResponseError`, or thrown
   synchronously by the interceptor.
 
@@ -570,7 +571,7 @@ listeners is a single `hasSubscribers` check.
 
 The `retry` interceptor (and any interceptor that re-dispatches on error) calls
 the client's underlying `dispatch` directly, bypassing the composed chain. As
-a result, retries fire a single `enter` / `error` or `enter` / `exit` pair at
+a result, retries fire a single `start` / `error` or `start` / `end` pair at
 the retry interceptor itself — subsequent attempts are not re-published as new
 hops. This matches undici's existing single-dispatch semantics and avoids
 double-counting.

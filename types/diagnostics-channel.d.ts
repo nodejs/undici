@@ -72,7 +72,7 @@ declare namespace DiagnosticsChannel {
     connectParams: ConnectParams;
     connector: Connector;
   }
-  export interface InterceptorEnterMessage {
+  export interface InterceptorStartMessage {
     interceptor: string;
     requestId: string;
     method?: Dispatcher.HttpMethod;
@@ -80,7 +80,7 @@ declare namespace DiagnosticsChannel {
     path?: string;
     startTime: number;
   }
-  export interface InterceptorExitMessage {
+  export interface InterceptorEndMessage {
     interceptor: string;
     requestId: string;
     method?: Dispatcher.HttpMethod;

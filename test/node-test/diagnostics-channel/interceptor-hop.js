@@ -18,37 +18,37 @@ function makeHandler ({ onEnd, onErr } = {}) {
   }
 }
 
-test('Diagnostics channel - interceptor hop: enter + exit on success', (t) => {
+test('Diagnostics channel - interceptor hop: start + end on success', (t) => {
   const assert = tspl(t, { plan: 11 })
 
-  const enterCh = diagnosticsChannel.channel('undici:interceptor:enter')
-  const exitCh = diagnosticsChannel.channel('undici:interceptor:exit')
+  const startCh = diagnosticsChannel.channel('undici:interceptor:start')
+  const endCh = diagnosticsChannel.channel('undici:interceptor:end')
   const errorCh = diagnosticsChannel.channel('undici:interceptor:error')
 
-  let enterReqId
-  const onEnter = (msg) => {
+  let startReqId
+  const onStart = (msg) => {
     assert.equal(msg.interceptor, 'tagInterceptor')
     assert.equal(typeof msg.requestId, 'string')
     assert.equal(msg.method, 'GET')
     assert.equal(msg.path, '/hello')
     assert.equal(typeof msg.startTime, 'number')
-    enterReqId = msg.requestId
+    startReqId = msg.requestId
   }
-  const onExit = (msg) => {
+  const onEnd = (msg) => {
     assert.equal(msg.interceptor, 'tagInterceptor')
-    assert.equal(msg.requestId, enterReqId)
+    assert.equal(msg.requestId, startReqId)
     assert.equal(msg.path, '/hello')
     assert.equal(typeof msg.duration, 'number')
     assert.ok(msg.duration >= 0)
   }
   const onError = () => assert.fail('error channel must not fire on happy path')
 
-  enterCh.subscribe(onEnter)
-  exitCh.subscribe(onExit)
+  startCh.subscribe(onStart)
+  endCh.subscribe(onEnd)
   errorCh.subscribe(onError)
   t.after(() => {
-    enterCh.unsubscribe(onEnter)
-    exitCh.unsubscribe(onExit)
+    startCh.unsubscribe(onStart)
+    endCh.unsubscribe(onEnd)
     errorCh.unsubscribe(onError)
   })
 
@@ -71,33 +71,33 @@ test('Diagnostics channel - interceptor hop: enter + exit on success', (t) => {
   return assert.completed
 })
 
-test('Diagnostics channel - interceptor hop: enter + error on failed request', (t) => {
+test('Diagnostics channel - interceptor hop: start + error on failed request', (t) => {
   const assert = tspl(t, { plan: 6 })
 
-  const enterCh = diagnosticsChannel.channel('undici:interceptor:enter')
+  const startCh = diagnosticsChannel.channel('undici:interceptor:start')
   const errorCh = diagnosticsChannel.channel('undici:interceptor:error')
-  const exitCh = diagnosticsChannel.channel('undici:interceptor:exit')
+  const endCh = diagnosticsChannel.channel('undici:interceptor:end')
 
-  let enterReqId
-  const onEnter = (msg) => {
-    enterReqId = msg.requestId
+  let startReqId
+  const onStart = (msg) => {
+    startReqId = msg.requestId
     assert.equal(msg.interceptor, 'passThrough')
   }
   const onError = (msg) => {
     assert.equal(msg.interceptor, 'passThrough')
-    assert.equal(msg.requestId, enterReqId)
+    assert.equal(msg.requestId, startReqId)
     assert.ok(msg.error instanceof Error)
     assert.equal(typeof msg.duration, 'number')
   }
-  const onExit = () => assert.fail('exit must not fire when the request errors')
+  const onEnd = () => assert.fail('end must not fire when the request errors')
 
-  enterCh.subscribe(onEnter)
+  startCh.subscribe(onStart)
   errorCh.subscribe(onError)
-  exitCh.subscribe(onExit)
+  endCh.subscribe(onEnd)
   t.after(() => {
-    enterCh.unsubscribe(onEnter)
+    startCh.unsubscribe(onStart)
     errorCh.unsubscribe(onError)
-    exitCh.unsubscribe(onExit)
+    endCh.unsubscribe(onEnd)
   })
 
   const server = createServer((req) => req.socket.destroy())
@@ -122,18 +122,18 @@ test('Diagnostics channel - interceptor hop: enter + error on failed request', (
 test('Diagnostics channel - interceptor hop: multiple interceptors fire', (t) => {
   const assert = tspl(t, { plan: 5 })
 
-  const enterCh = diagnosticsChannel.channel('undici:interceptor:enter')
-  const exitCh = diagnosticsChannel.channel('undici:interceptor:exit')
+  const startCh = diagnosticsChannel.channel('undici:interceptor:start')
+  const endCh = diagnosticsChannel.channel('undici:interceptor:end')
 
-  const enterOrder = []
-  const exitOrder = []
-  const onEnter = (msg) => enterOrder.push(msg.interceptor)
-  const onExit = (msg) => exitOrder.push(msg.interceptor)
-  enterCh.subscribe(onEnter)
-  exitCh.subscribe(onExit)
+  const startOrder = []
+  const endOrder = []
+  const onStart = (msg) => startOrder.push(msg.interceptor)
+  const onEnd = (msg) => endOrder.push(msg.interceptor)
+  startCh.subscribe(onStart)
+  endCh.subscribe(onEnd)
   t.after(() => {
-    enterCh.unsubscribe(onEnter)
-    exitCh.unsubscribe(onExit)
+    startCh.unsubscribe(onStart)
+    endCh.unsubscribe(onEnd)
   })
 
   const server = createServer((req, res) => { res.statusCode = 200; res.end() })
@@ -148,15 +148,15 @@ test('Diagnostics channel - interceptor hop: multiple interceptors fire', (t) =>
     t.after(() => client.close())
     client.dispatch({ path: '/', method: 'GET' }, makeHandler({
       onEnd: () => {
-        // exit events fire AFTER the handler's onResponseEnd (try/finally
+        // end events fire AFTER the handler's onResponseEnd (try/finally
         // around the inner call), so defer to the next tick to observe
-        // both hops' exits.
+        // both hops' ends.
         setImmediate(() => {
-          assert.equal(enterOrder.length, 2)
-          assert.equal(exitOrder.length, 2)
-          assert.ok(enterOrder.includes('outer'))
-          assert.ok(enterOrder.includes('inner'))
-          assert.deepStrictEqual(exitOrder.slice().sort(), ['inner', 'outer'])
+          assert.equal(startOrder.length, 2)
+          assert.equal(endOrder.length, 2)
+          assert.ok(startOrder.includes('outer'))
+          assert.ok(startOrder.includes('inner'))
+          assert.deepStrictEqual(endOrder.slice().sort(), ['inner', 'outer'])
         })
       }
     }))
@@ -168,10 +168,10 @@ test('Diagnostics channel - interceptor hop: multiple interceptors fire', (t) =>
 test('Diagnostics channel - interceptor hop: anonymous interceptor name', (t) => {
   const assert = tspl(t, { plan: 2 })
 
-  const enterCh = diagnosticsChannel.channel('undici:interceptor:enter')
-  const onEnter = (msg) => assert.equal(msg.interceptor, 'anonymous')
-  enterCh.subscribe(onEnter)
-  t.after(() => enterCh.unsubscribe(onEnter))
+  const startCh = diagnosticsChannel.channel('undici:interceptor:start')
+  const onStart = (msg) => assert.equal(msg.interceptor, 'anonymous')
+  startCh.subscribe(onStart)
+  t.after(() => startCh.unsubscribe(onStart))
 
   const server = createServer((req, res) => { res.statusCode = 200; res.end() })
   t.after(() => new Promise((resolve) => server.close(resolve)))
@@ -192,18 +192,18 @@ test('Diagnostics channel - interceptor hop: anonymous interceptor name', (t) =>
 test('Diagnostics channel - interceptor hop: synchronous interceptor throw', (t) => {
   const assert = tspl(t, { plan: 3 })
 
-  const enterCh = diagnosticsChannel.channel('undici:interceptor:enter')
+  const startCh = diagnosticsChannel.channel('undici:interceptor:start')
   const errorCh = diagnosticsChannel.channel('undici:interceptor:error')
 
-  const onEnter = (msg) => assert.equal(msg.interceptor, 'boom')
+  const onStart = (msg) => assert.equal(msg.interceptor, 'boom')
   const onError = (msg) => {
     assert.equal(msg.interceptor, 'boom')
     assert.equal(msg.error.message, 'nope')
   }
-  enterCh.subscribe(onEnter)
+  startCh.subscribe(onStart)
   errorCh.subscribe(onError)
   t.after(() => {
-    enterCh.unsubscribe(onEnter)
+    startCh.unsubscribe(onStart)
     errorCh.unsubscribe(onError)
   })
 

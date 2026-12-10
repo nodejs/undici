@@ -81,7 +81,7 @@ expectAssignable<DiagnosticsChannel.ClientConnectErrorMessage>({
     callback: buildConnector.Callback
   ) => new Socket()
 })
-expectAssignable<DiagnosticsChannel.InterceptorEnterMessage>({
+expectAssignable<DiagnosticsChannel.InterceptorStartMessage>({
   interceptor: 'retry',
   requestId: '1234-5',
   method: 'GET',
@@ -89,7 +89,7 @@ expectAssignable<DiagnosticsChannel.InterceptorEnterMessage>({
   path: '/',
   startTime: 0
 })
-expectAssignable<DiagnosticsChannel.InterceptorExitMessage>({
+expectAssignable<DiagnosticsChannel.InterceptorEndMessage>({
   interceptor: 'retry',
   requestId: '1234-5',
   method: 'GET',
