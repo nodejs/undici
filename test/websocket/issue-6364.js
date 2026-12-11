@@ -19,9 +19,16 @@ test('ws.send(blob) with an unreadable Blob fails the connection without unhandl
 
   const server = new WebSocketServer({ port: 0 })
   const received = []
+  let serverClosedResolve
+  const serverClosed = new Promise((resolve) => {
+    serverClosedResolve = resolve
+  })
   server.on('connection', (socket) => {
     socket.on('message', (data) => {
       received.push(data.toString('utf8'))
+    })
+    socket.on('close', (code) => {
+      serverClosedResolve(code)
     })
   })
 
@@ -52,11 +59,12 @@ test('ws.send(blob) with an unreadable Blob fails the connection without unhandl
   ws.send(blob)
   ws.send('after-errored-blob')
 
-  const closeEvent = await closed
+  const [closeEvent, serverCloseCode] = await Promise.all([closed, serverClosed])
   t.assert.strictEqual(closeEvent.code, 1006)
   t.assert.strictEqual(closeEvent.wasClean, false)
   t.assert.strictEqual(ws.readyState, WebSocket.CLOSED)
   t.assert.deepStrictEqual(events, ['error', 'close:1006:false'])
+  t.assert.strictEqual(serverCloseCode, 1011)
   t.assert.deepStrictEqual(received, [])
 })
 
