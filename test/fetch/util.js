@@ -310,3 +310,29 @@ describe('isOriginIPPotentiallyTrustworthy()', () => {
     })
   })
 })
+
+test('requestURLForError strips credentials, query and hash', (t) => {
+  t.assert.strictEqual(
+    util.requestURLForError(new URL('http://user:pass@example.com/a/b?q=1#frag')),
+    'http://example.com/a/b'
+  )
+  t.assert.strictEqual(
+    util.requestURLForError(new URL('data:text/plain,secret-payload')),
+    'data:'
+  )
+})
+
+test('addRequestContext puts the method and the current url on the error', (t) => {
+  const error = util.addRequestContext(new TypeError('fetch failed'), {
+    method: 'POST',
+    urlList: [
+      new URL('http://example.com/first?token=1'),
+      new URL('http://example.com/second?token=2#frag')
+    ]
+  })
+
+  t.assert.strictEqual(error.method, 'POST')
+  t.assert.strictEqual(error.url, 'http://example.com/second')
+  t.assert.ok(Object.hasOwn(error, 'url'))
+  t.assert.strictEqual(error.message, 'fetch failed')
+})
