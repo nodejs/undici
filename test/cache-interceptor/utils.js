@@ -1,8 +1,8 @@
 'use strict'
 
 const { describe, test } = require('node:test')
-const { deepStrictEqual, equal, ok, strictEqual } = require('node:assert')
-const { parseCacheControlHeader, parseVaryHeader, isEtagUsable } = require('../../lib/util/cache')
+const { deepStrictEqual, equal, ok, strictEqual, throws } = require('node:assert')
+const { parseCacheControlHeader, parseVaryHeader, isEtagUsable, assertCacheKey, assertCacheValue } = require('../../lib/util/cache')
 
 describe('parseCacheControlHeader', () => {
   test('all directives are parsed properly when in their correct format', () => {
@@ -623,4 +623,29 @@ describe('isEtagUsable', () => {
       equal(isEtagUsable(key), expectedValue)
     })
   }
+})
+
+describe('assertCacheKey', () => {
+  test('names key.headers and its type when headers is not an object', () => {
+    throws(() => assertCacheKey({ origin: 'http://localhost', method: 'GET', path: '/', headers: 'a' }), {
+      name: 'TypeError',
+      message: 'expected key.headers to be object, got string'
+    })
+  })
+})
+
+describe('assertCacheValue', () => {
+  test('names value.headers when headers is not an object', () => {
+    throws(() => assertCacheValue({
+      statusCode: 200,
+      statusMessage: 'OK',
+      cachedAt: 0,
+      staleAt: 0,
+      deleteAt: 0,
+      headers: 'a'
+    }), {
+      name: 'TypeError',
+      message: 'expected value.headers to be object, got string'
+    })
+  })
 })
