@@ -1922,3 +1922,54 @@ test('Should ignore a late retry decision after an abort during the backoff', as
 
   await t.completed
 })
+
+test('Issue #6328 - a 304 with content-length is not a content-range mismatch', async t => {
+  t = tspl(t, { plan: 2 })
+
+  // A 304 never carries a body; its Content-Length describes the selected
+  // representation. client-h1.js and client-h2.js already drop the length for
+  // HEAD/204/304, so RetryHandler must not turn it into a range check.
+  const server = createServer((req, res) => {
+    res.writeHead(304, { 'content-length': '1234' })
+    res.end()
+  })
+
+  server.listen(0, () => {
+    const client = new Client(`http://localhost:${server.address().port}`)
+
+    const finish = () => {
+      client.close().then(() => server.close())
+    }
+
+    const handler = new RetryHandler({ method: 'GET', path: '/' }, {
+      dispatch: client.dispatch.bind(client),
+      handler: {
+        onRequestStart () {},
+        onResponseStart (_controller, status) {
+          t.strictEqual(status, 304)
+          return true
+        },
+        onResponseData () {
+          t.fail('a 304 must not deliver a body')
+          return true
+        },
+        onResponseEnd () {
+          t.ok(true, 'response completed without a range mismatch')
+          finish()
+        },
+        onResponseError (_controller, err) {
+          t.fail(err)
+          finish()
+        }
+      }
+    })
+
+    client.dispatch({
+      method: 'GET',
+      path: '/',
+      headers: { 'if-none-match': '"abc"' }
+    }, handler)
+  })
+
+  await t.completed
+})
