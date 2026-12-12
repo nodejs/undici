@@ -102,6 +102,7 @@ async function abortFirstWhileConnecting (dispatch) {
   const ac = new AbortController()
   const a = dispatch('a.test', ac.signal)
   const b = dispatch('b.test')
+  b.catch(() => {})
   await new Promise(resolve => setTimeout(resolve, 50))
   ac.abort()
   await assert.rejects(a, { name: 'AbortError' })

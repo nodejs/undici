@@ -2552,3 +2552,48 @@ test('Should keep one TLS connection per hostname when hostnames share an addres
 
   t.deepStrictEqual(handshakes, ['a.test', 'b.test'])
 })
+
+test('Should release an origin only when the Clients of all its hostnames are closed', async t => {
+  t = tspl(t, { plan: 5 })
+
+  const handler = (req, res) => res.end(req.socket.servername || 'none')
+  const first = createSecureServer(pem, handler)
+  const second = createSecureServer(pem, handler)
+  const firstSockets = new Set()
+  first.on('secureConnection', socket => {
+    firstSockets.add(socket)
+    socket.on('close', () => firstSockets.delete(socket))
+  })
+  first.listen(0, '127.0.0.1')
+  second.listen(0, '127.0.0.1')
+  await Promise.all([once(first, 'listening'), once(second, 'listening')])
+
+  const agent = new Agent({ connections: 1, maxOrigins: 2, connect: { rejectUnauthorized: false } })
+  after(async () => {
+    await agent.close()
+    first.close()
+    second.close()
+  })
+
+  const request = async (origin, servername) => {
+    const { body } = await agent.request({ origin, servername, path: '/', method: 'GET' })
+    return body.text()
+  }
+
+  const shared = `https://127.0.0.1:${first.address().port}`
+  t.equal(await request(shared, 'a.test'), 'a.test')
+  t.equal(await request(shared, 'b.test'), 'b.test')
+  t.equal(await request(`https://127.0.0.1:${second.address().port}`), 'none')
+
+  let disconnects = 0
+  const closed = new Promise(resolve => agent.on('disconnect', () => {
+    if (++disconnects === 2) resolve()
+  }))
+  for (const socket of firstSockets) {
+    socket.destroy()
+  }
+  await closed
+  t.equal(disconnects, 2)
+
+  t.equal(await request(`https://localhost:${second.address().port}`, 'c.test'), 'c.test')
+})
