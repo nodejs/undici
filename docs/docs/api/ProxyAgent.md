@@ -54,7 +54,10 @@ added: v4.8.2
     `CONNECT` request (or on every request for an untunneled HTTP proxy).
     **Default:** `{}`.
   * `requestTls` {BuildOptions} TLS options for the connection to the request
-    endpoint, passed to the connector builder.
+    endpoint, passed to the connector builder. When `requestTls.servername` is
+    set, it is used for every request. Otherwise each request uses its own
+    server name, as on a direct connection: the `servername` dispatch option or
+    the hostname of its `host` header, then the target host name.
   * `proxyTls` {BuildOptions} TLS options for the connection to the proxy
     server, passed to the connector builder.
   * `clientFactory` {Function} Builds the {Dispatcher} used to talk to the proxy
