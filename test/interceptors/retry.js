@@ -1007,6 +1007,20 @@ test('#3975 - keep event loop ticking', async t => {
   suite.ok(output.includes('RequestRetryError: Request failed'))
 })
 
+test('not crash when a truncated response is dumped and composed with retry (GHSA-pj2v-wx4q-45vc)', async t => {
+  const suite = tspl(t, { plan: 3 })
+
+  const res = spawnSync('node', ['./test/fixtures/interceptors/dump-retry-truncated.js'], {
+    stdio: 'pipe'
+  })
+
+  // The truncated response must not surface as an unhandled 'error' event on
+  // the internal Client that terminates the process.
+  suite.strictEqual(res.status, 0)
+  suite.ok(res.stdout.includes('process survived'))
+  suite.ok(!res.stderr.includes('Cannot destructure property'))
+})
+
 for (const [name, headers] of [
   ['an object', { authorization: 'Bearer T', 'x-foo': 'bar' }],
   ['an array', ['authorization', 'Bearer T', 'x-foo', 'bar']],
@@ -1061,3 +1075,181 @@ for (const [name, headers] of [
     ].sort())
   })
 }
+
+test('resume: false retries a failure before the headers but not after them', async t => {
+  t = tspl(t, { plan: 3 })
+
+  let count = 0
+  const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
+    count++
+    if (count === 1) {
+      req.socket.destroy()
+      return
+    }
+
+    res.setHeader('content-length', '5')
+    res.write('123', () => setTimeout(() => res.destroy(), 20))
+  })
+
+  server.listen(0)
+  await once(server, 'listening')
+
+  const client = new Client(`http://localhost:${server.address().port}`)
+    .compose(retry({ minTimeout: 1, resume: false }))
+
+  after(async () => {
+    await client.destroy()
+    server.closeAllConnections()
+    server.close()
+    await once(server, 'close')
+  })
+
+  const response = await client.request({ method: 'GET', path: '/' })
+  t.strictEqual(response.statusCode, 200)
+  await t.rejects(response.body.text(), { code: 'UND_ERR_SOCKET' })
+  t.strictEqual(count, 2, 'no range request should be sent')
+})
+
+// Answers the first request with `firstStatus` and every later one with 200,
+// recording the exact request body bytes received on each attempt.
+async function startRecordingServer (t, firstStatus, firstHeaders = {}) {
+  const received = []
+  const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
+    const chunks = []
+    req.on('data', chunk => chunks.push(chunk))
+    req.on('end', () => {
+      received.push(Buffer.concat(chunks).toString())
+      if (received.length === 1) {
+        res.writeHead(firstStatus, firstHeaders).end()
+      } else {
+        res.writeHead(200).end('ok')
+      }
+    })
+  })
+
+  server.listen(0)
+  await once(server, 'listening')
+
+  t.after(async () => {
+    server.closeAllConnections()
+    server.close()
+    await once(server, 'close')
+  })
+
+  return { received, origin: `http://localhost:${server.address().port}` }
+}
+
+test('does not re-send a consumed async iterable request body as empty', async t => {
+  const payload = 'hello-upload-payload-'.repeat(50)
+  const { received, origin } = await startRecordingServer(t, 503, { 'retry-after': '0' })
+
+  const client = new Client(origin)
+    .compose(retry({ minTimeout: 1, maxTimeout: 1, maxRetries: 2 }))
+  t.after(() => client.close())
+
+  await assert.rejects(client.request({
+    method: 'PUT',
+    path: '/',
+    body: (async function * () {
+      yield payload.slice(0, 500)
+      yield payload.slice(500)
+    })()
+  }), { code: 'UND_ERR_REQ_RETRY', statusCode: 503 })
+
+  assert.deepStrictEqual(received, [payload])
+})
+
+test('does not re-send a consumed sync iterator request body as empty', async t => {
+  const payload = 'hello-upload-payload-'.repeat(50)
+  const { received, origin } = await startRecordingServer(t, 503, { 'retry-after': '0' })
+
+  const client = new Client(origin)
+    .compose(retry({ minTimeout: 1, maxTimeout: 1, maxRetries: 2 }))
+  t.after(() => client.close())
+
+  await assert.rejects(client.request({
+    method: 'PUT',
+    path: '/',
+    body: (function * () {
+      yield payload.slice(0, 500)
+      yield payload.slice(500)
+    })()
+  }), { code: 'UND_ERR_REQ_RETRY', statusCode: 503 })
+
+  assert.deepStrictEqual(received, [payload])
+})
+
+test('replays Buffer and array request bodies intact on retry', async t => {
+  const payload = 'hello-upload-payload-'.repeat(50)
+
+  for (const body of [Buffer.from(payload), [payload.slice(0, 500), payload.slice(500)]]) {
+    const { received, origin } = await startRecordingServer(t, 503, { 'retry-after': '0' })
+
+    const client = new Client(origin)
+      .compose(retry({ minTimeout: 1, maxTimeout: 1, maxRetries: 2 }))
+    t.after(() => client.close())
+
+    const response = await client.request({ method: 'PUT', path: '/', body })
+
+    assert.strictEqual(response.statusCode, 200)
+    assert.strictEqual(await response.body.text(), 'ok')
+    assert.deepStrictEqual(received, [payload, payload])
+  }
+})
+
+// GHSA-4232-7JH5-4QQF - a request whose headers are given as an array of pairs
+// crashes the retry interceptor when resuming because buildResumeHeaders read
+// every array as a flat key/value list and called toLowerCase() on a tuple.
+test('Should keep request headers given as an array of pairs when resuming', async (t) => {
+  const body = 'abcdefghij'
+  const requests = []
+  const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
+    requests.push(req.rawHeaders)
+    if (requests.length === 1) {
+      if (req.headers.range) {
+        res.writeHead(206, { 'content-range': `bytes 0-9/${body.length}`, 'content-length': body.length, etag: '"v1"' })
+      } else {
+        res.writeHead(200, { 'content-length': body.length, etag: '"v1"' })
+      }
+      res.write(body.slice(0, 4))
+      setTimeout(() => res.destroy(), 10)
+    } else {
+      res.writeHead(206, { 'content-range': `bytes 4-9/${body.length}`, 'content-length': 6, etag: '"v1"' })
+      res.end(body.slice(4))
+    }
+  })
+  server.listen(0)
+  await once(server, 'listening')
+
+  // The dns interceptor flattens tuple-array headers for the first request, so
+  // the retry handler holds the raw array of pairs. Without the fix, resuming
+  // threw an uncaught TypeError and the process exited.
+  const client = new Client(`http://localhost:${server.address().port}`)
+    .compose(dns(), retry({ minTimeout: 1, timeoutFactor: 1 }))
+  t.after(async () => {
+    await client.close()
+    server.close()
+  })
+
+  const response = await client.request({
+    method: 'GET',
+    path: '/',
+    headers: [['authorization', 'Bearer T'], ['x-foo', 'bar']]
+  })
+  assert.strictEqual(await response.body.text(), body)
+  assert.strictEqual(requests.length, 2)
+
+  const resumed = []
+  for (let i = 0; i < requests[1].length; i += 2) {
+    const key = requests[1][i].toLowerCase()
+    if (key !== 'host' && key !== 'connection') {
+      resumed.push([key, requests[1][i + 1]])
+    }
+  }
+  assert.deepStrictEqual(resumed.sort(), [
+    ['authorization', 'Bearer T'],
+    ['if-match', '"v1"'],
+    ['range', 'bytes=4-9'],
+    ['x-foo', 'bar']
+  ].sort())
+})

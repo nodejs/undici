@@ -154,29 +154,22 @@ test('cache does not store a cross-origin redirect response under the original o
   }
 })
 
-test('reverse interceptor order (cache outside redirect) still works', async () => {
-  await withOrigins(async ({ state, trustedOrigin }) => {
-    const agent = new Agent().compose(
+// Composing the cache interceptor before the redirect interceptor is rejected:
+// the cache handler sits above the redirect handler, so it never receives the
+// redirect history and its cross-origin / credential guards are silently
+// disabled, which allows an attacker-controlled or cross-principal redirect
+// to be stored under the trusted key. See GHSA-75VM-9G8F-99J4.
+test('reverse interceptor order (cache outside redirect) is rejected', () => {
+  assert.throws(
+    () => new Agent().compose(
       interceptors.cache({
         store: new cacheStores.MemoryCacheStore(),
         type: 'shared'
       }),
       interceptors.redirect({ maxRedirections: 2 })
-    )
-
-    const mallory = await requestAgent(agent, trustedOrigin, 'mallory')
-    state.redirectEnabled = false
-    const alice = await requestAgent(agent, trustedOrigin, 'alice')
-
-    try {
-      assert.equal(mallory, 'attacker-controlled-content')
-      assert.equal(alice, 'legitimate-content')
-      assert.equal(state.trustedHits, 2)
-      assert.equal(state.attackerHits, 1)
-    } finally {
-      await agent.close()
-    }
-  })
+    ),
+    /must be composed after the redirect interceptor/
+  )
 })
 
 test('same-origin redirect responses are still cached by the cache interceptor', async () => {
@@ -367,12 +360,15 @@ test('cache does not store a cross-origin redirect response when a copying inter
   })
 })
 
-for (const redirectType of ['same-origin', 'cross-origin']) {
+// `cross-origin-double-slash` redirects to `http://target//trusted/resource`:
+// the request goes to the target origin with the path `//trusted/resource`,
+// which must not be recorded as a hop to the trusted origin.
+for (const redirectType of ['same-origin', 'cross-origin', 'cross-origin-double-slash']) {
   test(`a ${redirectType} 304 after a redirect cannot validate the original cached response`, async () => {
     const targetValidators = []
     let targetOrigin
 
-    const target = redirectType === 'cross-origin'
+    const target = redirectType !== 'same-origin'
       ? createServer((req, res) => {
         const validator = req.headers['if-none-match']
         targetValidators.push(validator)
@@ -404,7 +400,11 @@ for (const redirectType of ['same-origin', 'cross-origin']) {
       if (req.url === '/resource') {
         res.writeHead(302, {
           'cache-control': 'private, no-store',
-          location: redirectType === 'cross-origin' ? `${targetOrigin}/validate` : '/validate'
+          location: redirectType === 'same-origin'
+            ? '/validate'
+            : redirectType === 'cross-origin'
+              ? `${targetOrigin}/validate`
+              : `${targetOrigin}//127.0.0.1:${trusted.address().port}/resource`
         })
         res.end()
         return
