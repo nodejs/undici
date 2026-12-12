@@ -432,6 +432,31 @@ test('Server sends invalid Connection header', (t) => {
   })
 })
 
+// https://datatracker.ietf.org/doc/html/rfc6455#section-4.1
+// The Connection header only has to contain a token that is an ASCII
+// case-insensitive match for "Upgrade"; it may list other tokens too.
+test('Server sends Connection header with multiple tokens', async (t) => {
+  const server = new WebSocketServer({ port: 0 })
+  t.after(() => server.close())
+
+  server.on('headers', (headers) => {
+    const index = headers.indexOf('Connection: Upgrade')
+    t.assert.notStrictEqual(index, -1)
+    headers[index] = 'Connection: keep-alive, Upgrade'
+  })
+
+  server.on('connection', (ws) => {
+    ws.close(1000)
+  })
+
+  const ws = new WebSocket(`ws://localhost:${server.address().port}`)
+
+  await new Promise((resolve, reject) => {
+    ws.addEventListener('open', resolve)
+    ws.addEventListener('error', () => reject(new Error('WebSocket handshake failed')))
+  })
+})
+
 test('Server sends invalid Sec-WebSocket-Accept header', (t) => {
   return new Promise((resolve, reject) => {
     const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
