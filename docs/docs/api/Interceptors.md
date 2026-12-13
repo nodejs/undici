@@ -199,8 +199,9 @@ const agent = new Agent().compose(
 ## `interceptors.decompress([opts])`
 
 Automatically decompresses response bodies encoded with `gzip`, `x-gzip`,
-`br` (Brotli), `deflate`, or `zstd`. Any other coding, including `compress`
-and `x-compress`, is left untouched, matching `fetch()`. As required by
+`br` (Brotli), `deflate`, or `zstd`. Like `fetch()`, the interceptor accepts both
+zlib-wrapped and raw DEFLATE streams for `Content-Encoding: deflate`.
+Any other coding, including `compress` and `x-compress`, is left untouched. As required by
 [RFC 9659](https://www.rfc-editor.org/rfc/rfc9659.html), a `zstd` frame that
 requires a window size larger than 8 MB fails to decode.
 
