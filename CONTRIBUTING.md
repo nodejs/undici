@@ -1,12 +1,13 @@
-# Contributing to Undici
+s# Contributing to Undici
 
 * [Guides](#guides)
-  * [Update `llhttp`](#update-llhttp)
-  * [Update `milo`](#update-milo)
   * [Lint](#lint)
   * [Test](#test)
   * [Coverage](#coverage)
   * [Releases](#releases)
+  * [Update parsers](#update-parsers)
+    * [llhttp](#update-llhttp)
+    * [milo](#update-milo)
   * [Update `WPTs`](#update-wpts)
   * [Building for externally shared node builtins](#external-builds)
   *  [Benchmarks](#benchmarks)
@@ -20,157 +21,72 @@
 
 This is a collection of guides on how to run and update `undici`, and how to run different parts of the project.
 
+<a id="lint"></a>
+### Lint
+
+```bash
+npm run lint
+```
+
+<a id="test"></a>
+### Test
+
+```bash
+npm run test
+```
+
+<a id="coverage"></a>
+### Coverage
+
+```bash
+npm run coverage
+```
+
+<a id="releases"></a>
+### Issuing Releases
+
+Release is automatic on commit to main which bumps the package.json version field.
+Use the "Create release PR" github action to generate a release PR.
+
+<a id="update-parsers"></a>
+### Update parsers
+
 <a id="update-llhttp"></a>
-### Update `llhttp`
+#### llhttp
 
-The HTTP parser used by `undici` is a WebAssembly build of [`llhttp`](https://github.com/nodejs/llhttp).
+Undici vendors the C sources of [llhttp](https://github.com/nodejs/llhttp) in
+`deps/llhttp` and compiles them to WebAssembly using [Docker](https://www.docker.com/).
 
-While the project itself provides a way to compile targeting WebAssembly, at the moment we embed the sources
-directly and compile the module in `undici`.
-
-The `deps/llhttp/include` folder contains the C header files, while the `deps/llhttp/src` folder contains
-the C source files needed to compile the module.
-
-The `lib/llhttp` folder contains the `.js` transpiled assets required to implement a parser.
-
-The following are the steps required to perform an update.
-
-#### Clone the [llhttp](https://github.com/nodejs/llhttp) project
+From the Undici root, pass the version number without the `v` prefix:
 
 ```bash
-git clone git@github.com:nodejs/llhttp.git
-
-cd llhttp
+./scripts/update-llhttp.sh 9.3.1
 ```
 
-#### Checkout a `llhttp` release
+The script clones the source tag into a temporary directory, generates the C
+sources and JavaScript helpers, replaces the vendored files and rebuilds both
+WebAssembly variants with `npm run build:wasm`.
 
-```bash
-git checkout <tag>
-```
-
-#### Install the `llhttp` dependencies
-
-```bash
-npm i
-```
-
-#### Run the wasm build script
-
-> This requires [docker](https://www.docker.com/) installed on your machine.
-
-```bash
-npm run build-wasm
-```
-
-#### Copy the sources to `undici`
-
-```bash
-cp build/wasm/*.js <your-path-to-undici>/lib/llhttp/
-
-cp build/wasm/*.js.map <your-path-to-undici>/lib/llhttp/
-
-cp build/wasm/*.d.ts <your-path-to-undici>/lib/llhttp/
-
-cp src/native/api.c src/native/http.c build/c/llhttp.c <your-path-to-undici>/deps/llhttp/src/
-
-cp src/native/api.h build/llhttp.h <your-path-to-undici>/deps/llhttp/include/
-```
-
-#### Build the WebAssembly module in `undici`
-
-> This requires [docker](https://www.docker.com/) installed on your machine.
-
-```bash
-cd <your-path-to-undici>
-
-npm run build:llhttp
-```
-
-#### Commit the contents of lib/llhttp
-
-Create a commit which includes all of the updated files in lib/llhttp.
+Include the updated sources in `deps/llhttp` and the generated artifacts in
+`lib/llhttp` in the same pull request.
 
 <a id="update-milo"></a>
-### Update `milo`
+#### milo
 
-Milo is built from the upstream sources vendored in `deps/milo`, using its own
-Dockerfile rather than a prebuilt npm package. Updating it is manual, like llhttp.
-The standalone release CommonJS modules and their license are saved in `lib/milo`.
+Undici vendors the Rust sources of [Milo](https://github.com/ShogunPanda/milo) in
+`deps/milo` and compiles them to WebAssembly using [Docker](https://www.docker.com/).
 
-The current vendored release is 0.8.5 at commit
-`2ec4642184f20cd1803e30650becc54bbd575c6c`.
+From the Undici root, pass the version number without the `v` prefix:
 
-#### Clone milo and checkout a release
-
-```sh
-git clone https://github.com/ShogunPanda/milo.git
-cd milo
-git checkout v0.8.5
+```bash
+./scripts/update-milo.sh 0.9.0
 ```
 
-#### Copy the sources into Undici
+The script clones the source tag into a temporary directory, replaces the
+vendored files, records the commit in `deps/milo/REVISION` and rebuilds both
+WebAssembly variants with `npm run build:milo`.
 
-Replace the previous contents of `deps/milo` with the following files and
-directories from the selected release, preserving their layout:
-
-```sh
-cp Dockerfile Makefile.toml rust-toolchain.toml LICENSE.md README.md CODE_OF_CONDUCT.md <your-path-to-undici>/deps/milo/
-cp -R macros scripts <your-path-to-undici>/deps/milo/
-mkdir -p <your-path-to-undici>/deps/milo/parser
-cp parser/*.toml parser/*.lock parser/*.md <your-path-to-undici>/deps/milo/parser/
-cp -R parser/src <your-path-to-undici>/deps/milo/parser/
-```
-
-Keep the Cargo manifests and all three lockfiles (`macros/Cargo.lock`,
-`parser/Cargo.lock` and `scripts/Cargo.lock`), Rust binding generators and JavaScript
-template. Preserve Undici's build adjustments: the Docker image digest, pinned
-cargo-make version, Binaryen checksums and `--locked` Cargo builds. Update the
-checksums for both Linux architectures whenever Binaryen is updated.
-Do not copy `parser/tests`, `parser/examples`, `.git`, upstream workflows,
-`target`, `dist`, or prebuilt npm packages. Use a clean checkout so no local build
-outputs are included. When selecting a newer release, update the version and
-full commit recorded above.
-
-#### Build and copy the release artifacts
-
-Docker is the only build tool required on the host. The upstream image installs
-Rust, cargo-make and Binaryen, then runs `makers wasm` in an internal copy of the
-read-only source checkout. See [milo's Docker build instructions](https://github.com/ShogunPanda/milo#building-webassembly-with-docker).
-
-From Undici, build the vendored sources:
-
-```sh
-cd <your-path-to-undici>
-npm run build:milo
-```
-
-`build/milo.js` follows those instructions, mounts `deps/milo` read-only, and
-copies only these release artifacts:
-
-```text
-release/package-cjs/src/simd/index.js    -> lib/milo/simd.js
-release/package-cjs/src/no-simd/index.js -> lib/milo/no-simd.js
-release/package-cjs/LICENSE.md          -> lib/milo/LICENSE.md
-```
-
-Each JavaScript module already embeds its WASM binary in base64. Separate `.wasm`
-files, unbundled modules, debug packages and package metadata are not copied.
-Temporary Docker outputs are removed when the script finishes. The script does
-not download or update milo's sources; Docker still downloads the image and build
-dependencies as needed.
-
-The shared-builtin CI job removes the bundled Milo modules and rebuilds them
-before compiling Node.js, so that it cannot silently reuse prebuilt artifacts.
-The npm package contains only the license and the two bundled JavaScript modules;
-`lib/milo/binary`, `lib/milo/src` and separate WASM files are excluded.
-
-#### Submit the update
-
-Include the updated sources in `deps/milo`, generated files in `lib/milo` and
-the documentation update in a manually prepared PR. This step prepares milo's
-build inputs; it does not modify
-the runtime parser, llhttp's build script or any workflows.
+Include the changes to `deps/milo` and `lib/milo` in the same pull request.
 
 <a id="update-wpts"></a>
 ### Update `WPTs`
@@ -224,33 +140,6 @@ npx cross-env NODE_DEBUG=UNDICI_WPT node --run test:wpt
 ```
 
 (`npx cross-env` can be omitted on Linux and Mac)
-
-<a id="lint"></a>
-### Lint
-
-```bash
-npm run lint
-```
-
-<a id="test"></a>
-### Test
-
-```bash
-npm run test
-```
-
-<a id="coverage"></a>
-### Coverage
-
-```bash
-npm run coverage
-```
-
-<a id="releases"></a>
-### Issuing Releases
-
-Release is automatic on commit to main which bumps the package.json version field.
-Use the "Create release PR" github action to generate a release PR.
 
 <a id="external-builds"></a>
 ### Building for externally shared node builtins

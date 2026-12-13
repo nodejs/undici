@@ -1,4 +1,4 @@
 allowBuilds:
-  '@metcoder95/https-pem': set this to true or false
-  '@parcel/watcher': set this to true or false
-  unrs-resolver: set this to true or false
+  '@metcoder95/https-pem': true
+  '@parcel/watcher': true
+  unrs-resolver: true
