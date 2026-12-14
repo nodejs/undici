@@ -366,6 +366,12 @@ backing store.
 
 **Returns:** {Dispatcher.DispatcherComposeInterceptor}
 
+A request is sent to the server without looking up, storing or invalidating
+cached responses when its `host` header names another authority than the
+request origin, or when, on an `https:` origin, its `servername` dispatch
+option names another host than the origin's host name. With
+`cache-control: only-if-cached` such a request gets a `504` response.
+
 > **Ordering:** the `cache` interceptor must be composed **after** the
 > `redirect` interceptor. When `cache` is composed before `redirect`, the cache
 > handler is wrapped above the redirect handler, so it never observes the
@@ -397,7 +403,8 @@ Deduplicates concurrent identical requests so that only one is sent over the
 wire. All waiting callers receive the same response once the in-flight request
 completes. Only safe HTTP methods (e.g. `GET`, `HEAD`) may be deduplicated.
 Requests that carry a body are never deduplicated, since the body is not part
-of the deduplication key.
+of the deduplication key. Requests with different `servername` dispatch options
+are not deduplicated together, since they can reach different virtual hosts.
 
 **Parameters**
 
