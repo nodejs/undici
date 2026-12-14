@@ -36,7 +36,7 @@ test('Mocking works with both fetches', async (t) => {
     body
   })
 
-  // the global fetch bundled with esbuild
+  // the global fetch bundled for Node.js
   await theoreticalGlobalFetch(url, {
     method: 'POST',
     body

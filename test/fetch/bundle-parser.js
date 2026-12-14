@@ -2,35 +2,54 @@
 
 const { test } = require('node:test')
 const { execFile } = require('node:child_process')
-const { join } = require('node:path')
+const { join, relative } = require('node:path')
 const { promisify } = require('node:util')
-const { buildSync } = require('esbuild')
+const { rolldown } = require('rolldown')
 
 const execFileAsync = promisify(execFile)
-const buildOptions = {
-  absWorkingDir: join(__dirname, '../..'),
-  entryPoints: ['index-fetch.js'],
-  bundle: true,
-  platform: 'node',
-  outfile: 'undici-fetch.js',
-  keepNames: true,
-  metafile: true,
-  write: false
+const cwd = join(__dirname, '../..')
+
+async function getBundleOutput (define) {
+  const bundle = await rolldown({
+    input: join(cwd, 'index-fetch.js'),
+    cwd,
+    platform: 'node',
+    ...(define ? { transform: { define } } : {})
+  })
+  try {
+    const { output } = await bundle.generate({
+      format: 'cjs',
+      keepNames: true,
+      charset: 'ascii',
+      comments: {
+        legal: true,
+        annotation: true,
+        jsdoc: false
+      }
+    })
+    const inputs = output.flatMap(chunk =>
+      chunk.type === 'chunk'
+        ? Object.keys(chunk.modules).map(id => relative(cwd, id).replace(/\\/g, '/'))
+        : []
+    )
+    return { output, inputs }
+  } finally {
+    await bundle.close()
+  }
 }
 
-test('Node.js core bundle excludes Milo', (t) => {
-  const { metafile } = buildSync({ ...buildOptions, define: { esbuildDetection: '1' } })
-  const inputs = Object.keys(metafile.inputs)
+test('Node.js core bundle excludes Milo', async (t) => {
+  const { output, inputs } = await getBundleOutput({ esbuildDetection: '1' })
 
+  t.assert.strictEqual(output.length, 1)
   t.assert.ok(inputs.includes('lib/llhttp/llhttp-wasm.js'))
   t.assert.ok(inputs.includes('lib/llhttp/llhttp_simd-wasm.js'))
   t.assert.ok(!inputs.includes('lib/dispatcher/parser-h1.js'))
   t.assert.ok(!inputs.some(path => path.startsWith('lib/milo/')))
 })
 
-test('ordinary esbuild bundles retain experimental Milo', (t) => {
-  const { metafile } = buildSync(buildOptions)
-  const inputs = Object.keys(metafile.inputs)
+test('ordinary bundles retain experimental Milo', async (t) => {
+  const { inputs } = await getBundleOutput()
 
   t.assert.ok(inputs.includes('lib/dispatcher/parser-h1.js'))
   t.assert.ok(inputs.includes('lib/milo/simd.js'))
