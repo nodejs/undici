@@ -11,7 +11,9 @@ type WasmUsize = u32;
 #[repr(C)]
 struct ParserStub {
   max_start_line_length: WasmUsize,
-  max_header_length: WasmUsize,
+  max_field_length: WasmUsize,
+  max_fields_bytes: WasmUsize,
+  max_fields_count: WasmUsize,
   max_body_payload: u64,
   autodetect: bool,
   is_request: bool,
@@ -26,6 +28,7 @@ struct ParserStub {
   state: u8,
   paused: bool,
   error_code: u8,
+  require_host: bool,
   content_length: u64,
   chunk_size: u64,
   remaining_content_length: u64,
@@ -46,12 +49,25 @@ struct ParserStub {
   unconsumed: WasmPointer,
   unconsumed_len: WasmUsize,
   error_description_len: u8,
+  parsing: bool,
+  has_pending_start: bool,
+  incomplete_line_state: u8,
+  fields_bytes: WasmUsize,
+  fields_count: WasmUsize,
+  retained_capacity: WasmUsize,
+  has_host: bool,
+  pending_start_at: u64,
+  current_input: WasmPointer,
+  current_input_len: WasmUsize,
+  retained_offset: WasmUsize,
   events: WasmPointer,
 }
 
 pub const FIELDS: &[(&str, usize)] = &[
   ("MAX_START_LINE_LENGTH", offset_of!(ParserStub, max_start_line_length)),
-  ("MAX_HEADER_LENGTH", offset_of!(ParserStub, max_header_length)),
+  ("MAX_FIELD_LENGTH", offset_of!(ParserStub, max_field_length)),
+  ("MAX_FIELDS_BYTES", offset_of!(ParserStub, max_fields_bytes)),
+  ("MAX_FIELDS_COUNT", offset_of!(ParserStub, max_fields_count)),
   ("MAX_BODY_PAYLOAD", offset_of!(ParserStub, max_body_payload)),
   ("AUTODETECT", offset_of!(ParserStub, autodetect)),
   ("IS_REQUEST", offset_of!(ParserStub, is_request)),
@@ -66,6 +82,7 @@ pub const FIELDS: &[(&str, usize)] = &[
   ("STATE", offset_of!(ParserStub, state)),
   ("PAUSED", offset_of!(ParserStub, paused)),
   ("ERROR_CODE", offset_of!(ParserStub, error_code)),
+  ("REQUIRE_HOST", offset_of!(ParserStub, require_host)),
   ("CONTENT_LENGTH", offset_of!(ParserStub, content_length)),
   ("CHUNK_SIZE", offset_of!(ParserStub, chunk_size)),
   (
@@ -92,6 +109,8 @@ pub const FIELDS: &[(&str, usize)] = &[
   ("UNCONSUMED", offset_of!(ParserStub, unconsumed)),
   ("UNCONSUMED_LEN", offset_of!(ParserStub, unconsumed_len)),
   ("ERROR_DESCRIPTION_LEN", offset_of!(ParserStub, error_description_len)),
+  ("CURRENT_INPUT", offset_of!(ParserStub, current_input)),
+  ("CURRENT_INPUT_LEN", offset_of!(ParserStub, current_input_len)),
   ("EVENTS", offset_of!(ParserStub, events)),
 ];
 

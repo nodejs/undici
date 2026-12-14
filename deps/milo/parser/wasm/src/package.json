@@ -1,6 +1,6 @@
 {
   "name": "@perseveranza-pets/milo",
-  "version": "0.9.0",
+  "version": "0.12.0",
   "description": "A fast and embeddable HTTP/1.1 parser.",
   "homepage": "https://sw.cowtech.it/milo",
   "repository": {
@@ -28,9 +28,10 @@
   "main": "src/simd/index.js",
   "exports": {
     ".": "./src/simd/index.js",
-    "./unbundled": "./src/simd/unbundled.js",
+    "./bundled": "./src/simd/bundle.js",
     "./no-simd": "./src/no-simd/index.js",
-    "./no-simd/unbundled": "./src/no-simd/unbundled.js"
+    "./no-simd/bundled": "./src/no-simd/bundle.js",
+    "./runtime": "./src/runtime.js"
   },
   "engines": {
     "node": ">= 22.21.0"

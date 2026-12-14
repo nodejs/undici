@@ -36,6 +36,9 @@ build/Release
 node_modules/
 jspm_packages/
 
+# Milo builds with cargo --locked.
+!deps/milo/*/Cargo.lock
+
 # TypeScript v1 declaration files
 typings/
 

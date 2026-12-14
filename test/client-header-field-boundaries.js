@@ -70,6 +70,18 @@ test('tracked field names and values may span chunks', { timeout: 5000 }, async 
   assert.deepEqual(response.headers['x-note'], ['ab', 'cd'])
 })
 
+test('Milo resumes partial header names and values across reads', { timeout: 5000 }, async t => {
+  const client = await setup(t, [
+    'HTTP/1.1 200 OK\r\nX-No',
+    'te: ab',
+    'cd\r\nContent-Length: 0\r\n\r\n'
+  ], { useMilo: true })
+
+  const response = await client.request({ path: '/', method: 'GET' })
+  await response.body.dump()
+  assert.equal(response.headers['x-note'], 'abcd')
+})
+
 for (const fields of [['2', '2'], ['2', '3'], ['2, 2']]) {
   test(`Content-Length duplicates are rejected: ${fields.join('/')}`, { timeout: 5000 }, async t => {
     const client = await setup(t, [

@@ -33,7 +33,10 @@ const GETTERS: &[(&str, GetterType, &str)] = &[
     "should_suspend_after_headers",
   ),
   ("getMaxStartLineLength", GetterType::Number, "get_max_start_line_length"),
-  ("getMaxHeaderLength", GetterType::Number, "get_max_header_length"),
+  ("shouldRequireHost", GetterType::Bool, "should_require_host"),
+  ("getMaxFieldLength", GetterType::Number, "get_max_field_length"),
+  ("getMaxFieldsBytes", GetterType::Number, "get_max_fields_bytes"),
+  ("getMaxFieldsCount", GetterType::Number, "get_max_fields_count"),
   ("getMaxBodyPayload", GetterType::BigInt, "get_max_body_payload"),
   (
     "shouldContinueWithoutData",
@@ -79,8 +82,11 @@ const SETTERS: &[(&str, &str)] = &[
   ("setDebug", "set_debug"),
   ("setShouldManageUnconsumed", "set_should_manage_unconsumed"),
   ("setShouldSuspendAfterHeaders", "set_should_suspend_after_headers"),
+  ("setShouldRequireHost", "set_should_require_host"),
   ("setMaxStartLineLength", "set_max_start_line_length"),
-  ("setMaxHeaderLength", "set_max_header_length"),
+  ("setMaxFieldLength", "set_max_field_length"),
+  ("setMaxFieldsBytes", "set_max_fields_bytes"),
+  ("setMaxFieldsCount", "set_max_fields_count"),
   ("setMaxBodyPayload", "set_max_body_payload"),
   ("setShouldSkipBody", "set_should_skip_body"),
   ("setActiveCallbacks", "set_active_callbacks"),
@@ -122,7 +128,13 @@ fn generate_enums(info: &BuildInfo) -> String {
       )
       .collect::<Vec<_>>()
       .join(",\n");
-    replacement.push_str(&format!("const {name} = Object.freeze({{\n{entries}\n}})\n\n"));
+    replacement.push_str(&format!(
+      r#"const {name} = Object.freeze({{
+{entries}
+}})
+
+"#
+    ));
   }
   replacement.trim_end().to_owned()
 }
@@ -160,12 +172,20 @@ fn generate_getters() -> String {
       GetterType::BigInt => format!("  return BigInt.asUintN(64, {call})"),
       GetterType::String => {
         format!(
-          "  const raw = {call}\n  const len = Number(BigInt.asUintN(32, raw))\n  const ptr = Number(raw >> 32n)\n  \
-           return textDecoder.decode(new Uint8Array(this.memory.buffer, ptr, len))"
+          r#"  const raw = {call}
+  const len = Number(BigInt.asUintN(32, raw))
+  const ptr = Number(raw >> 32n)
+  return textDecoder.decode(new Uint8Array(this.memory.buffer, ptr, len))"#
         )
       }
     };
-    replacement.push_str(&format!("function {getter} (parser) {{\n{body}\n}}\n\n"));
+    replacement.push_str(&format!(
+      r#"function {getter} (parser) {{
+{body}
+}}
+
+"#
+    ));
   }
   replacement.trim_end().to_owned()
 }
@@ -174,7 +194,11 @@ fn generate_setters() -> String {
   let mut replacement = String::new();
   for (setter, raw_setter) in SETTERS {
     replacement.push_str(&format!(
-      "function {setter} (parser, value) {{\n  this.{raw_setter}(parser, value)\n}}\n\n"
+      r#"function {setter} (parser, value) {{
+  this.{raw_setter}(parser, value)
+}}
+
+"#
     ));
   }
   replacement.trim_end().to_owned()
@@ -209,29 +233,36 @@ fn generate_simple_callbacks(info: &BuildInfo) -> String {
     .iter()
     .map(|(key, value)| {
       let name = key.replacen("CALLBACK_", "", 1).to_lowercase();
-      format!("{name} (parser, at, len) {{\n  spans[parser].push([{value}, at, len])\n}}")
+      format!(
+        r#"{name} (parser, at, len) {{
+  collectSpan(spans, spanOverflow, maxSpans, parser, {value}, at, len)
+}}"#
+      )
     })
     .collect::<Vec<_>>()
     .join(",\n")
 }
 
-fn generate_module(profile: &str, info: &BuildInfo, loader: &str, commonjs: bool) -> Result<String, Box<dyn Error>> {
+fn generate_runtime(info: &BuildInfo) -> Result<String, Box<dyn Error>> {
   let template = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../parser/wasm/src/template.js"))?;
   let version = &info.version;
   let mut output = String::new();
 
-  // The template is shared by bundled/unbundled and ESM/CJS outputs;
-  // placeholders keep the runtime code identical.
   // Placeholders occupy complete lines. Emit already formatted fragments using
   // the template's indentation, so packaging needs no JavaScript formatter.
   for line in template.lines() {
     let trimmed = line.trim_start();
     if let Some(id) = trimmed.strip_prefix("/* REPLACE: ").and_then(|s| s.strip_suffix(" */")) {
       let replacement = match id {
-        "module" => loader.to_owned(),
         "version" => {
           format!(
-            "version: {{\n  raw: '{}',\n  major: {},\n  minor: {},\n  patch: {},\n  prerelease: '{}'\n}},",
+            r#"version: {{
+  raw: '{}',
+  major: {},
+  minor: {},
+  patch: {},
+  prerelease: '{}'
+}},"#,
             version.raw, version.major, version.minor, version.patch, version.prerelease
           )
         }
@@ -244,13 +275,6 @@ fn generate_module(profile: &str, info: &BuildInfo, loader: &str, commonjs: bool
         "setters:list" => generate_setters_list(),
         "callbacks:noop" => generate_noop_callbacks(info),
         "callbacks:simple" => generate_simple_callbacks(info),
-        "start" => {
-          if profile == "debug" {
-            "wasm.__start()".to_owned()
-          } else {
-            continue;
-          }
-        }
         _ => {
           eprintln!("Unsupported placeholder type {id}");
           trimmed.to_owned()
@@ -265,24 +289,10 @@ fn generate_module(profile: &str, info: &BuildInfo, loader: &str, commonjs: bool
         output.push('\n');
       }
     } else {
-      output.push_str(line);
+      // Each entry point supplies its own exports for the shared runtime.
+      output.push_str(line.strip_prefix("export ").unwrap_or(line));
       output.push('\n');
     }
-  }
-  if commonjs {
-    output = output
-      .lines()
-      .map(|line| {
-        if line.starts_with("export function ") {
-          &line["export ".len()..]
-        } else {
-          line
-        }
-      })
-      .collect::<Vec<_>>()
-      .join("\n");
-    output.push('\n');
-    output.push_str("\nmodule.exports = { wasmModule, noop, setup, simple }\n");
   }
   Ok(output)
 }
@@ -294,40 +304,82 @@ fn generate_commonjs_package_json(package_json: &Value) -> Value {
   cjs_package_json
 }
 
-fn generate_variant(
-  profile: &str,
-  info: &BuildInfo,
-  root_folder: &Path,
-  variant: &str,
-  commonjs: bool,
-) -> Result<(), Box<dyn Error>> {
+fn generate_variant(root_folder: &Path, variant: &str, commonjs: bool) -> Result<(), Box<dyn Error>> {
   let wasm_file = format!("{variant}.wasm");
   let source_folder = root_folder.join("src").join(variant);
-  let profile_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../dist/wasm").join(profile);
-  let wasm = STANDARD.encode(fs::read(profile_root.join("binary").join(&wasm_file))?);
+  let wasm = STANDARD.encode(fs::read(root_folder.join("binary").join(&wasm_file))?);
+  let runtime_import = if commonjs {
+    "const { noop, setup: setupModule, simple: simpleModule } = require('../runtime.js')"
+  } else {
+    "import { noop, setup as setupModule, simple as simpleModule } from '../runtime.js'"
+  };
+
   let unbundled_loader = if commonjs {
     format!(
-      "const {{ readFileSync }} = require('node:fs')\nconst {{ join }} = require('node:path')\n\nconst wasmModule = \
-       new WebAssembly.Module(readFileSync(join(__dirname, '../../binary/{wasm_file}')))"
+      r#"const {{ readFileSync }} = require('node:fs')
+const {{ join }} = require('node:path')
+{runtime_import}
+
+const wasmModule = new WebAssembly.Module(readFileSync(join(__dirname, '../../binary/{wasm_file}')))"#
     )
   } else {
     format!(
-      "import {{ readFileSync }} from 'node:fs'\n\nexport const wasmModule = new WebAssembly.Module(readFileSync(new \
-       URL('../../binary/{wasm_file}', import.meta.url)))"
+      r#"import {{ readFileSync }} from 'node:fs'
+{runtime_import}
+
+const wasmModule = new WebAssembly.Module(readFileSync(new URL('../../binary/{wasm_file}', import.meta.url)))"#
     )
   };
   let bundled_loader = if commonjs {
-    format!("const wasmModule = new WebAssembly.Module(\n  Buffer.from(\n    '{wasm}',\n    'base64'\n  )\n)")
+    format!(
+      r#"const wasmModule = new WebAssembly.Module(
+  Buffer.from(
+    '{wasm}',
+    'base64'
+  )
+)"#
+    )
   } else {
     format!(
-      "export const wasmModule = new WebAssembly.Module(\n  Uint8Array.from(\n    globalThis.atob(\n      '{wasm}'\n    ),\n    c => c.codePointAt(0)\n  )\n)"
+      r#"const wasmModule = new WebAssembly.Module(
+  Uint8Array.from(
+    globalThis.atob(
+      '{wasm}'
+    ),
+    c => c.codePointAt(0)
+  )
+)"#
     )
   };
-  let unbundled = generate_module(profile, info, &unbundled_loader, commonjs)?;
-  let bundled = generate_module(profile, info, &bundled_loader, commonjs)?;
+
+  let exports = if commonjs { "module.exports =" } else { "export" };
+  let entry = format!(
+    r#"function setup (env = {{}}) {{
+  return setupModule(wasmModule, env)
+}}
+
+function simple (options = {{}}) {{
+  return simpleModule(wasmModule, options)
+}}
+
+{exports} {{ wasmModule, noop, setup, simple }}
+"#
+  );
+  let unbundled = format!(
+    r#"{unbundled_loader}
+
+{entry}"#
+  );
+  let bundled = format!(
+    r#"{runtime_import}
+
+{bundled_loader}
+
+{entry}"#
+  );
   fs::create_dir_all(&source_folder)?;
-  fs::write(source_folder.join("unbundled.js"), unbundled)?;
-  fs::write(source_folder.join("index.js"), bundled)?;
+  fs::write(source_folder.join("index.js"), unbundled)?;
+  fs::write(source_folder.join("bundle.js"), bundled)?;
   Ok(())
 }
 
@@ -358,22 +410,33 @@ fn main() -> Result<(), Box<dyn Error>> {
   package_json["version"] = info.version.raw.clone().into();
   let cjs_package_json = generate_commonjs_package_json(&package_json);
 
-  // Write files.
-  for folder in [&root_folder, &cjs_root_folder] {
+  let runtime = generate_runtime(&info)?;
+  for (folder, commonjs) in [(&root_folder, false), (&cjs_root_folder, true)] {
     match fs::remove_dir_all(folder) {
       Ok(()) => {}
       Err(error) if error.kind() == ErrorKind::NotFound => {}
       Err(error) => return Err(error.into()),
     }
+    copy_directory(&profile_root.join("binary"), &folder.join("binary"))?;
+
+    let exports = if commonjs {
+      "module.exports = { noop, setup: setupModule, simple: simpleModule }"
+    } else {
+      "export { noop, setupModule as setup, simpleModule as simple }"
+    };
+    fs::create_dir_all(folder.join("src"))?;
+    let runtime_module = format!(
+      r#"{runtime}
+{exports}
+"#
+    );
+    fs::write(folder.join("src/runtime.js"), runtime_module)?;
+
+    for variant in ["simd", "no-simd"] {
+      generate_variant(folder, variant, commonjs)?;
+    }
   }
-  fs::create_dir_all(&root_folder)?;
-  fs::create_dir_all(&cjs_root_folder)?;
-  copy_directory(&profile_root.join("binary"), &root_folder.join("binary"))?;
-  copy_directory(&profile_root.join("binary"), &cjs_root_folder.join("binary"))?;
-  generate_variant(&profile, &info, &root_folder, "simd", false)?;
-  generate_variant(&profile, &info, &root_folder, "no-simd", false)?;
-  generate_variant(&profile, &info, &cjs_root_folder, "simd", true)?;
-  generate_variant(&profile, &info, &cjs_root_folder, "no-simd", true)?;
+
   fs::write(
     root_folder.join("package.json"),
     serde_json::to_string_pretty(&package_json)?,
