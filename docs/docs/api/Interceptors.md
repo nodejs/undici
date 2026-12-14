@@ -376,7 +376,10 @@ backing store.
 > GHSA-4W7W-5XRC-9H26, GHSA-7XG3-FPHP-28HG). `compose()` throws an
 > `InvalidArgumentError` for this unsafe order. The `deduplicate` interceptor
 > participates in the same redirect-history contract and may be placed before or
-> after `redirect`, as long as `cache` follows `redirect`.
+> after `redirect`, as long as `cache` follows `redirect`. Compose a single
+> `redirect` interceptor together with `cache`: each redirect handler reports
+> only the redirects it follows itself, so `compose()` also throws an
+> `InvalidArgumentError` when more than one `redirect` is composed with `cache`.
 
 **Example**
 
