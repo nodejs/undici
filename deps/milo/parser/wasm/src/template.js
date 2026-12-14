@@ -1,5 +1,3 @@
-/* REPLACE: module */
-
 const textEncoder = new TextEncoder()
 const textDecoder = new TextDecoder()
 
@@ -22,8 +20,10 @@ function create () {
   return this.create() >>> 0
 }
 
-function destroy (parser) {
-  this.destroy(parser)
+function destroy (onDestroy, parser) {
+  if (this.destroy(parser) && onDestroy) {
+    onDestroy(parser)
+  }
 }
 
 function parse (parser, data, limit) {
@@ -31,17 +31,35 @@ function parse (parser, data, limit) {
 }
 
 function fail (parser, code, description) {
-  const len = description.length
+  const bytes = textEncoder.encode(description)
+  const len = bytes.byteLength
   const ptr = this.alloc(len)
-  const buffer = new Uint8Array(this.memory.buffer, ptr, len)
-  textEncoder.encodeInto(description, buffer)
 
-  this.fail(parser, code, ptr, len)
-  this.dealloc(ptr, len)
+  try {
+    new Uint8Array(this.memory.buffer, ptr, len).set(bytes)
+    this.fail(parser, code, ptr, len)
+  } finally {
+    this.dealloc(ptr, len)
+  }
 }
 
 function hasDebug () {
   return this.milo_has_debug() !== 0
+}
+
+function wrapOnHeaders (callback) {
+  return (parser, at, methodOrStatus, keepAlive, shouldUpgrade, hasTrailers, bodyKind, contentLength) => {
+    callback(
+      parser,
+      at,
+      methodOrStatus,
+      keepAlive !== 0,
+      shouldUpgrade !== 0,
+      hasTrailers !== 0,
+      bodyKind,
+      BigInt.asUintN(64, contentLength)
+    )
+  }
 }
 
 /* REPLACE: enums */
@@ -50,21 +68,50 @@ function hasDebug () {
 
 /* REPLACE: setters */
 
-function simpleCreate (spans, create) {
+// The postbuild step injects generated callback references.
+// eslint-disable-next-line no-unused-vars
+function collectSpan (spans, spanOverflow, maxSpans, parser, type, at, len) {
+  const batch = spans[parser]
+  if (batch.length >= maxSpans) {
+    spanOverflow[parser] = true
+    return
+  }
+
+  batch.push([type, at, len])
+}
+
+function simpleCreate (spans, spanOverflow, create) {
   const parser = create()
   spans[parser] = []
+  spanOverflow[parser] = false
   this.setActiveCallbacks(parser, this.CALLBACK_ACTIVE_ALL)
   return parser
 }
 
-function simpleDestroy (spans, destroy, parser) {
-  spans[parser] = undefined
-  destroy(parser)
+function clearSpans (spans, spanOverflow, parser) {
+  delete spans[parser]
+  delete spanOverflow[parser]
+}
+
+function simpleDrain (spans, spanOverflow, parser) {
+  const drained = spans[parser] ?? []
+  const truncated = spanOverflow[parser] ?? false
+
+  if (spans[parser] !== undefined) {
+    spans[parser] = []
+    spanOverflow[parser] = false
+  }
+
+  return { spans: drained, truncated }
 }
 
 export function noop () {}
 
-export function setup (env = {}) {
+export function setupModule (wasmModule, env = {}) {
+  return setupInstance(wasmModule, env)
+}
+
+function setupInstance (wasmModule, env, onDestroy) {
   let { logger: logOption, ...instanceEnvironment } = env
   let logger = noop
   const context = {}
@@ -77,8 +124,11 @@ export function setup (env = {}) {
     logger = log.bind(context, logOption)
   }
 
+  if (instanceEnvironment.on_headers) {
+    instanceEnvironment.on_headers = wrapOnHeaders(instanceEnvironment.on_headers)
+  }
+
   // Create the WASM instance
-  /* eslint-disable-next-line no-undef */
   const instance = new WebAssembly.Instance(wasmModule, {
     env: {
       logger,
@@ -100,8 +150,12 @@ export function setup (env = {}) {
     alloc: alloc.bind(wasm),
     dealloc: dealloc.bind(wasm),
     create: create.bind(wasm),
-    destroy: destroy.bind(wasm),
+    destroy: destroy.bind(wasm, onDestroy),
     parse: parse.bind(wasm),
+    getCurrentInput: parser =>
+      new DataView(wasm.memory.buffer).getUint32(parser + milo.ParserFields.CURRENT_INPUT, true),
+    getCurrentInputLength: parser =>
+      new DataView(wasm.memory.buffer).getUint32(parser + milo.ParserFields.CURRENT_INPUT_LEN, true),
     fail: fail.bind(wasm),
     hasDebug: hasDebug.bind(wasm),
     clear: wasm.clear,
@@ -112,18 +166,28 @@ export function setup (env = {}) {
     resume: wasm.resume
   }
 
-  /* REPLACE: start */
   return milo
 }
 
-export function simple () {
-  const spans = {}
+export function simpleModule (wasmModule, { maxSpans = 65536 } = {}) {
+  if (!Number.isSafeInteger(maxSpans) || maxSpans < 0) {
+    throw new RangeError('maxSpans must be a non-negative safe integer')
+  }
 
-  const milo = setup({/* REPLACE: callbacks:simple */})
+  const spans = Object.create(null)
+  const spanOverflow = Object.create(null)
+
+  /* prettier-ignore */
+  const env = {
+    /* REPLACE: callbacks:simple */
+  }
+  const milo = setupInstance(wasmModule, env, clearSpans.bind(undefined, spans, spanOverflow))
 
   milo.spans = spans
-  milo.create = simpleCreate.bind(milo, spans, milo.create)
-  milo.destroy = simpleDestroy.bind(milo, spans, milo.destroy)
+  milo.spanOverflow = spanOverflow
+  milo.maxSpans = maxSpans
+  milo.create = simpleCreate.bind(milo, spans, spanOverflow, milo.create)
+  milo.drain = simpleDrain.bind(undefined, spans, spanOverflow)
 
   return milo
 }

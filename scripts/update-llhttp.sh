@@ -28,4 +28,4 @@ cp "$tmp/src/native/api.c" "$tmp/src/native/http.c" "$tmp/build/c/llhttp.c" deps
 cp "$tmp/build/llhttp.h" deps/llhttp/include/
 cp "$tmp"/lib/llhttp/{constants,utils}.{js,d.ts} lib/llhttp/
 
-npm run build:wasm
+npm run build:llhttp

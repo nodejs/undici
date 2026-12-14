@@ -52,8 +52,9 @@ test('ordinary bundles retain experimental Milo', async (t) => {
   const { inputs } = await getBundleOutput()
 
   t.assert.ok(inputs.includes('lib/dispatcher/parser-h1.js'))
-  t.assert.ok(inputs.includes('lib/milo/simd.js'))
-  t.assert.ok(inputs.includes('lib/milo/no-simd.js'))
+  t.assert.ok(inputs.includes('lib/milo/runtime.js'))
+  t.assert.ok(inputs.includes('lib/milo/milo_simd-wasm.js'))
+  t.assert.ok(inputs.includes('lib/milo/milo-wasm.js'))
 })
 
 for (const simd of ['0', '1']) {

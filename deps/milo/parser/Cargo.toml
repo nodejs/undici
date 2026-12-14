@@ -1,7 +1,8 @@
 [package]
   name        = "milo-parser"
-  version     = "0.9.0"
+  version     = "0.12.0"
   edition     = "2024"
+  rust-version = "1.91.1"
   description = "A fast and embeddable HTTP/1.1 parser."
   homepage    = "https://sw.cowtech.it/milo"
   repository  = "https://github.com/ShogunPanda/milo"
@@ -9,8 +10,8 @@
   keywords    = ["http", "parser", "http-parser"]
   categories  = ["network-programming", "parser-implementations"]
 
-[lib]
-  crate-type = ["cdylib", "staticlib", "lib"]
+[lints.rust]
+  unexpected_cfgs = { level = "warn", check-cfg = ["cfg(milo_standalone)"] }
 
 [[bin]]
   name = "milo-parser"
@@ -20,11 +21,17 @@
   debug = []
 
 [dependencies]
-  milo-macros = { version = "0.9.0", path = "../macros" }
-  memchr      = "2.8.0"
+  milo-macros = { version = "0.12.0", path = "../macros" }
+  memchr      = { version = "2.8.0", default-features = false }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+  talc = { version = "=5.2.0", default-features = false, features = ["disable-realloc-in-place"] }
+
+[target.'cfg(unix)'.dependencies]
+  libc = { version = "0.2", default-features = false }
 
 [dev-dependencies]
-  comfy-table = { version = "7.2.2" }
+  comfy-table = { version = "8.0.0" }
   libc        = "0.2"
   regex       = "1.12.3"
   serde       = { version = "1.0.228", features = ["derive"] }

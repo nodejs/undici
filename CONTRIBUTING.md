@@ -1,4 +1,4 @@
-s# Contributing to Undici
+# Contributing to Undici
 
 * [Guides](#guides)
   * [Lint](#lint)
@@ -51,6 +51,19 @@ Use the "Create release PR" github action to generate a release PR.
 <a id="update-parsers"></a>
 ### Update parsers
 
+Run `npm run build:wasm` to rebuild both parsers from the vendored sources
+using the same `nodejs/wasm-builder` image.
+
+To reproduce the Node.js updater's build from a clean set of artifacts, run:
+
+```bash
+rm -f lib/llhttp/llhttp*.*
+rm -rf lib/milo
+npm run build:wasm > lib/llhttp/wasm_build_env.txt
+```
+
+The log includes the build environment for both parsers.
+
 <a id="update-llhttp"></a>
 #### llhttp
 
@@ -65,7 +78,7 @@ From the Undici root, pass the version number without the `v` prefix:
 
 The script clones the source tag into a temporary directory, generates the C
 sources and JavaScript helpers, replaces the vendored files and rebuilds both
-WebAssembly variants with `npm run build:wasm`.
+WebAssembly variants with `npm run build:llhttp`.
 
 Include the updated sources in `deps/llhttp` and the generated artifacts in
 `lib/llhttp` in the same pull request.
@@ -76,15 +89,17 @@ Include the updated sources in `deps/llhttp` and the generated artifacts in
 Undici vendors the Rust sources of [Milo](https://github.com/ShogunPanda/milo) in
 `deps/milo` and compiles them to WebAssembly using [Docker](https://www.docker.com/).
 
-From the Undici root, pass the version number without the `v` prefix:
+Choose a release that includes the shared runtime (0.12.0 or later). From the Undici root,
+pass the version number without the `v` prefix:
 
 ```bash
-./scripts/update-milo.sh 0.9.0
+./scripts/update-milo.sh 0.12.0
 ```
 
 The script clones the source tag into a temporary directory, replaces the
 vendored files, records the commit in `deps/milo/REVISION` and rebuilds both
-WebAssembly variants with `npm run build:milo`.
+WebAssembly variants with `npm run build:milo`. The build copies Milo's CommonJS
+runtime and embeds each binary using the same JavaScript wrapper as llhttp.
 
 Include the changes to `deps/milo` and `lib/milo` in the same pull request.
 
@@ -151,6 +166,12 @@ To enable this, pass `EXTERNAL_PATH=/path/to/global/node_modules/undici` to `bui
 Pass this path with `loader.js` appended to `--shared-builtin-undici/undici-path` in Node.js's `configure.py`.
 If building on a non-Alpine Linux distribution, you may need to also set the `WASM_CC`, `WASM_CFLAGS`, `WASM_LDFLAGS` and `WASM_LDLIBS` environment variables before running `build/llhttp.js`.
 Similarly, you can set the `WASM_OPT` environment variable to utilize your own `wasm-opt` optimizer.
+
+To rebuild Milo without Docker, install Rust 1.91.1 or later with the
+`wasm32-unknown-unknown` target and Binaryen, then run `node build/milo.js`.
+Set `CARGO` and `RUSTC` to select the toolchain, `RUSTFLAGS` for the WASM
+compiler and linker flags, and `WASM_OPT` and `WASM_OPT_FLAGS` for the optimizer
+and its flags. The build adds the required bulk memory and SIMD flags.
 
 <a id="benchmarks"></a>
 ### Benchmarks

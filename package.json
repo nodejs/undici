@@ -63,9 +63,9 @@
   "types": "index.d.ts",
   "scripts": {
     "build:node": "node scripts/build-node.js",
-    "build:milo": "node build/milo.js",
+    "build:milo": "node build/milo.js --docker",
     "build:llhttp": "node build/llhttp.js --docker",
-    "build:wasm": "node build/llhttp.js --docker",
+    "build:wasm": "npm run build:llhttp && npm run build:milo",
     "generate-pem": "node scripts/generate-pem.js",
     "lint": "eslint --cache",
     "lint:fix": "eslint --fix --cache",
