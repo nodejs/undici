@@ -3,11 +3,13 @@
 const { test, after } = require('node:test')
 const assert = require('node:assert/strict')
 const { createServer } = require('node:http')
+const net = require('node:net')
 const { once } = require('node:events')
+const { Writable } = require('node:stream')
 const { createGzip, createDeflate, createBrotliCompress, createZstdCompress, deflateSync, gzipSync } = require('node:zlib')
 const { tspl } = require('@matteo.collina/tspl')
 
-const { Client, DecoratorHandler, errors, getGlobalDispatcher, setGlobalDispatcher, request, interceptors } = require('../..')
+const { Agent, Client, DecoratorHandler, errors, getGlobalDispatcher, setGlobalDispatcher, request, interceptors } = require('../..')
 const createDecompressInterceptor = require('../../lib/interceptor/decompress')
 
 const immediate = () => new Promise(resolve => setImmediate(resolve))
@@ -2485,4 +2487,58 @@ test('should converge a downstream onResponseEnd throw to a per-request error (G
   t.equal(err.message, 'downstream onResponseEnd failure')
 
   await t.completed
+})
+
+test('should not leak a connection when a corrupt body is decoded and dump is outermost (GHSA-JPPJ-653H-CF5W)', async () => {
+  // A server that sends a corrupt gzip body and then a follow-up chunk while
+  // keeping the connection open. Previously, with `dump` composed OUTSIDE
+  // `decompress`, the decoder error could not abort the real controller, so
+  // the connection stayed paused, bodyTimeout and AbortSignal were defeated,
+  // and agent.close() never resolved.
+  const sockets = new Set()
+  const server = net.createServer(sock => {
+    sockets.add(sock)
+    sock.on('error', () => {})
+    sock.on('close', () => sockets.delete(sock))
+    sock.once('data', () => {
+      sock.write('HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 1000\r\n\r\n')
+      sock.write('this is not gzip data')
+      setTimeout(() => sock.write('more bytes'), 50)
+    })
+  })
+  server.listen(0)
+  await once(server, 'listening')
+
+  const agent = new Agent({
+    connections: 1,
+    bodyTimeout: 1000,
+    headersTimeout: 1000
+  }).compose(
+    interceptors.decompress(),
+    interceptors.dump() // dump is outermost
+  )
+
+  const origin = `http://127.0.0.1:${server.address().port}`
+
+  const streamResult = await Promise.race([
+    agent.stream(
+      { origin, path: '/', method: 'GET', signal: AbortSignal.timeout(2000) },
+      () => new Writable({ write (chunk, encoding, callback) { callback() } })
+    ).then(() => 'resolved', e => `rejected: ${e.name}`),
+    new Promise(resolve => setTimeout(() => resolve('STILL PENDING'), 5000))
+  ])
+
+  assert.notEqual(streamResult, 'STILL PENDING', 'stream() must settle instead of hanging')
+  assert.match(streamResult, /^rejected:/, 'stream() must reject with the decoder error')
+
+  const closeResult = await Promise.race([
+    agent.close().then(() => 'resolved'),
+    new Promise(resolve => setTimeout(() => resolve('STILL PENDING'), 3000))
+  ])
+
+  assert.equal(closeResult, 'resolved', 'agent.close() must resolve instead of hanging')
+
+  for (const sock of sockets) sock.destroy()
+  server.close()
+  await once(server, 'close')
 })
