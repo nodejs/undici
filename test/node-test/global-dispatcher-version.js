@@ -106,6 +106,26 @@ test('setGlobalDispatcher mirrors a v1-compatible dispatcher that Node.js global
   assert.strictEqual(payload.mirroredV2, true)
 })
 
+test('importing Undici keeps a v1 global dispatcher that is already installed', () => {
+  const script = `
+    const dispatcherV1Symbol = Symbol.for('undici.globalDispatcher.1')
+    const existing = { dispatch () { return true } }
+    globalThis[dispatcherV1Symbol] = existing
+
+    const { getGlobalDispatcher } = require('./index.js')
+    const current = getGlobalDispatcher()
+
+    process.stdout.write(JSON.stringify({
+      keptV1: globalThis[dispatcherV1Symbol] === existing,
+      hasV2: current !== undefined && current !== existing
+    }))
+  `
+
+  const result = runNode(script)
+  assert.strictEqual(result.status, 0, result.stderr)
+  assert.deepStrictEqual(JSON.parse(result.stdout), { keptV1: true, hasV2: true })
+})
+
 // https://github.com/nodejs/undici/issues/5858
 test('importing Undici does not break redirects in Node.js global fetch', () => {
   const result = runNodeFile('test/fixtures/global-fetch-redirect.js')
