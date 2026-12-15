@@ -5,13 +5,30 @@ export default buildConnector
 declare function buildConnector (options?: buildConnector.BuildOptions): buildConnector.connector
 
 declare namespace buildConnector {
-  export type BuildOptions = (ConnectionOptions | TcpNetConnectOpts | IpcNetConnectOpts) & {
+  // Connect options undici rejects at runtime (they are harmful, silently
+  // overridden per connection, or unknown to Node). See lib/core/connect.js
+  // and https://github.com/nodejs/undici/issues/236.
+  type RejectedConnectOptions =
+    | 'allowHalfOpen'
+    | 'ALPNProtocols'
+    | 'port'
+    | 'host'
+    | 'socket'
+    | 'localAddress'
+
+  // Omit distributes over the union so every member keeps its own keys.
+  type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
+
+  export type BuildOptions = DistributiveOmit<
+    (ConnectionOptions | TcpNetConnectOpts | IpcNetConnectOpts),
+    RejectedConnectOptions
+  > & {
     allowH2?: boolean;
     preferH2?: boolean;
     maxCachedSessions?: number | null;
     socketPath?: string | null;
     timeout?: number | null;
-    port?: number;
+    port?: never;
     keepAlive?: boolean | null;
     keepAliveInitialDelay?: number | null;
     typeOfService?: number | null;
