@@ -147,6 +147,16 @@ declare namespace Errors {
     code: 'UND_ERR_PRX_TLS';
   }
 
+  export class ProxyConnectionError extends UndiciError {
+    constructor (
+      cause?: Error,
+      message?: string,
+      options?: Record<any, any>
+    )
+    name: 'ProxyConnectionError';
+    code: 'UND_ERR_PRX_CONN';
+  }
+
   /** WebSocket decompressed message exceeded maximum size. */
   export class MessageSizeExceededError extends UndiciError {
     name: 'MessageSizeExceededError'
