@@ -110,7 +110,7 @@ test('webidl.util.ConvertToInt(V)', () => {
   for (const signedness of ['signed', 'unsigned']) {
     assert.equal(
       ConvertToInt(63.49, 64, signedness, webidl.attributes.Clamp),
-      64
+      63
     )
 
     assert.equal(
@@ -144,4 +144,32 @@ test('webidl.util.ConvertToInt(V)', () => {
     -(2 ** 31),
     '32-bit signed EnforceRange lower bound'
   )
+})
+
+test('[Clamp] rounds to the nearest integer with ties to even', () => {
+  const clamp = webidl.attributes.Clamp
+  const unsignedShort = webidl.converters['unsigned short']
+  const ConvertToInt = webidl.util.ConvertToInt
+
+  for (const [input, expected] of [
+    [1000.7, 1001],
+    [1001.2, 1001],
+    [1000.5, 1000],
+    [1001.5, 1002],
+    [-0.5, 0],
+    [-0.6, 0]
+  ]) {
+    assert.strictEqual(unsignedShort(input, 'WebSocket', 'code', clamp), expected, `unsigned short ${input}`)
+  }
+
+  for (const [input, expected] of [
+    [-0, 0],
+    [-0.2, 0],
+    [-0.5, 0],
+    [-0.6, -1],
+    [-1.5, -2],
+    [-2.5, -2]
+  ]) {
+    assert.strictEqual(ConvertToInt(input, 32, 'signed', clamp), expected, `long ${input}`)
+  }
 })
