@@ -16,9 +16,6 @@ const axios = require('axios')
 const _superagent = require('superagent')
 const { default: got } = require('got')
 
-const { promisify } = require('node:util')
-const request = promisify(require('request'))
-
 const iterations = (parseInt(process.env.SAMPLES, 10) || 10) + 1
 const errorThreshold = parseInt(process.env.ERROR_THRESHOLD, 10) || 3
 const connections = parseInt(process.env.CONNECTIONS, 10) || 50
@@ -82,11 +79,6 @@ const fetchAgent = new http.Agent({
 })
 
 const gotAgent = new http.Agent({
-  keepAlive: true,
-  maxSockets: connections
-})
-
-const requestAgent = new http.Agent({
   keepAlive: true,
   maxSockets: connections
 })
@@ -317,24 +309,6 @@ if (process.env.PORT) {
           callback()
         }
       })).on('finish', resolve)
-    })
-  }
-
-  const requestOptions = {
-    url: dest.url,
-    method: 'POST',
-    headers,
-    agent: requestAgent,
-    body: data,
-    // avoid body toString
-    encoding: null
-  }
-  experiments.request = () => {
-    return makeParallelRequests(resolve => {
-      request(requestOptions).then(() => {
-        // already body consumed
-        resolve()
-      }).catch(console.log)
     })
   }
 

@@ -177,7 +177,7 @@ and its flags. The build adds the required bulk memory and SIMD flags.
 ### Benchmarks
 
 ```bash
-cd benchmarks && npm i && npm run bench
+npm i && cd benchmarks && npm run bench
 ```
 
 The benchmarks will be available at `http://localhost:3042`.

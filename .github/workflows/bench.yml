@@ -26,11 +26,8 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 'lts/*'
-      - name: Install Modules for undici
-        run: npm i --ignore-scripts --omit=dev
-      - name: Install Modules for Benchmarks
-        run: npm i
-        working-directory: ./benchmarks
+      - name: Install Modules
+        run: npm i --ignore-scripts
       - name: Run Benchmark
         run: npm run bench
         working-directory: ./benchmarks
@@ -47,11 +44,8 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 'lts/*'
-      - name: Install Modules for undici
-        run: npm i --ignore-scripts --omit=dev
-      - name: Install Modules for Benchmarks
-        run: npm i
-        working-directory: ./benchmarks
+      - name: Install Modules
+        run: npm i --ignore-scripts
       - name: Run Benchmark
         run: npm run bench
         working-directory: ./benchmarks
@@ -69,11 +63,8 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 'lts/*'
-      - name: Install Modules for undici
-        run: npm i --ignore-scripts --omit=dev
-      - name: Install Modules for Benchmarks
-        run: npm i
-        working-directory: ./benchmarks
+      - name: Install Modules
+        run: npm i --ignore-scripts
       - name: Run Benchmark
         run: npm run bench-post
         working-directory: ./benchmarks
@@ -90,11 +81,8 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 'lts/*'
-      - name: Install Modules for undici
-        run: npm i --ignore-scripts --omit=dev
-      - name: Install Modules for Benchmarks
-        run: npm i
-        working-directory: ./benchmarks
+      - name: Install Modules
+        run: npm i --ignore-scripts
       - name: Run Benchmark
         run: npm run bench-post
         working-directory: ./benchmarks
@@ -112,11 +100,8 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 'lts/*'
-      - name: Install Modules for undici
-        run: npm i --ignore-scripts --omit=dev
-      - name: Install Modules for Benchmarks
-        run: npm i
-        working-directory: ./benchmarks
+      - name: Install Modules
+        run: npm i --ignore-scripts
       - name: Run Benchmark
         run: npm run bench:h2
         working-directory: ./benchmarks
@@ -133,11 +118,8 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 'lts/*'
-      - name: Install Modules for undici
-        run: npm i --ignore-scripts --omit=dev
-      - name: Install Modules for Benchmarks
-        run: npm i
-        working-directory: ./benchmarks
+      - name: Install Modules
+        run: npm i --ignore-scripts
       - name: Run Benchmark
         run: npm run bench:h2
         working-directory: ./benchmarks
