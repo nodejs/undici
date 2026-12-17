@@ -22,7 +22,9 @@ test('fetch preserves trailing ? in request URL', async (t) => {
     ['/echo?', '/echo?'],
     ['/echo?a=b', '/echo?a=b'],
     ['/echo?a=b&c=d', '/echo?a=b&c=d'],
+    ['/echo?#', '/echo?'],
     ['/echo?#frag', '/echo?'],
+    ['/echo#', '/echo'],
     ['/echo#?', '/echo'],
     ['/echo#frag?bar', '/echo']
   ]
