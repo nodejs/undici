@@ -237,6 +237,26 @@ of confidentiality, integrity, or availability.
   input to request options, are the application's responsibility and not
   vulnerabilities in undici.
 
+#### Interceptor composition order
+
+* Interceptors wrap each other, so the order in which an application composes
+  them decides which interceptor sees a request first and which sees its
+  response first. Some built-in interceptors, such as `cache` and `redirect`,
+  only provide their documented guarantees when composed in the documented
+  order. Choosing that order is the application's responsibility.
+
+* Undici cannot verify an application's final composition. Interceptors are
+  plain functions, and a composition can be built with one `compose()` call,
+  with several chained `compose()` calls, with custom interceptors, or by
+  wrapping `dispatch()` directly. `Dispatcher#compose()` throws an
+  `InvalidArgumentError` for some known unsafe orders passed to a single call.
+  That check is a best-effort guard against common mistakes, not a security
+  boundary, and it cannot be made complete.
+
+* Issues that require composing interceptors in an order other than the
+  documented one, including compositions that the `compose()` check does not
+  detect, are outside this threat model and are not vulnerabilities in undici.
+
 #### Unauthorized or untrusted proxy use
 
 * If an application configures undici to use a proxy that is untrusted,
