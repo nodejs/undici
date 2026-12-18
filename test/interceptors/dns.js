@@ -2524,3 +2524,76 @@ test('Should handle a 1xx response before the final response', async t => {
   t.equal(response.status, 200)
   t.equal(await response.text(), 'ok')
 })
+
+test('Should keep one TLS connection per hostname when hostnames share an address', async t => {
+  t = tspl(t, { plan: 5 })
+
+  const handshakes = []
+  const server = createSecureServer(pem, (req, res) => res.end(req.headers.host))
+  server.on('secureConnection', socket => handshakes.push(socket.servername))
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+
+  const agent = new Agent({ connections: 1, connect: { rejectUnauthorized: false } })
+  after(async () => {
+    await agent.close()
+    server.close()
+  })
+
+  const dispatcher = agent.compose(dns({
+    lookup: (_origin, _opts, cb) => cb(null, [{ address: '127.0.0.1', family: 4 }])
+  }))
+
+  for (const hostname of ['a.test', 'b.test', 'a.test', 'b.test']) {
+    const host = `${hostname}:${server.address().port}`
+    const response = await fetch(`https://${host}`, { dispatcher })
+    t.equal(await response.text(), host)
+  }
+
+  t.deepStrictEqual(handshakes, ['a.test', 'b.test'])
+})
+
+test('Should release an origin only when the Clients of all its hostnames are closed', async t => {
+  t = tspl(t, { plan: 5 })
+
+  const handler = (req, res) => res.end(req.socket.servername || 'none')
+  const first = createSecureServer(pem, handler)
+  const second = createSecureServer(pem, handler)
+  const firstSockets = new Set()
+  first.on('secureConnection', socket => {
+    firstSockets.add(socket)
+    socket.on('close', () => firstSockets.delete(socket))
+  })
+  first.listen(0, '127.0.0.1')
+  second.listen(0, '127.0.0.1')
+  await Promise.all([once(first, 'listening'), once(second, 'listening')])
+
+  const agent = new Agent({ connections: 1, maxOrigins: 2, connect: { rejectUnauthorized: false } })
+  after(async () => {
+    await agent.close()
+    first.close()
+    second.close()
+  })
+
+  const request = async (origin, servername) => {
+    const { body } = await agent.request({ origin, servername, path: '/', method: 'GET' })
+    return body.text()
+  }
+
+  const shared = `https://127.0.0.1:${first.address().port}`
+  t.equal(await request(shared, 'a.test'), 'a.test')
+  t.equal(await request(shared, 'b.test'), 'b.test')
+  t.equal(await request(`https://127.0.0.1:${second.address().port}`), 'none')
+
+  let disconnects = 0
+  const closed = new Promise(resolve => agent.on('disconnect', () => {
+    if (++disconnects === 2) resolve()
+  }))
+  for (const socket of firstSockets) {
+    socket.destroy()
+  }
+  await closed
+  t.equal(disconnects, 2)
+
+  t.equal(await request(`https://localhost:${second.address().port}`, 'c.test'), 'c.test')
+})
