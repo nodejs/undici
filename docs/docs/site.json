@@ -107,6 +107,10 @@
         },
         { "link": "/best-practices/proxy", "label": "Proxy" },
         {
+          "link": "/best-practices/load-balancer-connections",
+          "label": "Cloud Load Balancer Connections"
+        },
+        {
           "link": "/best-practices/client-certificate",
           "label": "Client Certificate"
         },

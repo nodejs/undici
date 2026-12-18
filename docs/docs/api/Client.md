@@ -75,8 +75,9 @@ added: v1.0.0
   * `maxRequestsPerClient` {number|null} The maximum number of requests to send
     over a single connection. For HTTP/2, once this limit is reached, the client
     lets existing streams finish and closes the session before sending queued
-    requests on a new connection. Use `0` to disable this limit. **Default:**
-    `null`.
+    requests on a new connection. Use `0` to disable this limit. See
+    [connection reuse with cloud load balancers](../best-practices/load-balancer-connections.md)
+    for guidance on choosing a limit. **Default:** `null`.
   * `localAddress` {string|null} The local IP address the socket should connect
     from. **Default:** `null`.
   * `pipelining` {number|null} The number of concurrent requests sent over the
