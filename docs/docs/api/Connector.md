@@ -27,6 +27,20 @@ const connector = buildConnector({ rejectUnauthorized: false })
 below, and returns a [`connector`](#connectoroptions-callback) function that
 undici invokes for each new connection.
 
+Options are validated when the connector is built. A key that is harmful or
+provably ignored by undici throws an [`InvalidArgumentError`][] instead of
+being forwarded to `tls.connect()` unnoticed:
+
+- `allowHalfOpen` — never honoured by undici's HTTP/1 socket handling and
+  can leave sockets lingering in the pool.
+- `ALPNProtocols`, `port`, `host`, `socket`, `localAddress` — replaced with
+  per-connection values by undici on every connection. Use `allowH2`/
+  `preferH2`, the dispatcher origin, `httpSocket` and the dispatcher
+  `localAddress` option instead.
+- any other key that is neither an option of `tls.connect()`/
+  `net.connect()` nor one of the options below — a typo would otherwise be
+  silently ignored by Node.
+
 ## `buildConnector([options])`
 
 <!-- YAML
@@ -34,7 +48,8 @@ added: v5.23.4
 -->
 
 * `options` {buildConnector.BuildOptions} (optional) Connection options. In
-  addition to every [`tls.connect()`][tls.connect] option, the following fields
+  addition to every [`tls.connect()`][tls.connect] option that applies to a
+  client connection, the following fields
   are supported:
   * `allowH2` {boolean} Whether to offer HTTP/2 (`h2`) during TLS ALPN
     negotiation. **Default:** `true`.
@@ -52,8 +67,6 @@ added: v5.23.4
   * `timeout` {number|null} The connection timeout in milliseconds. A
     [`ConnectTimeoutError`][] is raised when the socket fails to connect within
     this period. **Default:** `10e3`.
-  * `port` {number} The port to connect to when one is not provided to the
-    connector. Defaults to `443` for `https:` and `80` otherwise.
   * `keepAlive` {boolean|null} Whether to enable TCP keep-alive on the socket.
     **Default:** `true`.
   * `keepAliveInitialDelay` {number|null} The delay in milliseconds before the
