@@ -1,4 +1,5 @@
-import { expectAssignable } from 'tsd'
+import { expectAssignable, expectError } from 'tsd'
+import * as undici from '../..'
 import {
   caches,
   CacheStorage,
@@ -16,6 +17,8 @@ declare const options: RequestInfo
 declare const cache: Cache
 
 expectAssignable<CacheStorage>(caches)
+// Only the `caches` instance is exported at runtime, not the CacheStorage class
+expectError(undici.CacheStorage)
 expectAssignable<MultiCacheQueryOptions>({})
 expectAssignable<MultiCacheQueryOptions>({ cacheName: 'v1' })
 expectAssignable<MultiCacheQueryOptions>({ ignoreMethod: false, ignoreSearch: true })

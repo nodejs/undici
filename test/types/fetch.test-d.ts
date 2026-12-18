@@ -2,9 +2,11 @@ import { URL } from 'node:url'
 import { Blob } from 'node:buffer'
 import { ReadableStream } from 'node:stream/web'
 import { expectType, expectError, expectAssignable, expectNotAssignable } from 'tsd'
+import * as undici from '../..'
 import {
   Agent,
   BodyInit,
+  BodyMixin,
   fetch,
   FormData,
   Headers,
@@ -154,12 +156,15 @@ expectType<ReferrerPolicy>(request.referrerPolicy)
 expectType<string>(request.url)
 expectType<boolean>(request.keepalive)
 expectType<AbortSignal>(request.signal)
+expectType<ReadableStream | null>(request.body)
 expectType<boolean>(request.bodyUsed)
 expectType<Promise<ArrayBuffer>>(request.arrayBuffer())
 expectType<Promise<Blob>>(request.blob())
 expectType<Promise<FormData>>(request.formData())
+expectType<Promise<Uint8Array>>(request.bytes())
 expectType<Promise<unknown>>(request.json())
 expectType<Promise<string>>(request.text())
+expectType<ReadableStream<string>>(request.textStream())
 expectType<Request>(request.clone())
 
 expectType<Headers>(response.headers)
@@ -179,6 +184,11 @@ expectType<Promise<unknown>>(response.json())
 expectType<Promise<string>>(response.text())
 expectType<ReadableStream<string>>(response.textStream())
 expectType<Response>(response.clone())
+
+// BodyMixin is only a type: undici does not export it at runtime
+expectAssignable<BodyMixin>(request)
+expectAssignable<BodyMixin>(response)
+expectError(undici.BodyMixin)
 
 expectType<Request>(new Request('https://example.com', { body: 'Hello, world', duplex: 'half' }))
 expectAssignable<RequestInit>({ duplex: 'half' })
