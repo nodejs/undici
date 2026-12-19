@@ -324,6 +324,48 @@ diagnosticsChannel.channel('undici:client:connectError').subscribe(({ error, soc
 })
 ```
 
+## Event: `'undici:websocket:created'`
+
+<!-- YAML
+added: REPLACEME
+-->
+
+Published when a [`WebSocket`][] instance is created, after validating its URL
+and protocols and before initiating the opening handshake.
+
+* `message` {Object}
+  * `websocket` {WebSocket} The `WebSocket` instance.
+  * `url` {string} The serialized WebSocket URL.
+
+```mjs
+import diagnosticsChannel from 'node:diagnostics_channel'
+
+diagnosticsChannel.channel('undici:websocket:created').subscribe(({ websocket, url }) => {
+  console.log(url)
+})
+```
+
+## Event: `'undici:websocket:handshakeRequest'`
+
+<!-- YAML
+added: REPLACEME
+-->
+
+Published right before the [`WebSocket`][] opening handshake request is sent.
+
+* `message` {Object}
+  * `websocket` {WebSocket} The `WebSocket` instance.
+  * `request` {Object}
+    * `headers` {Object} The request headers prepared for the opening handshake.
+
+```mjs
+import diagnosticsChannel from 'node:diagnostics_channel'
+
+diagnosticsChannel.channel('undici:websocket:handshakeRequest').subscribe(({ websocket, request }) => {
+  console.log(request.headers)
+})
+```
+
 ## Event: `'undici:websocket:open'`
 
 <!-- YAML
@@ -383,6 +425,71 @@ import diagnosticsChannel from 'node:diagnostics_channel'
 
 diagnosticsChannel.channel('undici:websocket:close').subscribe(({ websocket, code, reason }) => {
   console.log(code, reason)
+})
+```
+
+## Event: `'undici:websocket:frameSent'`
+
+<!-- YAML
+added: REPLACEME
+-->
+
+Published right before a WebSocket frame is written to the underlying socket.
+
+* `message` {Object}
+  * `websocket` {WebSocket} The `WebSocket` instance.
+  * `opcode` {number} The RFC 6455 frame opcode.
+  * `payloadData` {Buffer} The unmasked frame payload bytes.
+
+```mjs
+import diagnosticsChannel from 'node:diagnostics_channel'
+
+diagnosticsChannel.channel('undici:websocket:frameSent').subscribe(({ websocket, opcode, payloadData }) => {
+  console.log(opcode, payloadData)
+})
+```
+
+## Event: `'undici:websocket:frameReceived'`
+
+<!-- YAML
+added: REPLACEME
+-->
+
+Published when a WebSocket frame is received from the server. For frames
+compressed with `permessage-deflate`, `payloadData` contains the decompressed
+bytes.
+
+* `message` {Object}
+  * `websocket` {WebSocket} The `WebSocket` instance.
+  * `opcode` {number} The RFC 6455 frame opcode.
+  * `payloadData` {Buffer} The frame payload bytes.
+
+```mjs
+import diagnosticsChannel from 'node:diagnostics_channel'
+
+diagnosticsChannel.channel('undici:websocket:frameReceived').subscribe(({ websocket, opcode, payloadData }) => {
+  console.log(opcode, payloadData)
+})
+```
+
+## Event: `'undici:websocket:frameError'`
+
+<!-- YAML
+added: REPLACEME
+-->
+
+Published when a WebSocket frame fails protocol validation, decompression, or
+UTF-8 decoding.
+
+* `message` {Object}
+  * `websocket` {WebSocket} The `WebSocket` instance.
+  * `error` {Error} The error describing why the frame failed.
+
+```mjs
+import diagnosticsChannel from 'node:diagnostics_channel'
+
+diagnosticsChannel.channel('undici:websocket:frameError').subscribe(({ websocket, error }) => {
+  console.error(error)
 })
 ```
 

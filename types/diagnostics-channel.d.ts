@@ -3,6 +3,7 @@ import { URL } from 'node:url'
 import buildConnector from './connector'
 import Dispatcher from './dispatcher'
 import { IncomingHttpHeaders } from './header'
+import { WebSocket } from './websocket'
 
 declare namespace DiagnosticsChannel {
   interface Request {
@@ -71,5 +72,29 @@ declare namespace DiagnosticsChannel {
     socket: Socket;
     connectParams: ConnectParams;
     connector: Connector;
+  }
+  export interface WebSocketCreatedMessage {
+    websocket: InstanceType<typeof WebSocket>;
+    url: string;
+  }
+  export interface WebSocketHandshakeRequestMessage {
+    websocket: InstanceType<typeof WebSocket>;
+    request: {
+      headers: Record<string, string | string[] | undefined>;
+    };
+  }
+  export interface WebSocketFrameSentMessage {
+    websocket: InstanceType<typeof WebSocket>;
+    opcode: number;
+    payloadData: Buffer;
+  }
+  export interface WebSocketFrameReceivedMessage {
+    websocket: InstanceType<typeof WebSocket>;
+    opcode: number;
+    payloadData: Buffer;
+  }
+  export interface WebSocketFrameErrorMessage {
+    websocket: InstanceType<typeof WebSocket>;
+    error: Error;
   }
 }
