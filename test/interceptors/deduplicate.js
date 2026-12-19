@@ -3,11 +3,13 @@
 const { createServer } = require('node:http')
 const { describe, test, after } = require('node:test')
 const { once } = require('node:events')
-const { strictEqual, notStrictEqual } = require('node:assert')
+const { strictEqual, notStrictEqual, deepStrictEqual } = require('node:assert')
 const { setTimeout: sleep } = require('node:timers/promises')
 const diagnosticsChannel = require('node:diagnostics_channel')
 const { Client, interceptors } = require('../../index')
 const { makeDeduplicationKey } = require('../../lib/util/cache')
+const DeduplicationHandler = require('../../lib/handler/deduplication-handler')
+const { kQueuedAbort } = require('../../lib/core/symbols')
 
 describe('Deduplicate Interceptor', () => {
   test('deduplicates concurrent requests for the same resource', async () => {
@@ -1444,6 +1446,375 @@ describe('Deduplicate Interceptor', () => {
     }, excludeHeaders)
 
     strictEqual(key1, key2)
+  })
+
+  test('detached primary releases its pause and follows redirects for remaining waiters', async () => {
+    let primaryController
+    let waitingController
+    let primaryStarts = 0
+    let primaryErrors = 0
+    let responses = 0
+    const handler = new DeduplicationHandler({
+      onRequestStart (controller) { primaryController = controller; primaryStarts++ },
+      onResponseError () { primaryErrors++ },
+      onResponseData () { throw new Error('detached primary received data') }
+    }, () => {})
+    const first = {
+      paused: false,
+      pause () { this.paused = true },
+      resume () { this.paused = false },
+      abort () { throw new Error('transport aborted with a waiter') }
+    }
+    handler.onRequestStart(first, {})
+    handler.addWaitingHandler({
+      onRequestStart (controller) { waitingController = controller },
+      onResponseData () { responses++ }
+    })
+    primaryController.pause()
+    primaryController.abort()
+    await Promise.resolve()
+    strictEqual(first.paused, false)
+    strictEqual(primaryErrors, 1)
+    const second = { ...first, rawHeaders: ['header'], rawTrailers: ['trailer'] }
+    handler.onRequestStart(second, {})
+    strictEqual(primaryStarts, 1)
+    strictEqual(primaryController.rawHeaders, second.rawHeaders)
+    strictEqual(primaryController.rawTrailers, second.rawTrailers)
+    primaryController.pause()
+    strictEqual(second.paused, false)
+    handler.onResponseData(second, Buffer.from('ok'))
+    strictEqual(responses, 1)
+    strictEqual(waitingController.aborted, false)
+  })
+
+  test('primary abort during data fanout does not reorder waiter data', async () => {
+    let primaryController
+    const chunks = []
+    const handler = new DeduplicationHandler({
+      onRequestStart (controller) { primaryController = controller },
+      onResponseData () { primaryController.pause(); primaryController.abort() },
+      onResponseError () { throw new Error('consumer error') }
+    }, () => {})
+    const controller = {
+      paused: false,
+      pause () { this.paused = true },
+      resume () { this.paused = false; handler.onResponseData(this, Buffer.from('second')) },
+      abort () { throw new Error('transport aborted') }
+    }
+    handler.onRequestStart(controller, {})
+    handler.addWaitingHandler({ onResponseData (controller, chunk) { chunks.push(chunk.toString()) } })
+    handler.onResponseData(controller, Buffer.from('first'))
+    await Promise.resolve()
+    strictEqual(chunks.join(','), 'first,second')
+  })
+
+  test('a waiter joining during its start callback keeps the dispatch alive', () => {
+    let primaryController
+    let aborted = false
+    const handler = new DeduplicationHandler({
+      onRequestStart (controller) { primaryController = controller },
+      onResponseError () {}
+    }, () => {})
+    const controller = {
+      paused: false,
+      pause () {},
+      resume () {},
+      abort () { aborted = true }
+    }
+    handler.onRequestStart(controller, {})
+    handler.addWaitingHandler({ onRequestStart () { primaryController.abort() } })
+    strictEqual(aborted, false)
+  })
+
+  test('a reentrant response during waiter attachment is delivered only once', () => {
+    const events = []
+    const handler = new DeduplicationHandler({}, () => {})
+    const controller = { aborted: false }
+    handler.onRequestStart(controller, {})
+    handler.addWaitingHandler({
+      onRequestStart () {
+        handler.onResponseStart(controller, 200, {}, 'OK')
+        handler.onResponseEnd(controller, {})
+      },
+      onResponseStart () { events.push('start') },
+      onResponseEnd () { events.push('end') }
+    })
+    strictEqual(events.join(','), 'start,end')
+  })
+
+  test('a waiter added during response start receives headers once', () => {
+    let starts = 0
+    const handler = new DeduplicationHandler({
+      onResponseStart () {
+        handler.addWaitingHandler({ onResponseStart () { starts++ } })
+      }
+    }, () => {})
+    const controller = { aborted: false }
+    handler.onRequestStart(controller, {})
+    handler.onResponseStart(controller, 200, {}, 'OK')
+    strictEqual(starts, 1)
+  })
+
+  test('last consumer abort cleans up before callbacks can dispatch again', () => {
+    let primaryController
+    let waitingController
+    const events = []
+    const handler = new DeduplicationHandler({
+      onRequestStart (controller) { primaryController = controller },
+      onResponseError () { events.push('primary error') }
+    }, () => { events.push('cleanup') })
+    const controller = {
+      paused: false,
+      abort () { events.push('transport abort') },
+      pause () {},
+      resume () {}
+    }
+    handler.onRequestStart(controller, {})
+    handler.addWaitingHandler({
+      onRequestStart (controller) { waitingController = controller },
+      onResponseError () { events.push('waiter error') }
+    })
+    primaryController.abort()
+    waitingController.abort()
+    strictEqual(events.join(','), 'primary error,cleanup,transport abort,waiter error')
+    strictEqual(handler.addWaitingHandler({}), false)
+  })
+
+  test('a request after all consumers abort starts a fresh dispatch', async () => {
+    let requests = 0
+    const server = createServer((req, res) => {
+      if (++requests === 2) res.end('fresh')
+    }).listen(0)
+    const client = new Client(`http://localhost:${server.address().port}`)
+      .compose(interceptors.deduplicate())
+    after(async () => {
+      server.closeAllConnections()
+      server.close()
+      await client.close()
+    })
+    await once(server, 'listening')
+    const primaryAbort = new AbortController()
+    const waiterAbort = new AbortController()
+    const primary = client.request({ method: 'GET', path: '/', signal: primaryAbort.signal }).catch(err => err)
+    const waiter = client.request({ method: 'GET', path: '/', signal: waiterAbort.signal }).catch(err => err)
+    await once(server, 'request')
+    primaryAbort.abort()
+    waiterAbort.abort()
+    strictEqual((await primary).name, 'AbortError')
+    strictEqual((await waiter).name, 'AbortError')
+    const fresh = await client.request({ method: 'GET', path: '/' })
+    strictEqual(await fresh.body.text(), 'fresh')
+    strictEqual(requests, 2)
+  })
+
+  test('aborting a queued primary leaves a deduplicated request active', { timeout: 5000 }, async t => {
+    let requests = 0
+    const server = createServer((req, res) => { requests++; res.end('response-body') }).listen(0)
+    const client = new Client(`http://localhost:${server.address().port}`).compose(interceptors.deduplicate())
+    t.after(async () => { server.close(); await client.destroy() })
+    await once(server, 'listening')
+
+    const abortController = new AbortController()
+    const primary = client.request({ method: 'GET', path: '/', signal: abortController.signal }).catch(err => err)
+    const waiter = client.request({ method: 'GET', path: '/' })
+    abortController.abort()
+    strictEqual((await primary).name, 'AbortError')
+    strictEqual(await (await waiter).body.text(), 'response-body')
+    strictEqual(requests, 1)
+  })
+
+  test('cancels a queued dispatch when its last consumer aborts', () => {
+    const reason = new Error('cancelled')
+    let abortPrimary
+    let queuedReason
+    let startedReason
+    let cleaned = 0
+    const handler = new DeduplicationHandler({ onResponseError () {} }, () => { cleaned++ })
+    handler.onQueued(err => { queuedReason = err }, abort => { abortPrimary = abort })
+    abortPrimary(reason)
+    strictEqual(queuedReason, reason)
+    strictEqual(cleaned, 1)
+    // Queue cancellation can be best effort; abort if the request still starts.
+    handler.onRequestStart({ abort (err) { startedReason = err } }, {})
+    strictEqual(startedReason, reason)
+  })
+
+  test('aborting a queued waiter settles it before the shared request starts', { timeout: 5000 }, async t => {
+    let release
+    const paths = []
+    const server = createServer((req, res) => {
+      paths.push(req.url)
+      if (req.url === '/hold') release = () => res.end('held')
+      else res.end('ok')
+    }).listen(0)
+    const client = new Client(`http://localhost:${server.address().port}`).compose(interceptors.deduplicate())
+    t.after(async () => { await client.destroy(); server.closeAllConnections(); server.close() })
+    await once(server, 'listening')
+    const hold = client.request({ method: 'GET', path: '/hold' })
+    await once(server, 'request')
+    const primaryAbort = new AbortController()
+    const waiterAbort = new AbortController()
+    const primaryReason = new Error('primary left')
+    const waiterReason = new Error('waiter left')
+    const primary = client.request({ method: 'GET', path: '/shared', signal: primaryAbort.signal }).catch(err => err)
+    const waiter = client.request({ method: 'GET', path: '/shared', signal: waiterAbort.signal }).catch(err => err)
+    primaryAbort.abort(primaryReason)
+    waiterAbort.abort(waiterReason)
+    strictEqual(await primary, primaryReason)
+    strictEqual(await waiter, waiterReason)
+    release()
+    await (await hold).body.dump()
+    await client.close()
+    deepStrictEqual(paths, ['/hold'])
+  })
+
+  test('errors a deferred waiter that throws and cancels a request with no consumers', () => {
+    const thrown = new Error('waiter failed')
+    const errors = []
+    let abortPrimary
+    let cancelled
+    const handler = new DeduplicationHandler({}, () => {})
+    handler.onQueued(() => {}, abort => { abortPrimary = abort })
+    handler.addWaitingHandler({
+      onRequestStart () { throw thrown },
+      onResponseError (_controller, err) { errors.push(err) }
+    })
+    abortPrimary(new Error('primary left'))
+    handler.onRequestStart({ abort (err) { cancelled = err } }, {})
+    deepStrictEqual(errors, [thrown])
+    strictEqual(cancelled, thrown)
+  })
+
+  test('errors a waiter that throws while joining a started request', () => {
+    const thrown = new Error('waiter failed')
+    const errors = []
+    const handler = new DeduplicationHandler({}, () => {})
+    handler.onRequestStart({ abort () {} }, {})
+    handler.addWaitingHandler({
+      onRequestStart () { throw thrown },
+      onResponseError (_controller, err) { errors.push(err) }
+    })
+    deepStrictEqual(errors, [thrown])
+  })
+
+  test('aborting a queued waiter leaves the primary active', { timeout: 5000 }, async t => {
+    let release
+    const server = createServer((req, res) => {
+      if (req.url === '/hold') release = () => res.end('held')
+      else res.end('shared')
+    }).listen(0)
+    const client = new Client(`http://localhost:${server.address().port}`).compose(interceptors.deduplicate())
+    t.after(async () => { await client.destroy(); server.closeAllConnections(); server.close() })
+    await once(server, 'listening')
+    const hold = client.request({ method: 'GET', path: '/hold' })
+    await once(server, 'request')
+    const abort = new AbortController()
+    const primary = client.request({ method: 'GET', path: '/shared' })
+    const waiter = client.request({ method: 'GET', path: '/shared', signal: abort.signal }).catch(err => err)
+    abort.abort()
+    strictEqual((await waiter).name, 'AbortError')
+    release()
+    await (await hold).body.dump()
+    strictEqual(await (await primary).body.text(), 'shared')
+  })
+
+  for (const kind of ['redirect', 'retry']) {
+    test(`detached primary does not cancel a queued ${kind}`, { timeout: 5000 }, async t => {
+      let hits = 0
+      let queued = 0
+      let finishFirst
+      const server = createServer((req, res) => {
+        hits++
+        if (hits === 1) {
+          finishFirst = () => kind === 'redirect'
+            ? res.writeHead(302, { location: '/next' }).end()
+            : res.writeHead(503).end()
+        } else {
+          res.end('response-body')
+        }
+      }).listen(0)
+      const next = kind === 'redirect' ? interceptors.redirect({ maxRedirections: 1 }) : interceptors.retry({ minTimeout: 1, maxRetries: 1 })
+      const observeQueue = dispatch => (opts, handler) => dispatch({
+        ...opts,
+        [kQueuedAbort]: cancel => { queued++; opts[kQueuedAbort]?.(cancel) }
+      }, handler)
+      const client = new Client(`http://localhost:${server.address().port}`).compose(observeQueue, next, interceptors.deduplicate())
+      t.after(async () => { server.close(); await client.destroy() })
+      await once(server, 'listening')
+      const abortController = new AbortController()
+      const primary = client.request({ method: 'GET', path: '/', signal: abortController.signal }).catch(err => err)
+      const waiter = client.request({ method: 'GET', path: '/' })
+      await once(server, 'request')
+      abortController.abort()
+      finishFirst()
+      strictEqual((await primary).name, 'AbortError')
+      strictEqual(await (await waiter).body.text(), 'response-body')
+      strictEqual(hits, 2)
+      strictEqual(queued, 2)
+    })
+  }
+
+  test('primary abort while retry policy decides preserves the waiter body', { timeout: 5000 }, async t => {
+    let response
+    let transport
+    let decide
+    let policyReady
+    const ready = new Promise(resolve => { policyReady = resolve })
+    const server = createServer((req, res) => {
+      response = res
+      res.writeHead(503)
+      res.write('first')
+    }).listen(0)
+    const retry = interceptors.retry({
+      throwOnError: false,
+      retry (_err, _context, callback) { decide = callback; policyReady() }
+    })
+    const captureTransport = dispatch => (opts, handler) => {
+      const onRequestStart = handler.onRequestStart.bind(handler)
+      handler.onRequestStart = (controller, context) => {
+        transport = controller
+        onRequestStart(controller, context)
+      }
+      return dispatch(opts, handler)
+    }
+    const client = new Client(`http://localhost:${server.address().port}`).compose(captureTransport, retry, interceptors.deduplicate())
+    t.after(async () => { server.closeAllConnections(); server.close(); await client.destroy() })
+    await once(server, 'listening')
+    const abort = new AbortController()
+    const primary = client.request({ method: 'GET', path: '/', signal: abort.signal }).catch(err => err)
+    const waiter = client.request({ method: 'GET', path: '/' })
+    await ready
+    abort.abort()
+    strictEqual((await primary).name, 'AbortError')
+    // The retry policy still owns the pause.
+    strictEqual(transport.paused, true)
+    response.write('second')
+    decide(new Error('do not retry'))
+    response.end('third')
+    strictEqual(await (await waiter).body.text(), 'firstsecondthird')
+  })
+
+  test('aborting the primary leaves a deduplicated request active', async () => {
+    let respond
+    const server = createServer((req, res) => { respond = () => res.end('response-body') }).listen(0)
+    const client = new Client(`http://localhost:${server.address().port}`)
+      .compose(interceptors.deduplicate())
+    after(async () => {
+      server.close()
+      await client.close()
+    })
+    await once(server, 'listening')
+
+    const abortController = new AbortController()
+    const primary = client.request({ method: 'GET', path: '/', signal: abortController.signal })
+    const primaryOutcome = primary.then(() => null, err => err)
+    const waiter = client.request({ method: 'GET', path: '/' })
+    await once(server, 'request')
+    abortController.abort()
+    respond()
+
+    strictEqual((await primaryOutcome).name, 'AbortError')
+    strictEqual(await (await waiter).body.text(), 'response-body')
   })
 
   test('aborting a deduplicated request settles it with an AbortError', async () => {
