@@ -3,10 +3,28 @@
 const { test } = require('node:test')
 const dc = require('node:diagnostics_channel')
 const { once } = require('node:events')
+const { createServer } = require('node:http')
+const { createHash } = require('node:crypto')
 const { WebSocketServer } = require('ws')
 const { WebSocket, WebSocketStream } = require('../..')
 const { ping } = require('../../lib/web/websocket/websocket')
-const { opcodes } = require('../../lib/web/websocket/constants')
+const { opcodes, uid } = require('../../lib/web/websocket/constants')
+
+function createRawUpgradeServer (onSocket) {
+  const server = createServer()
+  server.on('upgrade', (req, socket) => {
+    const key = req.headers['sec-websocket-key']
+    const accept = createHash('sha1').update(key + uid).digest('base64')
+    socket.write(
+      'HTTP/1.1 101 Switching Protocols\r\n' +
+      'Upgrade: websocket\r\n' +
+      'Connection: Upgrade\r\n' +
+      `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
+    )
+    onSocket(socket)
+  })
+  return server
+}
 
 test('diagnostics channel - frameSent and frameReceived for text, binary, queued blob, large, and control frames', async (t) => {
   const server = new WebSocketServer({ port: 0 })
@@ -115,6 +133,11 @@ test('diagnostics channel - frameSent and frameReceived for text, binary, queued
 
   const sentClose = sentFrames.find((f) => f.opcode === opcodes.CLOSE)
   t.assert.ok(sentClose)
+  t.assert.strictEqual(sentClose.websocket, ws)
+  t.assert.deepStrictEqual(
+    sentClose.payloadData,
+    Buffer.concat([Buffer.from([0x03, 0xe8]), Buffer.from('bye')])
+  )
 
   const dataReceived = receivedFrames.filter((f) => f.opcode === opcodes.TEXT || f.opcode === opcodes.BINARY)
   t.assert.strictEqual(dataReceived.length, 6)
@@ -131,6 +154,8 @@ test('diagnostics channel - frameSent and frameReceived for text, binary, queued
 
   const receivedClose = receivedFrames.find((f) => f.opcode === opcodes.CLOSE)
   t.assert.ok(receivedClose)
+  t.assert.strictEqual(receivedClose.websocket, ws)
+  t.assert.strictEqual(receivedClose.payloadData.readUInt16BE(0), 1000)
 })
 
 test('diagnostics channel - frameReceived decompresses permessage-deflate payload', async (t) => {
@@ -170,40 +195,375 @@ test('diagnostics channel - frameReceived decompresses permessage-deflate payloa
   t.assert.strictEqual(textFrame.payloadData.toString('utf8'), payload)
 })
 
-test('diagnostics channel - WebSocketStream does not publish undefined websocket events', async (t) => {
+test('diagnostics channel - server-initiated ping and close publish frameReceived and frameSent', async (t) => {
   const server = new WebSocketServer({ port: 0 })
   const { port } = server.address()
 
   server.on('connection', (ws) => {
-    ws.send('from-server')
+    let pongCount = 0
+    ws.on('pong', () => {
+      pongCount++
+      if (pongCount === 1) {
+        ws.ping()
+      } else if (pongCount === 2) {
+        ws.close(1000, 'server-bye')
+      }
+    })
+    ws.ping('server-ping')
   })
 
-  const badEvents = []
-  const check = (msg) => {
-    if (msg.websocket === undefined) {
-      badEvents.push(msg)
-    }
-  }
+  const sentFrames = []
+  const receivedFrames = []
+  const onFrameSent = (message) => sentFrames.push(message)
+  const onFrameReceived = (message) => receivedFrames.push(message)
 
-  dc.channel('undici:websocket:handshakeRequest').subscribe(check)
-  dc.channel('undici:websocket:frameSent').subscribe(check)
-  dc.channel('undici:websocket:frameReceived').subscribe(check)
-  dc.channel('undici:websocket:frameError').subscribe(check)
+  dc.channel('undici:websocket:frameSent').subscribe(onFrameSent)
+  dc.channel('undici:websocket:frameReceived').subscribe(onFrameReceived)
 
   t.after(() => {
     server.close()
-    dc.channel('undici:websocket:handshakeRequest').unsubscribe(check)
-    dc.channel('undici:websocket:frameSent').unsubscribe(check)
-    dc.channel('undici:websocket:frameReceived').unsubscribe(check)
-    dc.channel('undici:websocket:frameError').unsubscribe(check)
+    dc.channel('undici:websocket:frameSent').unsubscribe(onFrameSent)
+    dc.channel('undici:websocket:frameReceived').unsubscribe(onFrameReceived)
+  })
+
+  const ws = new WebSocket(`ws://localhost:${port}`)
+  await once(ws, 'close')
+
+  const receivedPings = receivedFrames.filter((f) => f.opcode === opcodes.PING)
+  t.assert.strictEqual(receivedPings.length, 2)
+  t.assert.strictEqual(receivedPings[0].websocket, ws)
+  t.assert.strictEqual(receivedPings[0].payloadData.toString('utf8'), 'server-ping')
+  t.assert.strictEqual(receivedPings[1].websocket, ws)
+  t.assert.strictEqual(receivedPings[1].payloadData.length, 0)
+
+  const sentPongs = sentFrames.filter((f) => f.opcode === opcodes.PONG)
+  t.assert.strictEqual(sentPongs.length, 2)
+  t.assert.strictEqual(sentPongs[0].websocket, ws)
+  t.assert.strictEqual(sentPongs[0].payloadData.toString('utf8'), 'server-ping')
+  t.assert.strictEqual(sentPongs[1].websocket, ws)
+  t.assert.strictEqual(sentPongs[1].payloadData.length, 0)
+
+  const receivedClose = receivedFrames.find((f) => f.opcode === opcodes.CLOSE)
+  t.assert.ok(receivedClose)
+  t.assert.strictEqual(receivedClose.websocket, ws)
+  t.assert.deepStrictEqual(
+    receivedClose.payloadData,
+    Buffer.concat([Buffer.from([0x03, 0xe8]), Buffer.from('server-bye')])
+  )
+
+  const sentClose = sentFrames.find((f) => f.opcode === opcodes.CLOSE)
+  t.assert.ok(sentClose)
+  t.assert.strictEqual(sentClose.websocket, ws)
+  t.assert.deepStrictEqual(sentClose.payloadData, Buffer.from([0x03, 0xe8]))
+})
+
+test('diagnostics channel - server-initiated empty close frame echoes empty close frameSent', async (t) => {
+  const server = createRawUpgradeServer((socket) => {
+    // FIN=1, opcode=CLOSE (0x8), length=0
+    socket.end(Buffer.from([0x88, 0x00]))
+  })
+
+  await new Promise((resolve) => server.listen(0, resolve))
+  const { port } = server.address()
+
+  const sentFrames = []
+  const receivedFrames = []
+  const onFrameSent = (message) => sentFrames.push(message)
+  const onFrameReceived = (message) => receivedFrames.push(message)
+
+  dc.channel('undici:websocket:frameSent').subscribe(onFrameSent)
+  dc.channel('undici:websocket:frameReceived').subscribe(onFrameReceived)
+
+  t.after(() => {
+    server.close()
+    dc.channel('undici:websocket:frameSent').unsubscribe(onFrameSent)
+    dc.channel('undici:websocket:frameReceived').unsubscribe(onFrameReceived)
+  })
+
+  const ws = new WebSocket(`ws://127.0.0.1:${port}`)
+  await once(ws, 'close')
+
+  const receivedClose = receivedFrames.find((f) => f.opcode === opcodes.CLOSE)
+  t.assert.ok(receivedClose)
+  t.assert.strictEqual(receivedClose.websocket, ws)
+  t.assert.strictEqual(receivedClose.payloadData.length, 0)
+
+  const sentClose = sentFrames.find((f) => f.opcode === opcodes.CLOSE)
+  t.assert.ok(sentClose)
+  t.assert.strictEqual(sentClose.websocket, ws)
+  t.assert.strictEqual(sentClose.payloadData.length, 0)
+})
+
+test('diagnostics channel - empty payloads for text, binary, blob, ping, and close', async (t) => {
+  const server = new WebSocketServer({ port: 0 })
+  const { port } = server.address()
+
+  server.on('connection', (ws) => {
+    ws.on('message', (data, isBinary) => {
+      ws.send(data, { binary: isBinary })
+    })
+    ws.on('ping', (data) => {
+      ws.pong(data)
+    })
+  })
+
+  const sentFrames = []
+  const onFrameSent = (message) => sentFrames.push(message)
+
+  dc.channel('undici:websocket:frameSent').subscribe(onFrameSent)
+
+  t.after(() => {
+    server.close()
+    dc.channel('undici:websocket:frameSent').unsubscribe(onFrameSent)
+  })
+
+  const ws = new WebSocket(`ws://localhost:${port}`)
+  await once(ws, 'open')
+
+  let receivedCount = 0
+  const allEchoed = new Promise((resolve) => {
+    ws.addEventListener('message', () => {
+      if (++receivedCount === 3) resolve()
+    })
+  })
+
+  ws.send('')
+  ws.send(new Uint8Array(0))
+  ws.send(new Blob([]))
+
+  await allEchoed
+
+  const pongPromise = new Promise((resolve) => {
+    const onPong = () => {
+      dc.channel('undici:websocket:pong').unsubscribe(onPong)
+      resolve()
+    }
+    dc.channel('undici:websocket:pong').subscribe(onPong)
+  })
+  ping(ws)
+  await pongPromise
+
+  ws.close()
+  await once(ws, 'close')
+
+  const dataSent = sentFrames.filter((f) => f.opcode === opcodes.TEXT || f.opcode === opcodes.BINARY)
+  t.assert.strictEqual(dataSent.length, 3)
+  t.assert.strictEqual(dataSent[0].opcode, opcodes.TEXT)
+  t.assert.strictEqual(dataSent[1].opcode, opcodes.BINARY)
+  t.assert.strictEqual(dataSent[2].opcode, opcodes.BINARY)
+
+  const sentPing = sentFrames.find((f) => f.opcode === opcodes.PING)
+  const sentClose = sentFrames.find((f) => f.opcode === opcodes.CLOSE)
+  t.assert.ok(sentPing)
+  t.assert.ok(sentClose)
+
+  for (const frame of [...dataSent, sentPing, sentClose]) {
+    t.assert.strictEqual(frame.websocket, ws)
+    t.assert.ok(Buffer.isBuffer(frame.payloadData))
+    t.assert.strictEqual(frame.payloadData.length, 0)
+  }
+})
+
+test('diagnostics channel - fragmented uncompressed frames publish per-frame frameReceived', async (t) => {
+  const server = createRawUpgradeServer((socket) => {
+    // Fragment 1: FIN=0, opcode=TEXT, "Hel"
+    socket.write(Buffer.from([0x01, 0x03, 0x48, 0x65, 0x6c]))
+    // Fragment 2: FIN=0, opcode=CONTINUATION, "lo "
+    socket.write(Buffer.from([0x00, 0x03, 0x6c, 0x6f, 0x20]))
+    // Fragment 3: FIN=1, opcode=CONTINUATION, "World"
+    socket.write(Buffer.from([0x80, 0x05, 0x57, 0x6f, 0x72, 0x6c, 0x64]))
+    socket.once('data', () => {
+      socket.end(Buffer.from([0x88, 0x00]))
+    })
+  })
+
+  await new Promise((resolve) => server.listen(0, resolve))
+  const { port } = server.address()
+
+  const receivedFrames = []
+  const onFrameReceived = (message) => receivedFrames.push(message)
+
+  dc.channel('undici:websocket:frameReceived').subscribe(onFrameReceived)
+
+  t.after(() => {
+    server.close()
+    dc.channel('undici:websocket:frameReceived').unsubscribe(onFrameReceived)
+  })
+
+  const ws = new WebSocket(`ws://127.0.0.1:${port}`)
+  const [msgEvent] = await once(ws, 'message')
+  t.assert.strictEqual(msgEvent.data, 'Hello World')
+
+  ws.close()
+  await once(ws, 'close')
+
+  const dataFrames = receivedFrames.filter((f) => f.opcode === opcodes.TEXT || f.opcode === opcodes.CONTINUATION)
+  t.assert.strictEqual(dataFrames.length, 3)
+  t.assert.deepStrictEqual(
+    dataFrames.map((f) => f.opcode),
+    [opcodes.TEXT, opcodes.CONTINUATION, opcodes.CONTINUATION]
+  )
+  t.assert.deepStrictEqual(
+    dataFrames.map((f) => f.payloadData.toString('utf8')),
+    ['Hel', 'lo ', 'World']
+  )
+  for (const frame of dataFrames) {
+    t.assert.strictEqual(frame.websocket, ws)
+  }
+})
+
+test('diagnostics channel - fragmented permessage-deflate frames publish decompressed frameReceived', async (t) => {
+  const server = new WebSocketServer({
+    port: 0,
+    perMessageDeflate: { threshold: 0 }
+  })
+  const { port } = server.address()
+
+  const part1 = 'compressed-part-one-'.repeat(5)
+  const part2 = 'compressed-part-two-'.repeat(5)
+  server.on('connection', (ws) => {
+    ws.send(part1, { fin: false, compress: true })
+    ws.send(part2, { fin: true, compress: true })
+  })
+
+  const receivedFrames = []
+  const onFrameReceived = (message) => receivedFrames.push(message)
+
+  dc.channel('undici:websocket:frameReceived').subscribe(onFrameReceived)
+
+  t.after(() => {
+    server.close()
+    dc.channel('undici:websocket:frameReceived').unsubscribe(onFrameReceived)
+  })
+
+  const ws = new WebSocket(`ws://localhost:${port}`)
+  const [msgEvent] = await once(ws, 'message')
+  t.assert.strictEqual(msgEvent.data, part1 + part2)
+
+  ws.close()
+  await once(ws, 'close')
+
+  const dataFrames = receivedFrames.filter((f) => f.opcode === opcodes.TEXT || f.opcode === opcodes.CONTINUATION)
+  t.assert.strictEqual(dataFrames.length, 2)
+  t.assert.deepStrictEqual(
+    dataFrames.map((f) => f.opcode),
+    [opcodes.TEXT, opcodes.CONTINUATION]
+  )
+  t.assert.strictEqual(
+    Buffer.concat(dataFrames.map((f) => f.payloadData)).toString('utf8'),
+    part1 + part2
+  )
+})
+
+test('diagnostics channel - frameSent and frameReceived payloadData buffers are isolated copies', async (t) => {
+  const server = new WebSocketServer({ port: 0 })
+  const { port } = server.address()
+
+  const serverReceived = []
+  server.on('connection', (ws) => {
+    ws.on('message', (data, isBinary) => {
+      serverReceived.push({ data: Buffer.from(data), isBinary })
+      ws.send(data, { binary: isBinary })
+    })
+  })
+
+  const onFrameSent = (message) => {
+    message.payloadData.fill(0x00)
+  }
+  const onFrameReceived = (message) => {
+    message.payloadData.fill(0x00)
+  }
+
+  dc.channel('undici:websocket:frameSent').subscribe(onFrameSent)
+  dc.channel('undici:websocket:frameReceived').subscribe(onFrameReceived)
+
+  t.after(() => {
+    server.close()
+    dc.channel('undici:websocket:frameSent').unsubscribe(onFrameSent)
+    dc.channel('undici:websocket:frameReceived').unsubscribe(onFrameReceived)
+  })
+
+  const ws = new WebSocket(`ws://localhost:${port}`)
+  ws.binaryType = 'arraybuffer'
+  await once(ws, 'open')
+
+  const clientReceived = []
+  const done = new Promise((resolve) => {
+    ws.addEventListener('message', (event) => {
+      clientReceived.push(event.data)
+      if (clientReceived.length === 2) resolve()
+    })
+  })
+
+  ws.send('immutable-text')
+  ws.send(new Uint8Array([1, 2, 3, 4]))
+
+  await done
+  ws.close()
+  await once(ws, 'close')
+
+  t.assert.strictEqual(serverReceived[0].data.toString('utf8'), 'immutable-text')
+  t.assert.deepStrictEqual(serverReceived[1].data, Buffer.from([1, 2, 3, 4]))
+  t.assert.strictEqual(clientReceived[0], 'immutable-text')
+  t.assert.deepStrictEqual(Buffer.from(clientReceived[1]), Buffer.from([1, 2, 3, 4]))
+})
+
+test('diagnostics channel - WebSocketStream does not publish WebSocket diagnostics events', async (t) => {
+  const server = new WebSocketServer({ port: 0 })
+  const { port } = server.address()
+
+  server.on('connection', (ws) => {
+    ws.on('message', (data, isBinary) => {
+      ws.send(data, { binary: isBinary })
+    })
+    ws.ping('wss-ping')
+    ws.send('from-server')
+  })
+
+  const rawErrorServer = createRawUpgradeServer((socket) => {
+    // FIN=1, opcode=0x3 (invalid opcode)
+    socket.write(Buffer.from([0x83, 0x00]))
+  })
+  await new Promise((resolve) => rawErrorServer.listen(0, resolve))
+  const errorPort = rawErrorServer.address().port
+
+  const events = []
+  const record = (msg) => {
+    events.push(msg)
+  }
+
+  dc.channel('undici:websocket:created').subscribe(record)
+  dc.channel('undici:websocket:handshakeRequest').subscribe(record)
+  dc.channel('undici:websocket:frameSent').subscribe(record)
+  dc.channel('undici:websocket:frameReceived').subscribe(record)
+  dc.channel('undici:websocket:frameError').subscribe(record)
+
+  t.after(() => {
+    server.close()
+    rawErrorServer.close()
+    dc.channel('undici:websocket:created').unsubscribe(record)
+    dc.channel('undici:websocket:handshakeRequest').unsubscribe(record)
+    dc.channel('undici:websocket:frameSent').unsubscribe(record)
+    dc.channel('undici:websocket:frameReceived').unsubscribe(record)
+    dc.channel('undici:websocket:frameError').unsubscribe(record)
   })
 
   const wss = new WebSocketStream(`ws://localhost:${port}`)
-  const { readable } = await wss.opened
+  const { readable, writable } = await wss.opened
   const reader = readable.getReader()
+  const writer = writable.getWriter()
+
+  await writer.write('from-client')
+  await writer.write(new Uint8Array([9, 8, 7]))
+  await reader.read()
+  await reader.read()
   await reader.read()
   wss.close()
   await wss.closed
 
-  t.assert.strictEqual(badEvents.length, 0)
+  const wssError = new WebSocketStream(`ws://127.0.0.1:${errorPort}`)
+  await wssError.opened
+  await wssError.closed.catch(() => {})
+
+  t.assert.strictEqual(events.length, 0)
 })

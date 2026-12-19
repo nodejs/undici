@@ -101,3 +101,88 @@ test('diagnostics channel - created, handshakeRequest, and close on failed hands
 
   t.assert.deepStrictEqual(events, ['created', 'handshakeRequest', 'close'])
 })
+
+test('diagnostics channel - created fires synchronously with constructor stack, CONNECTING state, normalized URL, and multiple protocols', async (t) => {
+  const server = new WebSocketServer({
+    port: 0,
+    handleProtocols: (protocols) => protocols.has('chat') ? 'chat' : false
+  })
+  const { port } = server.address()
+
+  server.on('connection', (ws) => {
+    ws.close(1000, 'done')
+  })
+
+  let createdSync = false
+  let createdReadyState = null
+  let createdStack = ''
+  let createdEvent = null
+  let handshakeRequestEvent = null
+
+  const onCreated = (message) => {
+    createdSync = true
+    createdReadyState = message.websocket.readyState
+    createdStack = new Error('capture stack').stack
+    createdEvent = message
+  }
+  const onHandshakeRequest = (message) => {
+    handshakeRequestEvent = message
+  }
+
+  dc.channel('undici:websocket:created').subscribe(onCreated)
+  dc.channel('undici:websocket:handshakeRequest').subscribe(onHandshakeRequest)
+
+  t.after(() => {
+    server.close()
+    dc.channel('undici:websocket:created').unsubscribe(onCreated)
+    dc.channel('undici:websocket:handshakeRequest').unsubscribe(onHandshakeRequest)
+  })
+
+  function openTrackedWebSocket () {
+    const socket = new WebSocket(`http://localhost:${port}`, ['chat', 'superchat'])
+    t.assert.strictEqual(createdSync, true)
+    return socket
+  }
+
+  const ws = openTrackedWebSocket()
+  await once(ws, 'close')
+
+  t.assert.strictEqual(createdEvent.websocket, ws)
+  t.assert.strictEqual(createdReadyState, WebSocket.CONNECTING)
+  t.assert.strictEqual(createdEvent.url, `ws://localhost:${port}/`)
+  t.assert.match(createdStack, /openTrackedWebSocket/)
+
+  t.assert.strictEqual(handshakeRequestEvent.websocket, ws)
+  t.assert.strictEqual(
+    handshakeRequestEvent.request.headers['sec-websocket-protocol'],
+    'chat, superchat'
+  )
+})
+
+test('diagnostics channel - invalid constructor arguments do not publish created or handshakeRequest', (t) => {
+  const published = []
+  const onCreated = (message) => published.push({ channel: 'created', message })
+  const onHandshakeRequest = (message) => published.push({ channel: 'handshakeRequest', message })
+
+  dc.channel('undici:websocket:created').subscribe(onCreated)
+  dc.channel('undici:websocket:handshakeRequest').subscribe(onHandshakeRequest)
+
+  t.after(() => {
+    dc.channel('undici:websocket:created').unsubscribe(onCreated)
+    dc.channel('undici:websocket:handshakeRequest').unsubscribe(onHandshakeRequest)
+  })
+
+  const invalidCalls = [
+    () => new WebSocket('not-a-valid-url'),
+    () => new WebSocket('ftp://localhost:1234'),
+    () => new WebSocket('ws://localhost:1234/#fragment'),
+    () => new WebSocket('ws://localhost:1234', ['chat', 'chat']),
+    () => new WebSocket('ws://localhost:1234', ['invalid protocol'])
+  ]
+
+  for (const call of invalidCalls) {
+    t.assert.throws(call)
+  }
+
+  t.assert.strictEqual(published.length, 0)
+})
