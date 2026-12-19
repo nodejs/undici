@@ -295,3 +295,84 @@ test('clone body garbage collection', async (t) => {
   const cloneBody = ref.deref()
   t.assert.strictEqual(cloneBody, undefined, 'clone body was not garbage collected')
 })
+
+test('cached-source body fast path bypasses the stream reader', async (t) => {
+  // string source returns verbatim via text()
+  {
+    const r = new Response('hello world')
+    t.assert.strictEqual(await r.text(), 'hello world')
+  }
+
+  // Uint8Array / Buffer source returns decoded via text()
+  {
+    const buf = Buffer.from('مرحبا', 'utf8')
+    const r = new Response(buf)
+    t.assert.strictEqual(await r.text(), 'مرحبا')
+  }
+
+  // json() parses directly from string source
+  {
+    const r = new Response('{"a":1,"b":[2,3]}')
+    const j = await r.json()
+    t.assert.deepStrictEqual(j, { a: 1, b: [2, 3] })
+  }
+
+  // Second consumption throws TypeError (body-is-used)
+  {
+    const r = new Response('x')
+    await r.text()
+    await t.assert.rejects(r.text(), /unusable/i)
+  }
+
+  // Stream is still materialised on demand for streaming consumers
+  {
+    const r = new Response('from stream')
+    const reader = r.body.getReader()
+    const chunks = []
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      chunks.push(value)
+    }
+    const text = new TextDecoder().decode(Buffer.concat(chunks))
+    t.assert.strictEqual(text, 'from stream')
+  }
+
+  // Response.clone() with a cached-source body works for both copies,
+  // and both the original and the clone keep access to the fast path.
+  {
+    const r = new Response('clone me')
+    const r2 = r.clone()
+    t.assert.strictEqual(await r.text(), 'clone me')
+    t.assert.strictEqual(await r2.text(), 'clone me')
+  }
+
+  // Clone double-consume on the clone throws the same way as on the original.
+  {
+    const r = new Response('x').clone()
+    await r.text()
+    await t.assert.rejects(r.text(), /unusable/i)
+  }
+
+  // arrayBuffer() returns correct byteLength
+  {
+    const r = new Response('abc')
+    const ab = await r.arrayBuffer()
+    t.assert.strictEqual(ab.byteLength, 3)
+  }
+
+  // bytes() returns a Uint8Array
+  {
+    const r = new Response(Buffer.from('xyz'))
+    const u8 = await r.bytes()
+    t.assert.ok(u8 instanceof Uint8Array)
+    t.assert.strictEqual(new TextDecoder().decode(u8), 'xyz')
+  }
+
+  // Headers are preserved on a cached-source Response
+  {
+    const r = new Response('x', { headers: { 'x-custom': 'v' } })
+    t.assert.strictEqual(r.headers.get('x-custom'), 'v')
+    t.assert.strictEqual(await r.text(), 'x')
+  }
+})
