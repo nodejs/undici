@@ -7,7 +7,7 @@ export default BalancedPool
 type BalancedPoolConnectOptions = Omit<Dispatcher.ConnectOptions, 'origin'>
 
 declare class BalancedPool extends Dispatcher {
-  constructor (url: string | string[] | URL | URL[], options?: Pool.Options)
+  constructor (url: string | string[] | URL | URL[], options?: BalancedPool.Options)
 
   addUpstream (upstream: string | URL): BalancedPool
   removeUpstream (upstream: string | URL): BalancedPool
@@ -27,4 +27,13 @@ declare class BalancedPool extends Dispatcher {
     options: BalancedPoolConnectOptions,
     callback: (err: Error | null, data: Dispatcher.ConnectData) => void
   ): void
+}
+
+declare namespace BalancedPool {
+  export interface Options extends Pool.Options {
+    /** The maximum weight any single upstream can reach. Default `100`. */
+    maxWeightPerServer?: number;
+    /** The amount by which an upstream's weight is decreased on a connection error and increased on a successful connection. Default `15`. */
+    errorPenalty?: number;
+  }
 }
