@@ -571,6 +571,47 @@ describe('sequenceConverter fast path and edge cases', () => {
       ArrayIteratorPrototype.next = originalNext
     }
   })
+
+  test('invokes custom Symbol.iterator on an Array even when .call is shadowed', () => {
+    const arr = ['first', 'second']
+    let receiver
+    function * iter () {
+      receiver = this
+      yield 'a'
+      yield 'b'
+    }
+    iter.call = null
+    Object.defineProperty(arr, Symbol.iterator, { value: iter })
+
+    assert.deepStrictEqual(byteStringSeq(arr, 'prefix', 'seq'), ['a', 'b'])
+    assert.strictEqual(receiver, arr)
+  })
+
+  test('falls back cleanly when ArrayIterator.prototype.next is a receiver-sensitive getter', () => {
+    const ArrayIteratorPrototype = Object.getPrototypeOf([][Symbol.iterator]())
+    const originalDesc = Object.getOwnPropertyDescriptor(ArrayIteratorPrototype, 'next')
+    const originalNext = originalDesc.value
+    let getterCalls = 0
+
+    try {
+      Object.defineProperty(ArrayIteratorPrototype, 'next', {
+        configurable: true,
+        enumerable: originalDesc.enumerable,
+        get () {
+          getterCalls++
+          if (this === ArrayIteratorPrototype) {
+            throw new TypeError('getter invoked on prototype')
+          }
+          return originalNext
+        }
+      })
+
+      assert.deepStrictEqual(byteStringSeq(['x', 'y'], 'prefix', 'seq'), ['x', 'y'])
+      assert.ok(getterCalls > 0)
+    } finally {
+      Object.defineProperty(ArrayIteratorPrototype, 'next', originalDesc)
+    }
+  })
 })
 
 describe('dictionaryConverter fast path and edge cases', () => {
