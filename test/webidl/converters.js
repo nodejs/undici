@@ -469,3 +469,206 @@ test('webidl.converters.boolean', () => {
   assert.strictEqual(webidl.converters.boolean(new Set()), true)
   assert.strictEqual(webidl.converters.boolean(new Date()), true)
 })
+
+describe('sequenceConverter fast path and edge cases', () => {
+  const byteStringSeq = webidl.sequenceConverter(webidl.converters.ByteString)
+  const domStringSeq = webidl.sequenceConverter(webidl.converters.DOMString)
+
+  test('converts plain arrays of ByteString and DOMString', () => {
+    assert.deepStrictEqual(byteStringSeq(['a', 'b', 3], 'prefix', 'seq'), ['a', 'b', '3'])
+    assert.deepStrictEqual(domStringSeq(['a', '\u0100', 3], 'prefix', 'seq'), ['a', '\u0100', '3'])
+  })
+
+  test('retains element index in error messages', () => {
+    assert.throws(
+      () => byteStringSeq(['ok', Symbol('s')], 'prefix', 'seq'),
+      new TypeError('prefix: seq[1] is a symbol, which cannot be converted to a ByteString.')
+    )
+
+    assert.throws(
+      () => domStringSeq(['ok', Symbol('s')], 'prefix', 'seq'),
+      new TypeError('prefix: seq[1] is a symbol, which cannot be converted to a DOMString.')
+    )
+
+    assert.throws(
+      () => byteStringSeq(['ok', 'a\u0100'], 'prefix', 'seq'),
+      new TypeError(
+        'Cannot convert argument to a ByteString because the character at ' +
+        'index 1 has a value of 256 which is greater than 255.'
+      )
+    )
+  })
+
+  test('accesses custom Symbol.iterator on an Array exactly once', () => {
+    let getterCalls = 0
+    const arr = ['ignored']
+    Object.defineProperty(arr, Symbol.iterator, {
+      get () {
+        getterCalls++
+        return function * () {
+          yield 'first'
+          yield 'second'
+        }
+      }
+    })
+
+    assert.deepStrictEqual(byteStringSeq(arr, 'prefix', 'seq'), ['first', 'second'])
+    assert.strictEqual(getterCalls, 1)
+  })
+
+  test('handles non-function Symbol.iterator on an Array', () => {
+    const arrNum = ['a']
+    Object.defineProperty(arrNum, Symbol.iterator, { value: 42 })
+    assert.throws(() => byteStringSeq(arrNum, 'prefix', 'seq'), TypeError)
+
+    const arrObj = ['a']
+    Object.defineProperty(arrObj, Symbol.iterator, {
+      value: {
+        call () {
+          return { next () { return { done: true } } }
+        }
+      }
+    })
+    assert.throws(() => byteStringSeq(arrObj, 'prefix', 'seq'), TypeError)
+
+    const arrUndef = ['a']
+    Object.defineProperty(arrUndef, Symbol.iterator, { value: undefined })
+    assert.throws(
+      () => byteStringSeq(arrUndef, 'prefix', 'seq'),
+      new TypeError('prefix: seq is not iterable.')
+    )
+  })
+
+  test('handles sparse arrays and dynamic length shrinking', () => {
+    const sparse = new Array(2)
+    sparse[1] = 'ok'
+    assert.deepStrictEqual(byteStringSeq(sparse, 'prefix', 'seq'), ['undefined', 'ok'])
+
+    const shrinking = ['keep', 'drop1', 'drop2']
+    const shrinkConverter = webidl.sequenceConverter((value) => {
+      if (value === 'keep') {
+        shrinking.length = 1
+      }
+      return value
+    })
+    assert.deepStrictEqual(shrinkConverter(shrinking, 'prefix', 'seq'), ['keep'])
+  })
+
+  test('falls back cleanly when ArrayIterator.prototype.next is patched', () => {
+    const ArrayIteratorPrototype = Object.getPrototypeOf([][Symbol.iterator]())
+    const originalNext = ArrayIteratorPrototype.next
+    let calls = 0
+
+    try {
+      ArrayIteratorPrototype.next = function () {
+        calls++
+        return originalNext.call(this)
+      }
+
+      assert.deepStrictEqual(byteStringSeq(['x', 'y'], 'prefix', 'seq'), ['x', 'y'])
+      assert.strictEqual(calls, 3)
+    } finally {
+      ArrayIteratorPrototype.next = originalNext
+    }
+  })
+})
+
+describe('dictionaryConverter fast path and edge cases', () => {
+  test('null and undefined with no defaults return an empty object', () => {
+    const conv = webidl.dictionaryConverter([
+      { key: 'a', converter: webidl.converters.DOMString },
+      { key: 'b', converter: webidl.converters.boolean }
+    ])
+
+    assert.deepStrictEqual(conv(null, 'prefix', 'init'), {})
+    assert.deepStrictEqual(conv(undefined, 'prefix', 'init'), {})
+  })
+
+  test('null and undefined populate only defaults and validate allowedValues', () => {
+    const conv = webidl.dictionaryConverter([
+      { key: 'optional', converter: webidl.converters.DOMString },
+      {
+        key: 'mode',
+        converter: webidl.converters.DOMString,
+        defaultValue: () => 'cors',
+        allowedValues: ['cors', 'no-cors']
+      },
+      {
+        key: 'keepalive',
+        converter: webidl.converters.boolean,
+        defaultValue: () => 0
+      }
+    ])
+
+    assert.deepStrictEqual(conv(null, 'prefix', 'init'), { keepalive: false, mode: 'cors' })
+    assert.deepStrictEqual(conv(undefined, 'prefix', 'init'), { keepalive: false, mode: 'cors' })
+
+    const invalidDefault = webidl.dictionaryConverter([
+      {
+        key: 'mode',
+        converter: webidl.converters.DOMString,
+        defaultValue: () => 'invalid',
+        allowedValues: ['cors', 'no-cors']
+      }
+    ])
+
+    assert.throws(
+      () => invalidDefault(undefined, 'prefix', 'init'),
+      new TypeError('prefix: invalid is not an accepted type. Expected one of cors, no-cors.')
+    )
+  })
+
+  test('null and undefined preserve side-effect order before throwing Missing required key', () => {
+    const sideEffects = []
+    const conv = webidl.dictionaryConverter([
+      { key: 'z', required: true, converter: webidl.converters.DOMString },
+      {
+        key: 'a',
+        defaultValue: () => {
+          sideEffects.push('a')
+          return 'ok'
+        },
+        converter: webidl.converters.DOMString
+      }
+    ])
+
+    assert.throws(
+      () => conv(undefined, 'prefix', 'init'),
+      new TypeError('prefix: Missing required key "z".')
+    )
+    assert.deepStrictEqual(sideEffects, ['a'])
+  })
+
+  test('does not mutate frozen option objects', () => {
+    const opt1 = Object.freeze({ key: 'b', converter: webidl.converters.ByteString })
+    const opt2 = Object.freeze({ key: 'a', converter: webidl.converters.boolean, defaultValue: () => true })
+
+    const conv = webidl.dictionaryConverter([opt1, opt2])
+    assert.deepStrictEqual(conv({ b: 'val' }, 'prefix', 'init'), { a: true, b: 'val' })
+  })
+
+  test('preserves argument.key in primitive fast-path fallback errors', () => {
+    const conv = webidl.dictionaryConverter([
+      { key: 'method', converter: webidl.converters.ByteString },
+      { key: 'referrer', converter: webidl.converters.DOMString }
+    ])
+
+    assert.throws(
+      () => conv({ method: Symbol('m') }, 'prefix', 'init'),
+      new TypeError('prefix: init.method is a symbol, which cannot be converted to a ByteString.')
+    )
+
+    assert.throws(
+      () => conv({ referrer: Symbol('r') }, 'prefix', 'init'),
+      new TypeError('prefix: init.referrer is a symbol, which cannot be converted to a DOMString.')
+    )
+
+    assert.throws(
+      () => conv({ method: 'G\u0100T' }, 'prefix', 'init'),
+      new TypeError(
+        'Cannot convert argument to a ByteString because the character at ' +
+        'index 1 has a value of 256 which is greater than 255.'
+      )
+    )
+  })
+})
