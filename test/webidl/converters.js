@@ -582,4 +582,27 @@ describe('recordConverter fast path and edge cases', () => {
 
     assert.deepStrictEqual(byteStringRecord(obj, 'prefix', 'headers'), { a: '1' })
   })
+
+  test('converts objects with symbol own properties using any converter', () => {
+    const anyRecord = webidl.recordConverter(
+      webidl.converters.any,
+      webidl.converters.any
+    )
+    const sym = Symbol('sym')
+    const result = anyRecord({ a: 1, [sym]: 'val' }, 'prefix', 'record')
+
+    assert.strictEqual(result.a, 1)
+    assert.strictEqual(result[sym], 'val')
+  })
+
+  test('accepts function objects and rejects non-object primitives', () => {
+    const fn = () => {}
+    fn.header = 'value'
+
+    assert.strictEqual(byteStringRecord(fn, 'prefix', 'headers').header, 'value')
+    assert.throws(
+      () => byteStringRecord('not-an-object', 'prefix', 'headers'),
+      new TypeError('prefix: headers ("String") is not an Object.')
+    )
+  })
 })
