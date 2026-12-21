@@ -469,3 +469,117 @@ test('webidl.converters.boolean', () => {
   assert.strictEqual(webidl.converters.boolean(new Set()), true)
   assert.strictEqual(webidl.converters.boolean(new Date()), true)
 })
+
+describe('ByteString fast path and edge cases', () => {
+  test('accepts all Latin-1 characters (0x00..0xFF)', () => {
+    let allLatin1 = ''
+    for (let i = 0; i <= 255; i++) {
+      allLatin1 += String.fromCharCode(i)
+    }
+
+    assert.strictEqual(webidl.converters.ByteString(allLatin1, 'prefix', 'arg'), allLatin1)
+  })
+
+  test('accepts sliced two-byte string containing only Latin-1 characters', () => {
+    const twoByte = `\u0100${'a'.repeat(32)}\u00ff`
+    const sliced = twoByte.slice(1)
+
+    assert.strictEqual(webidl.converters.ByteString(sliced, 'prefix', 'arg'), sliced)
+  })
+
+  test('coerces non-string values and rejects symbols with argument name', () => {
+    assert.strictEqual(webidl.converters.ByteString(123, 'prefix', 'arg'), '123')
+    assert.strictEqual(webidl.converters.ByteString(null, 'prefix', 'arg'), 'null')
+
+    assert.throws(
+      () => webidl.converters.ByteString(Symbol('s'), 'prefix', 'arg'),
+      new TypeError('prefix: arg is a symbol, which cannot be converted to a ByteString.')
+    )
+  })
+
+  test('reports exact index and code unit for non-Latin-1 characters', () => {
+    assert.throws(
+      () => webidl.converters.ByteString('\u0100abc', 'prefix', 'arg'),
+      new TypeError(
+        'Cannot convert argument to a ByteString because the character at ' +
+        'index 0 has a value of 256 which is greater than 255.'
+      )
+    )
+
+    assert.throws(
+      () => webidl.converters.ByteString('abc\u0200def', 'prefix', 'arg'),
+      new TypeError(
+        'Cannot convert argument to a ByteString because the character at ' +
+        'index 3 has a value of 512 which is greater than 255.'
+      )
+    )
+  })
+})
+
+describe('recordConverter fast path and edge cases', () => {
+  const byteStringRecord = webidl.recordConverter(
+    webidl.converters.ByteString,
+    webidl.converters.ByteString
+  )
+
+  test('converts plain ByteString records and coerces non-string values', () => {
+    assert.deepStrictEqual(
+      byteStringRecord({ 'content-type': 'text/plain', 'x-count': 42, 'x-null': null }, 'prefix', 'headers'),
+      { 'content-type': 'text/plain', 'x-count': '42', 'x-null': 'null' }
+    )
+  })
+
+  test('retains key and value argument formatting for Symbol errors', () => {
+    const symKey = Symbol('k')
+    assert.throws(
+      () => byteStringRecord({ [symKey]: 'ok' }, 'prefix', 'headers'),
+      new TypeError('prefix: Key Symbol(k) in headers is a symbol, which cannot be converted to a ByteString.')
+    )
+
+    assert.throws(
+      () => byteStringRecord({ 'x-bad': Symbol('v') }, 'prefix', 'headers'),
+      new TypeError('prefix: headers["x-bad"] is a symbol, which cannot be converted to a ByteString.')
+    )
+  })
+
+  test('throws exact TypeError for non-Latin-1 keys and values', () => {
+    assert.throws(
+      () => byteStringRecord({ 'x-\u0100': 'ok' }, 'prefix', 'headers'),
+      new TypeError(
+        'Cannot convert argument to a ByteString because the character at ' +
+        'index 2 has a value of 256 which is greater than 255.'
+      )
+    )
+
+    assert.throws(
+      () => byteStringRecord({ 'x-ok': 'ab\u01ff' }, 'prefix', 'headers'),
+      new TypeError(
+        'Cannot convert argument to a ByteString because the character at ' +
+        'index 2 has a value of 511 which is greater than 255.'
+      )
+    )
+  })
+
+  test('Proxy filters out non-enumerable properties', () => {
+    const target = { visible: 'yes' }
+    Object.defineProperty(target, 'hidden', {
+      value: 'no',
+      enumerable: false
+    })
+
+    const proxy = new Proxy(target, {})
+    assert.deepStrictEqual(byteStringRecord(proxy, 'prefix', 'headers'), { visible: 'yes' })
+  })
+
+  test('snapshots symbol keys before invoking getters', () => {
+    const addedSymbol = Symbol('added')
+    const obj = {
+      get a () {
+        obj[addedSymbol] = 'should-not-visit'
+        return '1'
+      }
+    }
+
+    assert.deepStrictEqual(byteStringRecord(obj, 'prefix', 'headers'), { a: '1' })
+  })
+})
