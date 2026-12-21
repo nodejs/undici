@@ -494,6 +494,30 @@ describe('MockInterceptor - replyContentLength', () => {
     const result = mockInterceptor.defaultReplyTrailers({})
     t.assert.ok(result instanceof MockInterceptor)
   })
+
+  for (const [type, data, expected] of [
+    ['string', 'héllo', '6'],
+    ['object', { name: 'José' }, '16'],
+    ['ArrayBuffer', new ArrayBuffer(3), '3']
+  ]) {
+    test(`should count the bytes of a reply given as ${type}`, async t => {
+      t.plan(2)
+
+      const mockAgent = new MockAgent()
+      mockAgent.disableNetConnect()
+      after(() => mockAgent.close())
+
+      mockAgent
+        .get('http://localhost:9999')
+        .intercept({ path: '/' })
+        .replyContentLength()
+        .reply(200, data)
+
+      const { headers, body } = await request('http://localhost:9999', { dispatcher: mockAgent })
+      t.assert.strictEqual(headers['content-length'], expected)
+      t.assert.strictEqual((await body.arrayBuffer()).byteLength, Number(expected))
+    })
+  }
 })
 
 describe('https://github.com/nodejs/undici/issues/3649', () => {
