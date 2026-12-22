@@ -420,6 +420,12 @@ test('ByteString', () => {
     webidl.converters.ByteString('', 'converter', 'converter')
   })
 
+  assert.strictEqual(webidl.converters.ByteString('\u0000\u00ff', 'converter', 'converter'), '\u0000\u00ff')
+  assert.strictEqual(webidl.converters.ByteString(123, 'converter', 'converter'), '123')
+  assert.throws(() => {
+    webidl.converters.ByteString(Symbol('s'), 'converter', 'converter')
+  }, TypeError)
+
   // https://github.com/nodejs/undici/issues/1590
   assert.throws(() => {
     const char = String.fromCharCode(256)
@@ -436,6 +442,18 @@ test('recordConverter', () => {
   assert.throws(
     () => anyConverter(null, 'prefix', 'argument'),
     new TypeError('prefix: argument ("Null") is not an Object.')
+  )
+
+  assert.deepStrictEqual(anyConverter({ a: '1', b: '2' }, 'prefix', 'argument'), { a: '1', b: '2' })
+
+  const sym = Symbol('s')
+  const withSym = { a: '1', [sym]: '2' }
+  assert.deepStrictEqual(anyConverter(withSym, 'prefix', 'argument'), { a: '1', [sym]: '2' })
+
+  const byteStringRecord = webidl.recordConverter(webidl.converters.ByteString, webidl.converters.ByteString)
+  assert.throws(
+    () => byteStringRecord(withSym, 'prefix', 'argument'),
+    new TypeError('prefix: Key Symbol(s) in argument is a symbol, which cannot be converted to a ByteString.')
   )
 })
 
