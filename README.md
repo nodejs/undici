@@ -700,6 +700,13 @@ Undici stores this dispatcher under `Symbol.for('undici.globalDispatcher.2')`.
 `Symbol.for('undici.globalDispatcher.1')` using `Dispatcher1Wrapper`, so Node.js built-in `fetch`
 can keep using the legacy handler contract while Undici uses the new handler API.
 
+When Undici is loaded and an older undici (such as undici v6, or the one bundled in Node.js 22)
+has already stored a dispatcher under `Symbol.for('undici.globalDispatcher.1')`, Undici keeps
+that dispatcher and uses it as its own global dispatcher, so the whole process shares one
+global dispatcher and its configuration. The same happens when an older undici replaces
+that dispatcher later. `getGlobalDispatcher()` then returns a wrapper around the older
+dispatcher. Call `setGlobalDispatcher()` to replace it.
+
 ### `undici.getGlobalDispatcher()`
 
 Gets the global dispatcher used by Common API Methods.
