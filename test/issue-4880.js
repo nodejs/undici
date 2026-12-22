@@ -22,7 +22,6 @@
 // concurrent streams = 2000 max concurrent, 10k total requests queued. Under this
 // backpressure undici dispatches data events before response headers are processed.
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { Worker, isMainThread, parentPort } = require('node:worker_threads')
 const { Agent, interceptors } = require('..')
@@ -90,7 +89,7 @@ if (isMainThread) {
   // Integration test:  TLS H2 server in a worker thread, slow responses (2.5s),
   // 20 connections x 100 streams = 2000 concurrent max, 10k total requests queued, responseError interceptor active.
   test('h2: no crash when data arrives after stream abort under high concurrency', async (t) => {
-    t = tspl(t, { plan: 2 })
+    t.plan(2, { wait: true })
 
     const { worker, port } = await startServer()
     after(() => worker.terminate())
@@ -128,9 +127,7 @@ if (isMainThread) {
 
     // If the bug is present, some requests crash with:
     // "Cannot read properties of null (reading 'push')"
-    t.ok(successCount + errors.length === count, `all ${count} requests settled`)
-    t.ok(successCount === count, `all ${count} requests succeeded (got ${errors.length} errors)`)
-
-    await t.completed
+    t.assert.ok(successCount + errors.length === count, `all ${count} requests settled`)
+    t.assert.ok(successCount === count, `all ${count} requests succeeded (got ${errors.length} errors)`)
   })
 }

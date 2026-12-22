@@ -1,7 +1,6 @@
 'use strict'
 
 const { test } = require('node:test')
-const { tspl } = require('@matteo.collina/tspl')
 
 const { RequestHandler } = require('../lib/api/api-request')
 
@@ -18,7 +17,7 @@ const { RequestHandler } = require('../lib/api/api-request')
 // past the `!this.res` guard in onResponseData. The fix nulls `this.res` in the
 // abort listener, so the guard drops the chunk at the handler.
 test('a late chunk after an aborted consume is dropped, not pushed into the destroyed stream', { timeout: 30000 }, async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const ac = new AbortController()
 
@@ -53,11 +52,9 @@ test('a late chunk after an aborted consume is dropped, not pushed into the dest
 
   // A late chunk - e.g. an asynchronous decompressor flush after teardown - must
   // be dropped because `handler.res` is null, not pushed into the torn-down stream.
-  t.doesNotThrow(() => {
+  t.assert.doesNotThrow(() => {
     handler.onResponseData(controller, Buffer.from('{"late":true}'))
   })
 
-  await t.rejects(consumed, (err) => err.name === 'AbortError')
-
-  await t.completed
+  await t.assert.rejects(consumed, (err) => err.name === 'AbortError')
 })

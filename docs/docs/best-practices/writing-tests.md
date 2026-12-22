@@ -32,17 +32,16 @@ a `Client`:
 ```js
 const { Client } = require('undici')
 const { test, after } = require('node:test')
-const { tspl } = require('@matteo.collina/tspl')
 
 test('example with disconnect guard', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1)
 
   const client = new Client('http://localhost:3000')
   after(() => client.close())
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 

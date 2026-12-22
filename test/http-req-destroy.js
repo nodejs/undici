@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const undici = require('..')
 const { createServer } = require('node:http')
@@ -9,7 +8,7 @@ const { maybeWrapStream, consts } = require('./utils/async-iterators')
 
 function doNotKillReqSocket (bodyType) {
   test(`do not kill req socket ${bodyType}`, async (t) => {
-    t = tspl(t, { plan: 3 })
+    t.plan(3, { wait: true })
 
     const server1 = createServer({ joinDuplicateHeaders: true }, (req, res) => {
       const client = new undici.Client(`http://localhost:${server2.address().port}`)
@@ -19,7 +18,7 @@ function doNotKillReqSocket (bodyType) {
         method: 'POST',
         body: req
       }, (err, response) => {
-        t.ifError(err)
+        t.assert.ifError(err)
         setTimeout(() => {
           response.body.on('data', buf => {
             res.write(buf)
@@ -50,21 +49,19 @@ function doNotKillReqSocket (bodyType) {
         method: 'POST',
         body: maybeWrapStream(r, bodyType)
       }, (err, response) => {
-        t.ifError(err)
+        t.assert.ifError(err)
         const bufs = []
         response.body.on('data', (buf) => {
           bufs.push(buf)
           r.push(null)
         })
         response.body.on('end', () => {
-          t.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+          t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
         })
       })
     })
 
     server2.listen(0)
-
-    await t.completed
   })
 }
 

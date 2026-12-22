@@ -1,21 +1,20 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { once } = require('node:events')
 const { Client } = require('..')
 const { createServer } = require('node:http')
 
 test('request post blob', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, async (req, res) => {
-    t.strictEqual(req.headers['content-type'], 'application/json')
+    t.assert.strictEqual(req.headers['content-type'], 'application/json')
     let str = ''
     for await (const chunk of req) {
       str += chunk
     }
-    t.strictEqual(str, 'asd')
+    t.assert.strictEqual(str, 'asd')
     res.end()
   })
   after(server.close.bind(server))
@@ -28,7 +27,7 @@ test('request post blob', async (t) => {
   after(client.destroy.bind(client))
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -39,23 +38,20 @@ test('request post blob', async (t) => {
       type: 'application/json'
     })
   }, (err, data) => {
-    t.ifError(err)
-    data.body.resume().on('end', () => {
-      t.end()
-    })
+    t.assert.ifError(err)
+    data.body.resume()
   })
-  await t.completed
 })
 
 test('request post arrayBuffer', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, async (req, res) => {
     let str = ''
     for await (const chunk of req) {
       str += chunk
     }
-    t.strictEqual(str, 'asd')
+    t.assert.strictEqual(str, 'asd')
     res.end()
   })
 
@@ -69,7 +65,7 @@ test('request post arrayBuffer', async (t) => {
   after(() => client.destroy())
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -82,11 +78,9 @@ test('request post arrayBuffer', async (t) => {
     method: 'GET',
     body: dst
   }, (err, data) => {
-    t.ifError(err)
+    t.assert.ifError(err)
     data.body.resume().on('end', () => {
-      t.ok(true, 'pass')
+      t.assert.ok(true, 'pass')
     })
   })
-
-  await t.completed
 })

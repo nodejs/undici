@@ -5,14 +5,13 @@ const { Client, errors } = require('../..')
 const http = require('node:http')
 const EE = require('node:events')
 const { kBusy } = require('../../lib/core/symbols')
-const { tspl } = require('@matteo.collina/tspl')
 const { closeServerAsPromise } = require('../utils/node-http')
 
 test('basic connect', async (t) => {
-  const p = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = http.createServer({ joinDuplicateHeaders: true }, (c) => {
-    p.ok(0)
+    t.assert.ok(0)
   })
   server.on('connect', (req, socket, firstBodyChunk) => {
     socket.write('HTTP/1.1 200 Connection established\r\n\r\n')
@@ -37,9 +36,9 @@ test('basic connect', async (t) => {
       signal,
       path: '/'
     })
-    p.strictEqual(signal.listenerCount('abort'), 1)
+    t.assert.strictEqual(signal.listenerCount('abort'), 1)
     const { socket } = await promise
-    p.strictEqual(signal.listenerCount('abort'), 0)
+    t.assert.strictEqual(signal.listenerCount('abort'), 0)
 
     let recvData = ''
     socket.on('data', (d) => {
@@ -47,21 +46,19 @@ test('basic connect', async (t) => {
     })
 
     socket.on('end', () => {
-      p.strictEqual(recvData.toString(), 'Body')
+      t.assert.strictEqual(recvData.toString(), 'Body')
     })
 
     socket.write('Body')
     socket.end()
   })
-
-  await p.completed
 })
 
 test('connect error', async (t) => {
-  const p = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = http.createServer({ joinDuplicateHeaders: true }, (c) => {
-    p.ok(0)
+    t.assert.ok(0)
   })
   server.on('connect', (req, socket, firstBodyChunk) => {
     socket.destroy()
@@ -77,42 +74,40 @@ test('connect error', async (t) => {
         path: '/'
       })
     } catch (err) {
-      p.ok(err)
+      t.assert.ok(err)
     }
   })
-
-  await p.completed
 })
 
 test('connect invalid opts', (t) => {
-  const p = tspl(t, { plan: 6 })
+  t.plan(6)
 
   const client = new Client('http://localhost:5432')
 
   client.connect(null, err => {
-    p.ok(err instanceof errors.InvalidArgumentError)
-    p.strictEqual(err.message, 'invalid opts')
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.strictEqual(err.message, 'invalid opts')
   })
 
   try {
     client.connect(null, null)
-    p.ok(0)
+    t.assert.ok(0)
   } catch (err) {
-    p.ok(err instanceof errors.InvalidArgumentError)
-    p.strictEqual(err.message, 'invalid opts')
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.strictEqual(err.message, 'invalid opts')
   }
 
   try {
     client.connect({ path: '/' }, null)
-    p.ok(0)
+    t.assert.ok(0)
   } catch (err) {
-    p.ok(err instanceof errors.InvalidArgumentError)
-    p.strictEqual(err.message, 'invalid callback')
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.strictEqual(err.message, 'invalid callback')
   }
 })
 
 test('connect wait for empty pipeline', async (t) => {
-  const p = tspl(t, { plan: 7 })
+  t.plan(7, { wait: true })
 
   let canConnect = false
   const server = http.createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -120,7 +115,7 @@ test('connect wait for empty pipeline', async (t) => {
     canConnect = true
   })
   server.on('connect', (req, socket, firstBodyChunk) => {
-    p.strictEqual(canConnect, true)
+    t.assert.strictEqual(canConnect, true)
     socket.write('HTTP/1.1 200 Connection established\r\n\r\n')
 
     let data = firstBodyChunk.toString()
@@ -145,50 +140,49 @@ test('connect wait for empty pipeline', async (t) => {
       method: 'GET',
       blocking: false
     }, (err) => {
-      p.ifError(err)
+      t.assert.ifError(err)
     })
     client.once('connect', () => {
       process.nextTick(() => {
-        p.strictEqual(client[kBusy], false)
+        t.assert.strictEqual(client[kBusy], false)
 
         client.connect({
           path: '/'
         }, (err, { socket }) => {
-          p.ifError(err)
+          t.assert.ifError(err)
           let recvData = ''
           socket.on('data', (d) => {
             recvData += d
           })
 
           socket.on('end', () => {
-            p.strictEqual(recvData.toString(), 'Body')
+            t.assert.strictEqual(recvData.toString(), 'Body')
           })
 
           socket.write('Body')
           socket.end()
         })
-        p.strictEqual(client[kBusy], true)
+        t.assert.strictEqual(client[kBusy], true)
 
         client.request({
           path: '/',
           method: 'GET'
         }, (err) => {
-          p.ifError(err)
+          t.assert.ifError(err)
         })
       })
     })
   })
-  await p.completed
 })
 
 test('connect aborted', async (t) => {
-  const p = tspl(t, { plan: 6 })
+  t.plan(6, { wait: true })
 
   const server = http.createServer({ joinDuplicateHeaders: true }, (req, res) => {
-    p.ok(0)
+    t.assert.ok(0)
   })
   server.on('connect', (req, c, firstBodyChunk) => {
-    p.ok(0)
+    t.assert.ok(0)
   })
   t.after(closeServerAsPromise(server))
 
@@ -206,27 +200,25 @@ test('connect aborted', async (t) => {
       signal,
       opaque: 'asd'
     }, (err, { opaque }) => {
-      p.strictEqual(opaque, 'asd')
-      p.strictEqual(signal.listenerCount('abort'), 0)
-      p.ok(err instanceof errors.RequestAbortedError)
+      t.assert.strictEqual(opaque, 'asd')
+      t.assert.strictEqual(signal.listenerCount('abort'), 0)
+      t.assert.ok(err instanceof errors.RequestAbortedError)
     })
-    p.strictEqual(client[kBusy], true)
-    p.strictEqual(signal.listenerCount('abort'), 1)
+    t.assert.strictEqual(client[kBusy], true)
+    t.assert.strictEqual(signal.listenerCount('abort'), 1)
     signal.emit('abort')
 
     client.close(() => {
-      p.ok(1)
+      t.assert.ok(1)
     })
   })
-
-  await p.completed
 })
 
 test('basic connect error', async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = http.createServer({ joinDuplicateHeaders: true }, (c) => {
-    p.ok(0)
+    t.assert.ok(0)
   })
   server.on('connect', (req, socket, firstBodyChunk) => {
     socket.write('HTTP/1.1 200 Connection established\r\n\r\n')
@@ -250,25 +242,23 @@ test('basic connect error', async (t) => {
     client.connect({
       path: '/'
     }, (err, { socket }) => {
-      p.ifError(err)
+      t.assert.ifError(err)
       socket.on('error', (err) => {
-        p.strictEqual(err, _err)
+        t.assert.strictEqual(err, _err)
       })
       throw _err
     })
   })
-
-  await p.completed
 })
 
 test('connect invalid signal', async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = http.createServer({ joinDuplicateHeaders: true }, (req, res) => {
-    p.ok(0)
+    t.assert.ok(0)
   })
   server.on('connect', (req, c, firstBodyChunk) => {
-    p.ok(0)
+    t.assert.ok(0)
   })
   t.after(closeServerAsPromise(server))
 
@@ -277,7 +267,7 @@ test('connect invalid signal', async (t) => {
     t.after(client.destroy.bind(client))
 
     client.on('disconnect', () => {
-      p.ok(0)
+      t.assert.ok(0)
     })
 
     client.connect({
@@ -285,10 +275,8 @@ test('connect invalid signal', async (t) => {
       signal: 'error',
       opaque: 'asd'
     }, (err, { opaque }) => {
-      p.strictEqual(opaque, 'asd')
-      p.ok(err instanceof errors.InvalidArgumentError)
+      t.assert.strictEqual(opaque, 'asd')
+      t.assert.ok(err instanceof errors.InvalidArgumentError)
     })
   })
-
-  await p.completed
 })

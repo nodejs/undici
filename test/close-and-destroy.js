@@ -1,18 +1,17 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { Client, errors } = require('..')
 const { createServer } = require('node:http')
 const { kSocket, kSize } = require('../lib/core/symbols')
 
 test('close waits for queued requests to finish', async (t) => {
-  t = tspl(t, { plan: 16 })
+  t.plan(16, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true })
 
   server.on('request', (req, res) => {
-    t.ok(true, 'request received')
+    t.assert.ok(true, 'request received')
     res.end('hello')
   })
   after(() => server.close())
@@ -37,22 +36,20 @@ test('close waits for queued requests to finish', async (t) => {
   })
 
   function onRequest (err, { statusCode, headers, body }) {
-    t.ifError(err)
-    t.strictEqual(statusCode, 200)
+    t.assert.ifError(err)
+    t.assert.strictEqual(statusCode, 200)
     const bufs = []
     body.on('data', (buf) => {
       bufs.push(buf)
     })
     body.on('end', () => {
-      t.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+      t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
     })
   }
-
-  await t.completed
 })
 
 test('destroy invoked all pending callbacks', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true })
 
@@ -68,25 +65,23 @@ test('destroy invoked all pending callbacks', async (t) => {
     after(() => client.destroy())
 
     client.request({ path: '/', method: 'GET' }, (err, data) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       data.body.on('error', (err) => {
-        t.ok(err)
+        t.assert.ok(err)
       }).resume()
       client.destroy()
     })
     client.request({ path: '/', method: 'GET' }, (err) => {
-      t.ok(err instanceof errors.ClientDestroyedError)
+      t.assert.ok(err instanceof errors.ClientDestroyedError)
     })
     client.request({ path: '/', method: 'GET' }, (err) => {
-      t.ok(err instanceof errors.ClientDestroyedError)
+      t.assert.ok(err instanceof errors.ClientDestroyedError)
     })
   })
-
-  await t.completed
 })
 
 test('destroy invoked all pending callbacks ticked', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true })
 
@@ -103,22 +98,20 @@ test('destroy invoked all pending callbacks ticked', async (t) => {
 
     let ticked = false
     client.request({ path: '/', method: 'GET' }, (err) => {
-      t.strictEqual(ticked, true)
-      t.ok(err instanceof errors.ClientDestroyedError)
+      t.assert.strictEqual(ticked, true)
+      t.assert.ok(err instanceof errors.ClientDestroyedError)
     })
     client.request({ path: '/', method: 'GET' }, (err) => {
-      t.strictEqual(ticked, true)
-      t.ok(err instanceof errors.ClientDestroyedError)
+      t.assert.strictEqual(ticked, true)
+      t.assert.ok(err instanceof errors.ClientDestroyedError)
     })
     client.destroy()
     ticked = true
   })
-
-  await t.completed
 })
 
 test('close waits until socket is destroyed', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end(req.url)
@@ -137,25 +130,23 @@ test('close waits until socket is destroyed', async (t) => {
         done = true
       })
       client.close((err) => {
-        t.ifError(err)
-        t.strictEqual(client.closed, true)
-        t.strictEqual(done, true)
+        t.assert.ifError(err)
+        t.assert.strictEqual(client.closed, true)
+        t.assert.strictEqual(done, true)
       })
     })
 
     function makeRequest () {
       client.request({ path: '/', method: 'GET' }, (err, data) => {
-        t.ifError(err)
+        t.assert.ifError(err)
       })
       return client[kSize] <= client.pipelining
     }
   })
-
-  await t.completed
 })
 
 test('close should still reconnect', async (t) => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end(req.url)
@@ -170,28 +161,26 @@ test('close should still reconnect', async (t) => {
       client[kSocket].destroy()
     })
 
-    t.ok(makeRequest())
-    t.ok(!makeRequest())
+    t.assert.ok(makeRequest())
+    t.assert.ok(!makeRequest())
 
     client.close((err) => {
-      t.ifError(err)
-      t.strictEqual(client.closed, true)
+      t.assert.ifError(err)
+      t.assert.strictEqual(client.closed, true)
     })
 
     function makeRequest () {
       client.request({ path: '/', method: 'GET' }, (err, data) => {
-        t.ifError(err)
+        t.assert.ifError(err)
         data.body.resume()
       })
       return client[kSize] <= client.pipelining
     }
   })
-
-  await t.completed
 })
 
 test('close should call callback once finished', async (t) => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     setImmediate(function () {
@@ -204,68 +193,62 @@ test('close should call callback once finished', async (t) => {
     const client = new Client(`http://localhost:${server.address().port}`)
     after(() => client.destroy())
 
-    t.ok(makeRequest())
-    t.ok(!makeRequest())
+    t.assert.ok(makeRequest())
+    t.assert.ok(!makeRequest())
 
     client.close((err) => {
-      t.ifError(err)
-      t.strictEqual(client.closed, true)
+      t.assert.ifError(err)
+      t.assert.strictEqual(client.closed, true)
     })
 
     function makeRequest () {
       client.request({ path: '/', method: 'GET' }, (err, data) => {
-        t.ifError(err)
+        t.assert.ifError(err)
         data.body.resume()
       })
       return client[kSize] <= client.pipelining
     }
   })
-
-  await t.completed
 })
 
 test('closed and destroyed errors', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const client = new Client('http://localhost:4000')
   after(() => client.destroy())
 
   client.request({ path: '/', method: 'GET' }, (err) => {
-    t.ok(err)
+    t.assert.ok(err)
   })
   client.close((err) => {
-    t.ifError(err)
+    t.assert.ifError(err)
   })
   client.request({ path: '/', method: 'GET' }, (err) => {
-    t.ok(err instanceof errors.ClientClosedError)
+    t.assert.ok(err instanceof errors.ClientClosedError)
     client.destroy()
     client.request({ path: '/', method: 'GET' }, (err) => {
-      t.ok(err instanceof errors.ClientDestroyedError)
+      t.assert.ok(err instanceof errors.ClientDestroyedError)
     })
   })
-
-  await t.completed
 })
 
 test('close after and destroy should error', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const client = new Client('http://localhost:4000')
   after(() => client.destroy())
 
   client.destroy()
   client.close((err) => {
-    t.ok(err instanceof errors.ClientDestroyedError)
+    t.assert.ok(err instanceof errors.ClientDestroyedError)
   })
   client.close().catch((err) => {
-    t.ok(err instanceof errors.ClientDestroyedError)
+    t.assert.ok(err instanceof errors.ClientDestroyedError)
   })
-
-  await t.completed
 })
 
 test('close socket and reconnect after maxRequestsPerClient reached', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
   let nextConnectionId = 0
   const socketToIdMap = new Map()
   const connectionUsedForRequest = []
@@ -291,18 +274,16 @@ test('close socket and reconnect after maxRequestsPerClient reached', async (t) 
     await makeRequest()
     await makeRequest()
     await makeRequest()
-    t.deepEqual(connectionUsedForRequest, [0, 0, 1, 1])
+    t.assert.deepEqual(connectionUsedForRequest, [0, 0, 1, 1])
 
     function makeRequest () {
       return client.request({ path: '/', method: 'GET' })
     }
   })
-
-  await t.completed
 })
 
 test('close socket and reconnect after maxRequestsPerClient reached (async)', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
   let nextConnectionId = 0
   const socketToIdMap = new Map()
   const connectionUsedForRequest = []
@@ -330,18 +311,16 @@ test('close socket and reconnect after maxRequestsPerClient reached (async)', as
       makeRequest(),
       makeRequest()
     ])
-    t.deepEqual(connectionUsedForRequest, [0, 0, 1, 1])
+    t.assert.deepEqual(connectionUsedForRequest, [0, 0, 1, 1])
 
     function makeRequest () {
       return client.request({ path: '/', method: 'GET' })
     }
   })
-
-  await t.completed
 })
 
 test('should not close socket when no maxRequestsPerClient is provided', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end(req.url)
@@ -361,12 +340,10 @@ test('should not close socket when no maxRequestsPerClient is provided', async (
     await makeRequest()
     await makeRequest()
     await makeRequest()
-    t.strictEqual(connections, 1)
+    t.assert.strictEqual(connections, 1)
 
     function makeRequest () {
       return client.request({ path: '/', method: 'GET' })
     }
   })
-
-  await t.completed
 })

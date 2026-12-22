@@ -3,13 +3,12 @@
 const { Worker, isMainThread, workerData } = require('node:worker_threads')
 
 if (isMainThread) {
-  const { tspl } = require('@matteo.collina/tspl')
   const { test, after } = require('node:test')
   const { once } = require('node:events')
   const { createServer } = require('node:http')
 
   test('client automatically closes itself when idle', async t => {
-    t = tspl(t, { plan: 1 })
+    t.plan(1, { wait: true })
 
     const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
       res.end()
@@ -23,21 +22,18 @@ if (isMainThread) {
     const url = `http://localhost:${server.address().port}`
     const worker = new Worker(__filename, { workerData: { url } })
     worker.on('exit', code => {
-      t.strictEqual(code, 0)
+      t.assert.strictEqual(code, 0)
     })
-    await t.completed
   })
 
   test('client automatically closes itself if the server is not there', async t => {
-    t = tspl(t, { plan: 1 })
+    t.plan(1, { wait: true })
 
     const url = 'http://localhost:4242' // hopefully empty port
     const worker = new Worker(__filename, { workerData: { url } })
     worker.on('exit', code => {
-      t.strictEqual(code, 0)
+      t.assert.strictEqual(code, 0)
     })
-
-    await t.completed
   })
 } else {
   const { Client } = require('..')

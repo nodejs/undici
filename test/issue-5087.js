@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test } = require('node:test')
 const { createServer } = require('node:http2')
 const { once } = require('node:events')
@@ -52,7 +51,7 @@ function trackServerResources (server) {
 }
 
 test('https://github.com/nodejs/undici/issues/5087 bodyTimeout over h2 rejects with BodyTimeoutError', async (t) => {
-  const plan = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
   const server = createServer()
   const resources = trackServerResources(server)
 
@@ -92,15 +91,13 @@ test('https://github.com/nodejs/undici/issues/5087 bodyTimeout over h2 rejects w
     err = error
   }
 
-  plan.ok(err instanceof errors.BodyTimeoutError)
-  plan.strictEqual(err.code, 'UND_ERR_BODY_TIMEOUT')
-  plan.strictEqual(err.message, 'HTTP/2: "stream timeout after 50"')
-
-  await plan.completed
+  t.assert.ok(err instanceof errors.BodyTimeoutError)
+  t.assert.strictEqual(err.code, 'UND_ERR_BODY_TIMEOUT')
+  t.assert.strictEqual(err.message, 'HTTP/2: "stream timeout after 50"')
 })
 
 test('https://github.com/nodejs/undici/issues/5087 headersTimeout over h2 rejects with HeadersTimeoutError', async (t) => {
-  const plan = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
   const server = createServer()
   const resources = trackServerResources(server)
 
@@ -137,15 +134,13 @@ test('https://github.com/nodejs/undici/issues/5087 headersTimeout over h2 reject
     err = error
   }
 
-  plan.ok(err instanceof errors.HeadersTimeoutError)
-  plan.strictEqual(err.code, 'UND_ERR_HEADERS_TIMEOUT')
-  plan.strictEqual(err.message, 'HTTP/2: "headers timeout after 50"')
-
-  await plan.completed
+  t.assert.ok(err instanceof errors.HeadersTimeoutError)
+  t.assert.strictEqual(err.code, 'UND_ERR_HEADERS_TIMEOUT')
+  t.assert.strictEqual(err.message, 'HTTP/2: "headers timeout after 50"')
 })
 
 test('https://github.com/nodejs/undici/issues/5087 RetryAgent retries h2 body timeouts by default error code matching', async (t) => {
-  const plan = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
   let hits = 0
   const server = createServer()
   const resources = trackServerResources(server)
@@ -194,8 +189,6 @@ test('https://github.com/nodejs/undici/issues/5087 RetryAgent retries h2 body ti
     method: 'GET'
   })
 
-  plan.strictEqual(await res.body.text(), 'ok after 2 attempt(s)')
-  plan.strictEqual(hits, 2)
-
-  await plan.completed
+  t.assert.strictEqual(await res.body.text(), 'ok after 2 attempt(s)')
+  t.assert.strictEqual(hits, 2)
 })

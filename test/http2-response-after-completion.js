@@ -18,7 +18,6 @@
 
 const { test, after } = require('node:test')
 const { EventEmitter } = require('node:events')
-const { tspl } = require('@matteo.collina/tspl')
 
 const connectH2 = require('../lib/dispatcher/client-h2')
 const Request = require('../lib/core/request')
@@ -94,7 +93,7 @@ class FakeSession extends EventEmitter {
 }
 
 test('Should ignore a late http2 "response" delivered after request completion', async (t) => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6, { wait: true })
 
   const http2 = require('node:http2')
   const originalConnect = http2.connect
@@ -124,7 +123,7 @@ test('Should ignore a late http2 "response" delivered after request completion',
     [kRunning]: 1,
     [kPingInterval]: 0,
     [kOnError] (err) {
-      t.ifError(err)
+      t.assert.ifError(err)
     },
     [kResume] () {},
     [kHTTP2Options]: {
@@ -157,13 +156,13 @@ test('Should ignore a late http2 "response" delivered after request completion',
     onResponseData () {},
     onResponseEnd () {},
     onResponseError (_controller, err) {
-      t.ifError(err)
+      t.assert.ifError(err)
     }
   })
 
   client[kQueue].push(request)
 
-  t.ok(context.write(request))
+  t.assert.ok(context.write(request))
 
   // Mark the request completed directly: the real completion path
   // (onRequestStreamClose) also clears the stream's request state and removes
@@ -172,22 +171,20 @@ test('Should ignore a late http2 "response" delivered after request completion',
   // stream *after* completion. aborted stays false so this exercises the
   // completed guard specifically, not the pre-existing aborted one.
   request.completed = true
-  t.strictEqual(request.aborted, false)
+  t.assert.strictEqual(request.aborted, false)
 
   // Without the completed guard, onResponse calls request.onResponseStart,
   // whose assert(!this.completed) throws synchronously on the stream's
   // 'response' tick (an uncaught exception that crashes the process). With the
   // guard, onResponse releases the stream and returns.
-  t.doesNotThrow(() => {
+  t.assert.doesNotThrow(() => {
     stream.emit('response', { ':status': 200 })
   })
 
   // onResponse ran (onResponseStarted fires before the guard)...
-  t.strictEqual(onResponseStartedCalls, 1)
+  t.assert.strictEqual(onResponseStartedCalls, 1)
   // ...but the guard skipped the post-completion onResponseStart...
-  t.strictEqual(onResponseStartCalls, 0)
+  t.assert.strictEqual(onResponseStartCalls, 0)
   // ...and released the stream (releaseRequestStream removes its listeners).
-  t.strictEqual(stream.listenerCount('trailers'), 0)
-
-  await t.completed
+  t.assert.strictEqual(stream.listenerCount('trailers'), 0)
 })

@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { describe, test, after, before } = require('node:test')
 const { EnvHttpProxyAgent, setGlobalDispatcher, fetch: undiciFetch } = require('../index-fetch')
 const http = require('node:http')
@@ -21,7 +20,7 @@ describe('EnvHttpProxyAgent and setGlobalDispatcher', () => {
   })
 
   test('should work with undici fetch from index-fetch with tunneling enabled', async (t) => {
-    const { strictEqual } = tspl(t, { plan: 3 })
+    t.plan(3)
 
     // Instead of using mocks, start a real server and a minimal proxy server
     // in order to exercise the actual paths in EnvHttpProxyAgent from the
@@ -39,8 +38,8 @@ describe('EnvHttpProxyAgent and setGlobalDispatcher', () => {
     proxy.on('connect', (req, clientSocket, head) => {
       // Check that the proxy is actually used to tunnel the request sent below.
       const [hostname, port] = req.url.split(':')
-      strictEqual(hostname, 'localhost')
-      strictEqual(port, server.address().port.toString())
+      t.assert.strictEqual(hostname, 'localhost')
+      t.assert.strictEqual(port, server.address().port.toString())
 
       const serverSocket = net.connect(port, hostname, () => {
         clientSocket.write(
@@ -76,6 +75,6 @@ describe('EnvHttpProxyAgent and setGlobalDispatcher', () => {
     setGlobalDispatcher(new EnvHttpProxyAgent({ proxyTunnel: true }))
 
     const res = await undiciFetch(serverAddress)
-    strictEqual(await res.text(), 'Hello world')
+    t.assert.strictEqual(await res.text(), 'Hello world')
   })
 })

@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { createSecureServer } = require('node:http2')
 const { once } = require('node:events')
@@ -10,12 +9,12 @@ const pem = require('@metcoder95/https-pem')
 const { Client } = require('..')
 
 test('Should provide pseudo-headers in proper order', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
   server.on('stream', (stream, _headers, _flags, rawHeaders) => {
     const sortedHeaders = [...rawHeaders].sort()
-    t.deepStrictEqual(sortedHeaders, [
+    t.assert.deepStrictEqual(sortedHeaders, [
       '/',
       ':authority',
       ':method',
@@ -46,7 +45,7 @@ test('Should provide pseudo-headers in proper order', async t => {
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -55,15 +54,13 @@ test('Should provide pseudo-headers in proper order', async t => {
     method: 'GET'
   })
 
-  t.strictEqual(response.statusCode, 200)
+  t.assert.strictEqual(response.statusCode, 200)
 
   await response.body.dump()
-
-  await t.completed
 })
 
 test('The h2 pseudo-headers is not included in the headers', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
 
@@ -87,7 +84,7 @@ test('The h2 pseudo-headers is not included in the headers', async t => {
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -98,8 +95,6 @@ test('The h2 pseudo-headers is not included in the headers', async t => {
 
   await response.body.text()
 
-  t.strictEqual(response.statusCode, 200)
-  t.strictEqual(response.headers[':status'], undefined)
-
-  await t.completed
+  t.assert.strictEqual(response.statusCode, 200)
+  t.assert.strictEqual(response.headers[':status'], undefined)
 })

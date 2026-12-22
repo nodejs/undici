@@ -1,12 +1,11 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { Client } = require('..')
 const { createServer } = require('node:http')
 
 test('synchronous error in request callback should reach uncaughtException handler', async (t) => {
-  const p = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer((req, res) => {
     res.end('hello')
@@ -30,7 +29,7 @@ test('synchronous error in request callback should reach uncaughtException handl
   process.removeAllListeners('uncaughtException')
 
   const uncaughtHandler = (err) => {
-    p.strictEqual(err, testError, 'Error should reach uncaughtException handler')
+    t.assert.strictEqual(err, testError, 'Error should reach uncaughtException handler')
     // Clean up
     process.removeListener('uncaughtException', uncaughtHandler)
     if (originalHandler) {
@@ -44,8 +43,8 @@ test('synchronous error in request callback should reach uncaughtException handl
     path: '/',
     method: 'GET'
   }, (err, data) => {
-    p.ifError(err)
-    p.strictEqual(data.statusCode, 200)
+    t.assert.ifError(err)
+    t.assert.strictEqual(data.statusCode, 200)
 
     // Destroy the stream to simulate the described scenario
     data.body.destroy()
@@ -62,12 +61,10 @@ test('synchronous error in request callback should reach uncaughtException handl
   if (originalHandler) {
     process.on('uncaughtException', originalHandler)
   }
-
-  await p.completed
 })
 
 test('synchronous error thrown immediately in request callback', async (t) => {
-  const p = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer((req, res) => {
     res.end('hello')
@@ -91,7 +88,7 @@ test('synchronous error thrown immediately in request callback', async (t) => {
   process.removeAllListeners('uncaughtException')
 
   const uncaughtHandler = (err) => {
-    p.strictEqual(err, testError, 'Error should reach uncaughtException handler')
+    t.assert.strictEqual(err, testError, 'Error should reach uncaughtException handler')
     // Clean up
     process.removeListener('uncaughtException', uncaughtHandler)
     if (originalHandler) {
@@ -105,8 +102,8 @@ test('synchronous error thrown immediately in request callback', async (t) => {
     path: '/',
     method: 'GET'
   }, (err, data) => {
-    p.ifError(err)
-    p.strictEqual(data.statusCode, 200)
+    t.assert.ifError(err)
+    t.assert.strictEqual(data.statusCode, 200)
 
     // Throw immediately without any stream operations
     throw testError
@@ -120,12 +117,10 @@ test('synchronous error thrown immediately in request callback', async (t) => {
   if (originalHandler) {
     process.on('uncaughtException', originalHandler)
   }
-
-  await p.completed
 })
 
 test('synchronous error in request callback with error parameter', async (t) => {
-  const p = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer((req, res) => {
     // Force an error by destroying the socket
@@ -142,12 +137,10 @@ test('synchronous error in request callback with error parameter', async (t) => 
       method: 'GET'
     }, (err, data) => {
       // We expect an error from the destroyed socket
-      p.ok(err)
+      t.assert.ok(err)
 
       // Don't throw here as it would interfere with test completion
       // The important tests are the ones where we get successful responses
     })
   })
-
-  await p.completed
 })

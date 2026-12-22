@@ -1,13 +1,12 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { request } = require('..')
 const http = require('node:http')
 const { once } = require('node:events')
 
 test('inflight and close', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = http.createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.writeHead(200)
@@ -23,15 +22,15 @@ test('inflight and close', async (t) => {
   const url = `http://127.0.0.1:${server.address().port}`
 
   const first = await request(url)
-  t.ok(true, 'first response')
+  t.assert.ok(true, 'first response')
 
   const firstBodyClosed = once(first.body, 'close').then(() => {
-    t.ok(true, 'first body closed')
+    t.assert.ok(true, 'first body closed')
   })
   first.body.resume()
 
   const second = await request(url)
-  t.ok(true, 'second response')
+  t.assert.ok(true, 'second response')
 
   const secondBodyClosed = once(second.body, 'close')
   second.body.resume()
@@ -40,6 +39,4 @@ test('inflight and close', async (t) => {
     firstBodyClosed,
     secondBodyClosed
   ])
-
-  await t.completed
 })

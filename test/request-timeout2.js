@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { once } = require('node:events')
 const { Client } = require('..')
@@ -8,7 +7,7 @@ const { createServer } = require('node:http')
 const { Readable } = require('node:stream')
 
 test('request timeout with slow readable body', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, async (req, res) => {
     let str = ''
@@ -27,7 +26,7 @@ test('request timeout with slow readable body', async (t) => {
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -51,9 +50,7 @@ test('request timeout with slow readable body', async (t) => {
     headersTimeout: 1e3,
     body
   }, async (err, response) => {
-    t.ifError(err)
+    t.assert.ifError(err)
     await response.body.dump()
   })
-
-  await t.completed
 })

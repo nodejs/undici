@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { Client, errors } = require('..')
 const { createServer } = require('node:http')
@@ -8,7 +7,7 @@ const net = require('node:net')
 const { once } = require('node:events')
 
 test('ignore informational response', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.writeProcessing()
@@ -23,7 +22,7 @@ test('ignore informational response', async (t) => {
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -32,21 +31,19 @@ test('ignore informational response', async (t) => {
     method: 'POST',
     body: 'hello'
   }, (err, response) => {
-    t.ifError(err)
+    t.assert.ifError(err)
     const bufs = []
     response.body.on('data', (buf) => {
       bufs.push(buf)
     })
     response.body.on('end', () => {
-      t.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+      t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
     })
   })
-
-  await t.completed
 })
 
 test('error 103 body', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = net.createServer({ joinDuplicateHeaders: true }, (socket) => {
     socket.write('HTTP/1.1 103 Early Hints\r\n')
@@ -63,19 +60,17 @@ test('error 103 body', async (t) => {
   after(() => client.close())
 
   client.on('disconnect', () => {
-    t.ok(true, 'pass')
+    t.assert.ok(true, 'pass')
   })
 
-  t.rejects(client.request({
+  t.assert.rejects(client.request({
     path: '/',
     method: 'GET'
   }), errors.HTTPParserError)
-
-  await t.completed
 })
 
 test('error 100 body', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = net.createServer({ joinDuplicateHeaders: true }, (socket) => {
     socket.write('HTTP/1.1 100 Early Hints\r\n')
@@ -92,16 +87,15 @@ test('error 100 body', async (t) => {
     path: '/',
     method: 'GET'
   }, (err) => {
-    t.strictEqual(err.message, 'bad response')
+    t.assert.strictEqual(err.message, 'bad response')
   })
   client.on('disconnect', () => {
-    t.ok(true, 'pass')
+    t.assert.ok(true, 'pass')
   })
-  await t.completed
 })
 
 test('error 101 upgrade', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = net.createServer({ joinDuplicateHeaders: true }, (socket) => {
     socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: example/1\r\nConnection: Upgrade\r\n')
@@ -118,16 +112,15 @@ test('error 101 upgrade', async (t) => {
     path: '/',
     method: 'GET'
   }, (err) => {
-    t.strictEqual(err.message, 'bad upgrade')
+    t.assert.strictEqual(err.message, 'bad upgrade')
   })
   client.on('disconnect', () => {
-    t.ok(true, 'pass')
+    t.assert.ok(true, 'pass')
   })
-  await t.completed
 })
 
 test('1xx response without timeouts', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.writeProcessing()
@@ -145,7 +138,7 @@ test('1xx response without timeouts', async t => {
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -154,14 +147,13 @@ test('1xx response without timeouts', async t => {
     method: 'POST',
     body: 'hello'
   }, (err, response) => {
-    t.ifError(err)
+    t.assert.ifError(err)
     const bufs = []
     response.body.on('data', (buf) => {
       bufs.push(buf)
     })
     response.body.on('end', () => {
-      t.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+      t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
     })
   })
-  await t.completed
 })

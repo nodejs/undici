@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { Client } = require('..')
 const { createServer } = require('node:http')
@@ -10,7 +9,7 @@ const { kBusy } = require('../lib/core/symbols')
 const { wrapWithAsyncIterable } = require('./utils/async-iterators')
 
 test('GET and HEAD with body should reset connection', async (t) => {
-  t = tspl(t, { plan: 8 + 2 })
+  t.plan(8 + 2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('asd')
@@ -22,7 +21,7 @@ test('GET and HEAD with body should reset connection', async (t) => {
     after(() => client.destroy())
 
     client.on('disconnect', () => {
-      t.ok(true, 'pass')
+      t.assert.ok(true, 'pass')
     })
 
     client.request({
@@ -30,7 +29,7 @@ test('GET and HEAD with body should reset connection', async (t) => {
       body: 'asd',
       method: 'GET'
     }, (err, data) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       data.body.resume()
     })
 
@@ -43,7 +42,7 @@ test('GET and HEAD with body should reset connection', async (t) => {
       body: emptyBody,
       method: 'GET'
     }, (err, data) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       data.body.resume()
     })
 
@@ -56,7 +55,7 @@ test('GET and HEAD with body should reset connection', async (t) => {
       }),
       method: 'GET'
     }, (err, data) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       data.body.resume()
     })
 
@@ -70,7 +69,7 @@ test('GET and HEAD with body should reset connection', async (t) => {
       }),
       method: 'GET'
     }, (err, data) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       data.body.resume()
     })
 
@@ -79,7 +78,7 @@ test('GET and HEAD with body should reset connection', async (t) => {
       body: [],
       method: 'GET'
     }, (err, data) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       data.body.resume()
     })
 
@@ -92,7 +91,7 @@ test('GET and HEAD with body should reset connection', async (t) => {
       })),
       method: 'GET'
     }, (err, data) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       data.body.resume()
     })
 
@@ -106,17 +105,15 @@ test('GET and HEAD with body should reset connection', async (t) => {
       })),
       method: 'GET'
     }, (err, data) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       data.body.resume()
     })
   })
-
-  await t.completed
 })
 
 // TODO: Avoid external dependency.
 // test('GET with body should work when target parses body as request', async (t) => {
-//   t = tspl(t, { plan: 4 })
+//   t.plan(4, { wait: true })
 
 //   // This URL will send double responses when receiving a
 //   // GET request with body.
@@ -124,21 +121,19 @@ test('GET and HEAD with body should reset connection', async (t) => {
 //   after(() => client.close())
 
 //   client.request({ method: 'GET', path: '/news/rss.xml', body: 'asd' }, (err, data) => {
-//     t.ifError(err)
-//     t.strictEqual(data.statusCode, 200)
+//     t.assert.ifError(err)
+//     t.assert.strictEqual(data.statusCode, 200)
 //     data.body.resume()
 //   })
 //   client.request({ method: 'GET', path: '/news/rss.xml', body: 'asd' }, (err, data) => {
-//     t.ifError(err)
-//     t.strictEqual(data.statusCode, 200)
+//     t.assert.ifError(err)
+//     t.assert.strictEqual(data.statusCode, 200)
 //     data.body.resume()
 //   })
-
-// await t.completed
 // })
 
 test('HEAD should reset connection', async (t) => {
-  t = tspl(t, { plan: 8 })
+  t.plan(8, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('asd')
@@ -150,23 +145,23 @@ test('HEAD should reset connection', async (t) => {
     after(() => client.destroy())
 
     client.once('disconnect', () => {
-      t.ok(true, 'pass')
+      t.assert.ok(true, 'pass')
     })
 
     client.request({
       path: '/',
       method: 'HEAD'
     }, (err, data) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       data.body.resume()
     })
-    t.strictEqual(client[kBusy], true)
+    t.assert.strictEqual(client[kBusy], true)
 
     client.request({
       path: '/',
       method: 'HEAD'
     }, (err, data) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       data.body.resume()
       client.once('disconnect', () => {
         client[kConnect](() => {
@@ -174,18 +169,16 @@ test('HEAD should reset connection', async (t) => {
             path: '/',
             method: 'HEAD'
           }, (err, data) => {
-            t.ifError(err)
+            t.assert.ifError(err)
             data.body.resume()
             data.body.on('end', () => {
-              t.ok(true, 'pass')
+              t.assert.ok(true, 'pass')
             })
           })
-          t.strictEqual(client[kBusy], true)
+          t.assert.strictEqual(client[kBusy], true)
         })
       })
     })
-    t.strictEqual(client[kBusy], true)
+    t.assert.strictEqual(client[kBusy], true)
   })
-
-  await t.completed
 })

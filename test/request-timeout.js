@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { resolve: pathResolve } = require('node:path')
 const { test, after, beforeEach } = require('node:test')
 const { createReadStream, writeFileSync, unlinkSync } = require('node:fs')
@@ -31,7 +30,7 @@ function tickOnConnect (client, tick) {
 }
 
 test('request timeout', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     setTimeout(() => {
@@ -45,15 +44,13 @@ test('request timeout', async (t) => {
     after(() => client.destroy())
 
     client.request({ path: '/', method: 'GET' }, (err, response) => {
-      t.ok(err instanceof errors.HeadersTimeoutError)
+      t.assert.ok(err instanceof errors.HeadersTimeoutError)
     })
   })
-
-  await t.completed
 })
 
 test('request timeout with readable body', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
   })
@@ -69,15 +66,13 @@ test('request timeout with readable body', async (t) => {
 
     const body = createReadStream(tempfile)
     client.request({ path: '/', method: 'POST', body }, (err, response) => {
-      t.ok(err instanceof errors.HeadersTimeoutError)
+      t.assert.ok(err instanceof errors.HeadersTimeoutError)
     })
   })
-
-  await t.completed
 })
 
 test('body timeout', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const clock = FakeTimers.install({
     shouldClearNativeTimers: true,
@@ -100,21 +95,19 @@ test('body timeout', async (t) => {
     })
 
     client.request({ path: '/', method: 'GET' }, (err, { body }) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       body.on('data', () => {
         clock.tick(100)
         fastTimersTick(100)
       }).on('error', (err) => {
-        t.ok(err instanceof errors.BodyTimeoutError)
+        t.assert.ok(err instanceof errors.BodyTimeoutError)
       })
     })
   })
-
-  await t.completed
 })
 
 test('overridden request timeout', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const clock = FakeTimers.install({
     shouldClearNativeTimers: true,
@@ -141,15 +134,13 @@ test('overridden request timeout', async (t) => {
     })
 
     client.request({ path: '/', method: 'GET', headersTimeout: 50 }, (err, response) => {
-      t.ok(err instanceof errors.HeadersTimeoutError)
+      t.assert.ok(err instanceof errors.HeadersTimeoutError)
     })
   })
-
-  await t.completed
 })
 
 test('overridden body timeout', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const clock = FakeTimers.install({
     shouldClearNativeTimers: true,
@@ -172,21 +163,19 @@ test('overridden body timeout', async (t) => {
     })
 
     client.request({ path: '/', method: 'GET', bodyTimeout: 50 }, (err, { body }) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       body.on('data', () => {
         fastTimersTick()
         fastTimersTick()
       }).on('error', (err) => {
-        t.ok(err instanceof errors.BodyTimeoutError)
+        t.assert.ok(err instanceof errors.BodyTimeoutError)
       })
     })
   })
-
-  await t.completed
 })
 
 test('With EE signal', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const clock = FakeTimers.install({
     shouldClearNativeTimers: true,
@@ -216,15 +205,13 @@ test('With EE signal', async (t) => {
     })
 
     client.request({ path: '/', method: 'GET', signal: ee }, (err, response) => {
-      t.ok(err instanceof errors.HeadersTimeoutError)
+      t.assert.ok(err instanceof errors.HeadersTimeoutError)
     })
   })
-
-  await t.completed
 })
 
 test('With abort-controller signal', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const clock = FakeTimers.install({
     shouldClearNativeTimers: true,
@@ -254,15 +241,13 @@ test('With abort-controller signal', async (t) => {
     })
 
     client.request({ path: '/', method: 'GET', signal: abortController.signal }, (err, response) => {
-      t.ok(err instanceof errors.HeadersTimeoutError)
+      t.assert.ok(err instanceof errors.HeadersTimeoutError)
     })
   })
-
-  await t.completed
 })
 
 test('Abort before timeout (EE)', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const clock = FakeTimers.install({
     shouldClearNativeTimers: true,
@@ -288,17 +273,15 @@ test('Abort before timeout (EE)', async (t) => {
     after(() => client.destroy())
 
     client.request({ path: '/', method: 'GET', signal: ee }, (err, response) => {
-      t.ok(err instanceof errors.RequestAbortedError)
+      t.assert.ok(err instanceof errors.RequestAbortedError)
       clock.tick(100)
       fastTimersTick(100)
     })
   })
-
-  await t.completed
 })
 
 test('Abort before timeout (abort-controller)', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const clock = FakeTimers.install({
     shouldClearNativeTimers: true,
@@ -324,17 +307,15 @@ test('Abort before timeout (abort-controller)', async (t) => {
     after(() => client.destroy())
 
     client.request({ path: '/', method: 'GET', signal: abortController.signal }, (err, response) => {
-      t.ok(err instanceof errors.RequestAbortedError)
+      t.assert.ok(err instanceof errors.RequestAbortedError)
       clock.tick(100)
       fastTimersTick(100)
     })
   })
-
-  await t.completed
 })
 
 test('Timeout with pipelining', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const clock = FakeTimers.install({
     shouldClearNativeTimers: true,
@@ -359,23 +340,21 @@ test('Timeout with pipelining', async (t) => {
     after(() => client.destroy())
 
     client.request({ path: '/', method: 'GET' }, (err, response) => {
-      t.ok(err instanceof errors.HeadersTimeoutError)
+      t.assert.ok(err instanceof errors.HeadersTimeoutError)
     })
 
     client.request({ path: '/', method: 'GET' }, (err, response) => {
-      t.ok(err instanceof errors.HeadersTimeoutError)
+      t.assert.ok(err instanceof errors.HeadersTimeoutError)
     })
 
     client.request({ path: '/', method: 'GET' }, (err, response) => {
-      t.ok(err instanceof errors.HeadersTimeoutError)
+      t.assert.ok(err instanceof errors.HeadersTimeoutError)
     })
   })
-
-  await t.completed
 })
 
 test('Global option', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const clock = FakeTimers.install({
     shouldClearNativeTimers: true,
@@ -404,15 +383,13 @@ test('Global option', async (t) => {
     })
 
     client.request({ path: '/', method: 'GET' }, (err, response) => {
-      t.ok(err instanceof errors.HeadersTimeoutError)
+      t.assert.ok(err instanceof errors.HeadersTimeoutError)
     })
   })
-
-  await t.completed
 })
 
 test('Request options overrides global option', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const clock = FakeTimers.install({
     shouldClearNativeTimers: true,
@@ -441,15 +418,13 @@ test('Request options overrides global option', async (t) => {
     })
 
     client.request({ path: '/', method: 'GET' }, (err, response) => {
-      t.ok(err instanceof errors.HeadersTimeoutError)
+      t.assert.ok(err instanceof errors.HeadersTimeoutError)
     })
   })
-
-  await t.completed
 })
 
 test('client.destroy should cancel the timeout', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('hello')
@@ -462,19 +437,17 @@ test('client.destroy should cancel the timeout', async (t) => {
     })
 
     client.request({ path: '/', method: 'GET' }, (err, response) => {
-      t.ok(err instanceof errors.ClientDestroyedError)
+      t.assert.ok(err instanceof errors.ClientDestroyedError)
     })
 
     client.destroy(err => {
-      t.ifError(err)
+      t.assert.ifError(err)
     })
   })
-
-  await t.completed
 })
 
 test('client.close should wait for the timeout', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const clock = FakeTimers.install({
     shouldClearNativeTimers: true,
@@ -498,19 +471,17 @@ test('client.close should wait for the timeout', async (t) => {
     })
 
     client.request({ path: '/', method: 'GET' }, (err, response) => {
-      t.ok(err instanceof errors.HeadersTimeoutError)
+      t.assert.ok(err instanceof errors.HeadersTimeoutError)
     })
 
     client.close((err) => {
-      t.ifError(err)
+      t.assert.ifError(err)
     })
   })
-
-  await t.completed
 })
 
 test('Validation', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   try {
     const client = new Client('http://localhost:3000', {
@@ -518,7 +489,7 @@ test('Validation', async (t) => {
     })
     after(() => client.destroy())
   } catch (err) {
-    t.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
   }
 
   try {
@@ -527,7 +498,7 @@ test('Validation', async (t) => {
     })
     after(() => client.destroy())
   } catch (err) {
-    t.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
   }
 
   try {
@@ -536,7 +507,7 @@ test('Validation', async (t) => {
     })
     after(() => client.destroy())
   } catch (err) {
-    t.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
   }
 
   try {
@@ -545,14 +516,12 @@ test('Validation', async (t) => {
     })
     after(() => client.destroy())
   } catch (err) {
-    t.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
   }
-
-  await t.completed
 })
 
 test('Disable request timeout', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const clock = FakeTimers.install({
     shouldClearNativeTimers: true,
@@ -577,25 +546,23 @@ test('Disable request timeout', async (t) => {
     after(() => client.destroy())
 
     client.request({ path: '/', method: 'GET' }, (err, response) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       const bufs = []
       response.body.on('data', (buf) => {
         bufs.push(buf)
       })
       response.body.on('end', () => {
-        t.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+        t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
       })
     })
 
     clock.tick(31e3)
     fastTimersTick(31e3)
   })
-
-  await t.completed
 })
 
 test('Disable request timeout for a single request', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const clock = FakeTimers.install({
     shouldClearNativeTimers: true,
@@ -620,25 +587,23 @@ test('Disable request timeout for a single request', async (t) => {
     after(() => client.destroy())
 
     client.request({ path: '/', method: 'GET' }, (err, response) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       const bufs = []
       response.body.on('data', (buf) => {
         bufs.push(buf)
       })
       response.body.on('end', () => {
-        t.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+        t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
       })
     })
 
     clock.tick(31e3)
     fastTimersTick(31e3)
   })
-
-  await t.completed
 })
 
 test('stream timeout', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const clock = FakeTimers.install({
     shouldClearNativeTimers: true,
@@ -664,17 +629,15 @@ test('stream timeout', async (t) => {
       method: 'GET',
       opaque: new PassThrough()
     }, (result) => {
-      t.fail('Should not be called')
+      t.assert.fail('Should not be called')
     }, (err) => {
-      t.ok(err instanceof errors.HeadersTimeoutError)
+      t.assert.ok(err instanceof errors.HeadersTimeoutError)
     })
   })
-
-  await t.completed
 })
 
 test('stream custom timeout', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const clock = FakeTimers.install({
     shouldClearNativeTimers: true,
@@ -702,17 +665,15 @@ test('stream custom timeout', async (t) => {
       method: 'GET',
       opaque: new PassThrough()
     }, (result) => {
-      t.fail('Should not be called')
+      t.assert.fail('Should not be called')
     }, (err) => {
-      t.ok(err instanceof errors.HeadersTimeoutError)
+      t.assert.ok(err instanceof errors.HeadersTimeoutError)
     })
   })
-
-  await t.completed
 })
 
 test('pipeline timeout', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const clock = FakeTimers.install({
     shouldClearNativeTimers: true,
@@ -745,9 +706,9 @@ test('pipeline timeout', async (t) => {
         path: '/',
         method: 'PUT'
       }, (result) => {
-        t.fail('Should not be called')
+        t.assert.fail('Should not be called')
       }, (e) => {
-        t.fail('Should not be called')
+        t.assert.fail('Should not be called')
       }),
       new Writable({
         write (chunk, encoding, callback) {
@@ -758,16 +719,14 @@ test('pipeline timeout', async (t) => {
         }
       }),
       (err) => {
-        t.ok(err instanceof errors.HeadersTimeoutError)
+        t.assert.ok(err instanceof errors.HeadersTimeoutError)
       }
     )
   })
-
-  await t.completed
 })
 
 test('pipeline timeout', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const clock = FakeTimers.install({
     shouldClearNativeTimers: true,
@@ -802,9 +761,9 @@ test('pipeline timeout', async (t) => {
         path: '/',
         method: 'PUT'
       }, (result) => {
-        t.fail('Should not be called')
+        t.assert.fail('Should not be called')
       }, (e) => {
-        t.fail('Should not be called')
+        t.assert.fail('Should not be called')
       }),
       new Writable({
         write (chunk, encoding, callback) {
@@ -815,16 +774,14 @@ test('pipeline timeout', async (t) => {
         }
       }),
       (err) => {
-        t.ok(err instanceof errors.HeadersTimeoutError)
+        t.assert.ok(err instanceof errors.HeadersTimeoutError)
       }
     )
   })
-
-  await t.completed
 })
 
 test('client.close should not deadlock', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const clock = FakeTimers.install({
     shouldClearNativeTimers: true,
@@ -852,12 +809,11 @@ test('client.close should not deadlock', async (t) => {
       path: '/',
       method: 'GET'
     }, (err, response) => {
-      t.ok(err instanceof errors.HeadersTimeoutError)
+      t.assert.ok(err instanceof errors.HeadersTimeoutError)
     })
 
     client.close((err) => {
-      t.ifError(err)
+      t.assert.ifError(err)
     })
   })
-  await t.completed
 })

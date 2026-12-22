@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test } = require('node:test')
 const { Client } = require('..')
 const { createServer } = require('node:http')
@@ -17,7 +16,7 @@ function closeServer (server) {
 
 test('stream body without destroy', async (t) => {
   const ctx = t
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end()
@@ -36,7 +35,7 @@ test('stream body without destroy', async (t) => {
   const body = new Readable({ read () {} })
   body.destroy = undefined
   body.on('error', (err) => {
-    t.ok(err)
+    t.assert.ok(err)
   })
 
   client.request({
@@ -45,16 +44,14 @@ test('stream body without destroy', async (t) => {
     signal,
     body
   }, (err) => {
-    t.ok(err)
+    t.assert.ok(err)
   })
   signal.emit('abort')
-
-  await t.completed
 })
 
 test('IncomingMessage', async (t) => {
   const ctx = t
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end()
@@ -65,7 +62,7 @@ test('IncomingMessage', async (t) => {
   const proxyClient = new Client(`http://localhost:${server.address().port}`)
   proxyClient.on('disconnect', () => {
     if (!proxyClient.closed && !proxyClient.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -75,7 +72,7 @@ test('IncomingMessage', async (t) => {
       method: 'PUT',
       body: req
     }, (err, data) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       if (err) {
         res.destroy(err)
         return
@@ -90,7 +87,7 @@ test('IncomingMessage', async (t) => {
   const client = new Client(`http://localhost:${proxy.address().port}`)
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -107,7 +104,7 @@ test('IncomingMessage', async (t) => {
       method: 'PUT',
       body: 'hello world'
     }, (err, data) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       if (err) {
         reject(err)
         return
@@ -116,6 +113,4 @@ test('IncomingMessage', async (t) => {
       data.body.dump().then(resolve, reject)
     })
   })
-
-  await t.completed
 })

@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { EventEmitter } = require('node:events')
 const { createServer } = require('node:http')
@@ -28,64 +27,64 @@ const {
 const SWITCHING_PROTOCOLS = 'HTTP/1.1 101 Switching Protocols\r\n'
 
 test('throws when connection is infinite', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
 
   try {
     new Pool(null, { connections: 0 / 0 }) // eslint-disable-line
   } catch (e) {
-    t.ok(e instanceof errors.InvalidArgumentError)
-    t.strictEqual(e.message, 'invalid connections')
+    t.assert.ok(e instanceof errors.InvalidArgumentError)
+    t.assert.strictEqual(e.message, 'invalid connections')
   }
 })
 
 test('throws when connections is negative', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
 
   try {
     new Pool(null, { connections: -1 }) // eslint-disable-line no-new
   } catch (e) {
-    t.ok(e instanceof errors.InvalidArgumentError)
-    t.strictEqual(e.message, 'invalid connections')
+    t.assert.ok(e instanceof errors.InvalidArgumentError)
+    t.assert.strictEqual(e.message, 'invalid connections')
   }
 })
 
 test('throws when connection is not number', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
 
   try {
     new Pool(null, { connections: true }) // eslint-disable-line no-new
   } catch (e) {
-    t.ok(e instanceof errors.InvalidArgumentError)
-    t.strictEqual(e.message, 'invalid connections')
+    t.assert.ok(e instanceof errors.InvalidArgumentError)
+    t.assert.strictEqual(e.message, 'invalid connections')
   }
 })
 
 test('throws when factory is not a function', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
 
   try {
     new Pool(null, { factory: '' }) // eslint-disable-line no-new
   } catch (e) {
-    t.ok(e instanceof errors.InvalidArgumentError)
-    t.strictEqual(e.message, 'factory must be a function.')
+    t.assert.ok(e instanceof errors.InvalidArgumentError)
+    t.assert.strictEqual(e.message, 'factory must be a function.')
   }
 })
 
 test('does not throw when connect is a function', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1)
 
-  t.doesNotThrow(() => new Pool('http://localhost', { connect: () => {} }))
+  t.assert.doesNotThrow(() => new Pool('http://localhost', { connect: () => {} }))
 })
 
 test('passes socketPath to custom connect function', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const connectError = new Error('custom connect error')
   const socketPath = '/var/run/test.sock'
   const pool = new Pool('http://localhost', {
     socketPath,
     connect (opts, cb) {
-      t.strictEqual(opts.socketPath, socketPath)
+      t.assert.strictEqual(opts.socketPath, socketPath)
       cb(connectError, null)
     }
   })
@@ -95,16 +94,14 @@ test('passes socketPath to custom connect function', async (t) => {
     path: '/',
     method: 'GET'
   }, (err) => {
-    t.strictEqual(err, connectError)
+    t.assert.strictEqual(err, connectError)
   })
-
-  await t.completed
 })
 
 test('connect/disconnect event(s)', async (t) => {
   const clients = 2
 
-  t = tspl(t, { plan: clients * 6 })
+  t.plan(clients * 6, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.writeHead(200, {
@@ -123,13 +120,13 @@ test('connect/disconnect event(s)', async (t) => {
     after(() => pool.close())
 
     pool.on('connect', (origin, [pool, client]) => {
-      t.strictEqual(client instanceof Client, true)
+      t.assert.strictEqual(client instanceof Client, true)
     })
     pool.on('disconnect', (origin, [pool, client], error) => {
-      t.ok(client instanceof Client)
-      t.ok(error instanceof errors.InformationalError)
-      t.strictEqual(error.code, 'UND_ERR_INFO')
-      t.strictEqual(error.message, 'socket idle timeout')
+      t.assert.ok(client instanceof Client)
+      t.assert.ok(error instanceof errors.InformationalError)
+      t.assert.strictEqual(error.code, 'UND_ERR_INFO')
+      t.assert.strictEqual(error.message, 'socket idle timeout')
     })
 
     for (let i = 0; i < clients; i++) {
@@ -137,21 +134,19 @@ test('connect/disconnect event(s)', async (t) => {
         path: '/',
         method: 'GET'
       }, (err, { headers, body }) => {
-        t.ifError(err)
+        t.assert.ifError(err)
         body.resume()
       })
     }
   })
-
-  await t.completed
 })
 
 test('basic get', async (t) => {
-  t = tspl(t, { plan: 14 })
+  t.plan(14, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
-    t.strictEqual('/', req.url)
-    t.strictEqual('GET', req.method)
+    t.assert.strictEqual('/', req.url)
+    t.assert.strictEqual('GET', req.method)
     res.setHeader('content-type', 'text/plain')
     res.end('hello')
   })
@@ -161,45 +156,43 @@ test('basic get', async (t) => {
     const client = new Pool(`http://localhost:${server.address().port}`)
     after(() => client.destroy())
 
-    t.strictEqual(client[kUrl].origin, `http://localhost:${server.address().port}`)
+    t.assert.strictEqual(client[kUrl].origin, `http://localhost:${server.address().port}`)
 
     client.request({ path: '/', method: 'GET' }, (err, { statusCode, headers, body }) => {
-      t.ifError(err)
-      t.strictEqual(statusCode, 200)
-      t.strictEqual(headers['content-type'], 'text/plain')
+      t.assert.ifError(err)
+      t.assert.strictEqual(statusCode, 200)
+      t.assert.strictEqual(headers['content-type'], 'text/plain')
       const bufs = []
       body.on('data', (buf) => {
         bufs.push(buf)
       })
       body.on('end', () => {
-        t.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+        t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
       })
     })
 
-    t.strictEqual(client.destroyed, false)
-    t.strictEqual(client.closed, false)
+    t.assert.strictEqual(client.destroyed, false)
+    t.assert.strictEqual(client.closed, false)
     client.close((err) => {
-      t.ifError(err)
-      t.strictEqual(client.destroyed, true)
+      t.assert.ifError(err)
+      t.assert.strictEqual(client.destroyed, true)
       client.destroy((err) => {
-        t.ifError(err)
+        t.assert.ifError(err)
         client.close((err) => {
-          t.ok(err instanceof errors.ClientDestroyedError)
+          t.assert.ok(err instanceof errors.ClientDestroyedError)
         })
       })
     })
-    t.strictEqual(client.closed, true)
+    t.assert.strictEqual(client.closed, true)
   })
-
-  await t.completed
 })
 
 test('URL as arg', async (t) => {
-  t = tspl(t, { plan: 9 })
+  t.plan(9, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
-    t.strictEqual('/', req.url)
-    t.strictEqual('GET', req.method)
+    t.assert.strictEqual('/', req.url)
+    t.assert.strictEqual('GET', req.method)
     res.setHeader('content-type', 'text/plain')
     res.end('hello')
   })
@@ -212,34 +205,32 @@ test('URL as arg', async (t) => {
     after(() => client.destroy())
 
     client.request({ path: '/', method: 'GET' }, (err, { statusCode, headers, body }) => {
-      t.ifError(err)
-      t.strictEqual(statusCode, 200)
-      t.strictEqual(headers['content-type'], 'text/plain')
+      t.assert.ifError(err)
+      t.assert.strictEqual(statusCode, 200)
+      t.assert.strictEqual(headers['content-type'], 'text/plain')
       const bufs = []
       body.on('data', (buf) => {
         bufs.push(buf)
       })
       body.on('end', () => {
-        t.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+        t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
       })
     })
 
     client.close((err) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       client.destroy((err) => {
-        t.ifError(err)
+        t.assert.ifError(err)
         client.close((err) => {
-          t.ok(err instanceof errors.ClientDestroyedError)
+          t.assert.ok(err instanceof errors.ClientDestroyedError)
         })
       })
     })
   })
-
-  await t.completed
 })
 
 test('basic get error async/await', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.destroy()
@@ -252,25 +243,23 @@ test('basic get error async/await', async (t) => {
 
     await client.request({ path: '/', method: 'GET' })
       .catch((err) => {
-        t.ok(err)
+        t.assert.ok(err)
       })
 
     await client.destroy()
 
     await client.close().catch((err) => {
-      t.ok(err instanceof errors.ClientDestroyedError)
+      t.assert.ok(err instanceof errors.ClientDestroyedError)
     })
   })
-
-  await t.completed
 })
 
 test('basic get with async/await', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4)
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
-    t.strictEqual('/', req.url)
-    t.strictEqual('GET', req.method)
+    t.assert.strictEqual('/', req.url)
+    t.assert.strictEqual('GET', req.method)
     res.setHeader('content-type', 'text/plain')
     res.end('hello')
   })
@@ -281,8 +270,8 @@ test('basic get with async/await', async (t) => {
   after(() => client.destroy())
 
   const { statusCode, headers, body } = await client.request({ path: '/', method: 'GET' })
-  t.strictEqual(statusCode, 200)
-  t.strictEqual(headers['content-type'], 'text/plain')
+  t.assert.strictEqual(statusCode, 200)
+  t.assert.strictEqual(headers['content-type'], 'text/plain')
 
   body.resume()
   await promisify(finished)(body)
@@ -292,11 +281,11 @@ test('basic get with async/await', async (t) => {
 })
 
 test('stream get async/await', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
-    t.strictEqual('/', req.url)
-    t.strictEqual('GET', req.method)
+    t.assert.strictEqual('/', req.url)
+    t.assert.strictEqual('GET', req.method)
     res.setHeader('content-type', 'text/plain')
     res.end('hello')
   })
@@ -307,16 +296,14 @@ test('stream get async/await', async (t) => {
   after(() => client.destroy())
 
   await client.stream({ path: '/', method: 'GET' }, ({ statusCode, headers }) => {
-    t.strictEqual(statusCode, 200)
-    t.strictEqual(headers['content-type'], 'text/plain')
+    t.assert.strictEqual(statusCode, 200)
+    t.assert.strictEqual(headers['content-type'], 'text/plain')
     return new PassThrough()
   })
-
-  await t.completed
 })
 
 test('stream get error async/await', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.destroy()
@@ -331,19 +318,17 @@ test('stream get error async/await', async (t) => {
 
     })
       .catch((err) => {
-        t.ok(err)
+        t.assert.ok(err)
       })
   })
-
-  await t.completed
 })
 
 test('pipeline get', async (t) => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
-    t.strictEqual('/', req.url)
-    t.strictEqual('GET', req.method)
+    t.assert.strictEqual('/', req.url)
+    t.assert.strictEqual('GET', req.method)
     res.setHeader('content-type', 'text/plain')
     res.end('hello')
   })
@@ -355,8 +340,8 @@ test('pipeline get', async (t) => {
 
     const bufs = []
     client.pipeline({ path: '/', method: 'GET' }, ({ statusCode, headers, body }) => {
-      t.strictEqual(statusCode, 200)
-      t.strictEqual(headers['content-type'], 'text/plain')
+      t.assert.strictEqual(statusCode, 200)
+      t.assert.strictEqual(headers['content-type'], 'text/plain')
       return body
     })
       .end()
@@ -364,15 +349,13 @@ test('pipeline get', async (t) => {
         bufs.push(buf)
       })
       .on('end', () => {
-        t.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+        t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
       })
   })
-
-  await t.completed
 })
 
 test('backpressure algorithm', async (t) => {
-  t = tspl(t, { plan: 12 })
+  t.plan(12)
 
   const seen = []
   let total = 0
@@ -406,11 +389,11 @@ test('backpressure algorithm', async (t) => {
   pool.dispatch({}, noopHandler)
 
   const d1 = seen.shift() // d1 = c0
-  t.strictEqual(d1.id, 0)
+  t.assert.strictEqual(d1.id, 0)
   const d2 = seen.shift() // d2 = c0
-  t.strictEqual(d2.id, 0)
+  t.assert.strictEqual(d2.id, 0)
 
-  t.strictEqual(d1.id, d2.id)
+  t.assert.strictEqual(d1.id, d2.id)
 
   writeMore = false
 
@@ -419,12 +402,12 @@ test('backpressure algorithm', async (t) => {
   pool.dispatch({}, noopHandler) // d4 = c1
 
   const d3 = seen.shift()
-  t.strictEqual(d3.id, 0)
+  t.assert.strictEqual(d3.id, 0)
   const d4 = seen.shift()
-  t.strictEqual(d4.id, 1)
+  t.assert.strictEqual(d4.id, 1)
 
-  t.strictEqual(d3.id, d2.id)
-  t.notEqual(d3.id, d4.id)
+  t.assert.strictEqual(d3.id, d2.id)
+  t.assert.notEqual(d3.id, d4.id)
 
   writeMore = true
 
@@ -437,24 +420,22 @@ test('backpressure algorithm', async (t) => {
   pool.dispatch({}, noopHandler) // d6 = c0
 
   const d5 = seen.shift()
-  t.strictEqual(d5.id, 1)
+  t.assert.strictEqual(d5.id, 1)
   const d6 = seen.shift()
-  t.strictEqual(d6.id, 0)
+  t.assert.strictEqual(d6.id, 0)
 
-  t.strictEqual(d5.id, d4.id)
-  t.strictEqual(d3.id, d6.id)
+  t.assert.strictEqual(d5.id, d4.id)
+  t.assert.strictEqual(d3.id, d6.id)
 
-  t.strictEqual(total, 3)
-
-  t.end()
+  t.assert.strictEqual(total, 3)
 })
 
 test('busy', async (t) => {
-  t = tspl(t, { plan: 8 * 16 + 2 + 1 })
+  t.plan(8 * 16 + 2 + 1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
-    t.strictEqual('/', req.url)
-    t.strictEqual('GET', req.method)
+    t.assert.strictEqual('/', req.url)
+    t.assert.strictEqual('GET', req.method)
     res.setHeader('content-type', 'text/plain')
     res.end('hello')
   })
@@ -468,52 +449,50 @@ test('busy', async (t) => {
       pipelining: 2
     })
     client.on('drain', () => {
-      t.ok(true, 'pass')
+      t.assert.ok(true, 'pass')
     })
     client.on('connect', () => {
-      t.ok(true, 'pass')
+      t.assert.ok(true, 'pass')
     })
     after(() => client.destroy())
 
     for (let n = 1; n <= 8; ++n) {
       client.request({ path: '/', method: 'GET' }, (err, { statusCode, headers, body }) => {
-        t.ifError(err)
-        t.strictEqual(statusCode, 200)
-        t.strictEqual(headers['content-type'], 'text/plain')
+        t.assert.ifError(err)
+        t.assert.strictEqual(statusCode, 200)
+        t.assert.strictEqual(headers['content-type'], 'text/plain')
         const bufs = []
         body.on('data', (buf) => {
           bufs.push(buf)
         })
         body.on('end', () => {
-          t.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+          t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
         })
       })
-      t.strictEqual(client[kPending], n)
-      t.strictEqual(client[kBusy], n > 1)
-      t.strictEqual(client[kSize], n)
-      t.strictEqual(client[kRunning], 0)
+      t.assert.strictEqual(client[kPending], n)
+      t.assert.strictEqual(client[kBusy], n > 1)
+      t.assert.strictEqual(client[kSize], n)
+      t.assert.strictEqual(client[kRunning], 0)
 
-      t.strictEqual(client.stats.connected, 0)
-      t.strictEqual(client.stats.free, 0)
-      t.strictEqual(client.stats.queued, Math.max(n - connections, 0))
-      t.strictEqual(client.stats.pending, n)
-      t.strictEqual(client.stats.size, n)
-      t.strictEqual(client.stats.running, 0)
+      t.assert.strictEqual(client.stats.connected, 0)
+      t.assert.strictEqual(client.stats.free, 0)
+      t.assert.strictEqual(client.stats.queued, Math.max(n - connections, 0))
+      t.assert.strictEqual(client.stats.pending, n)
+      t.assert.strictEqual(client.stats.size, n)
+      t.assert.strictEqual(client.stats.running, 0)
     }
   })
-
-  await t.completed
 })
 
 test('invalid pool dispatch options', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
   const pool = new Pool('http://notahost')
-  t.throws(() => pool.dispatch({}), errors.InvalidArgumentError, 'throws on invalid handler')
-  t.throws(() => pool.dispatch({}, {}), errors.InvalidArgumentError, 'throws on invalid handler')
+  t.assert.throws(() => pool.dispatch({}), errors.InvalidArgumentError, 'throws on invalid handler')
+  t.assert.throws(() => pool.dispatch({}, {}), errors.InvalidArgumentError, 'throws on invalid handler')
 })
 
 test('pool upgrade promise', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = net.createServer({ joinDuplicateHeaders: true }, (c) => {
     c.on('data', (d) => {
@@ -547,25 +526,23 @@ test('pool upgrade promise', async (t) => {
     })
 
     socket.on('close', () => {
-      t.strictEqual(recvData.toString(), 'Body')
+      t.assert.strictEqual(recvData.toString(), 'Body')
     })
 
-    t.deepStrictEqual(headers, {
+    t.assert.deepStrictEqual(headers, {
       hello: 'world',
       connection: 'upgrade',
       upgrade: 'websocket'
     })
     socket.end()
   })
-
-  await t.completed
 })
 
 test('pool connect', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (c) => {
-    t.fail()
+    t.assert.fail()
   })
   server.on('connect', (req, socket, firstBodyChunk) => {
     socket.write('HTTP/1.1 200 Connection established\r\n\r\n')
@@ -595,20 +572,18 @@ test('pool connect', async (t) => {
     })
 
     socket.on('end', () => {
-      t.strictEqual(recvData.toString(), 'Body')
+      t.assert.strictEqual(recvData.toString(), 'Body')
     })
 
     socket.write('Body')
     socket.end()
   })
-
-  await t.completed
 })
 
 test('pool connect with clientTtl specified', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
-  const server = createServer({ joinDuplicateHeaders: true }, t.fail)
+  const server = createServer({ joinDuplicateHeaders: true }, t.assert.fail)
   server.on('connect', (req, socket, firstBodyChunk) => {
     socket.write('HTTP/1.1 200 Connection established\r\n\r\n')
 
@@ -632,7 +607,7 @@ test('pool connect with clientTtl specified', async (t) => {
       path: '/'
     })
 
-    t.strictEqual(socket.closed, false, 'client not closed yet')
+    t.assert.strictEqual(socket.closed, false, 'client not closed yet')
 
     let recvData = ''
     socket.on('data', (d) => {
@@ -640,23 +615,21 @@ test('pool connect with clientTtl specified', async (t) => {
     })
 
     socket.on('end', () => {
-      t.strictEqual(recvData.toString(), 'Body')
+      t.assert.strictEqual(recvData.toString(), 'Body')
     })
 
     socket.write('Body')
     await new Promise((resolve, reject) => socket.end((e) => e ? reject(e) : resolve()))
 
-    t.strictEqual(socket.closed, false, 'client not closed yet')
+    t.assert.strictEqual(socket.closed, false, 'client not closed yet')
 
     await new Promise(resolve => setTimeout(resolve, 10))
-    t.strictEqual(socket.closed, true, 'client closed after ttl')
+    t.assert.strictEqual(socket.closed, true, 'client closed after ttl')
   })
-
-  await t.completed
 })
 
 test('pool replaces stale client when connections limit is reached', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
 
   const server = createServer((req, res) => {
     res.end('ok')
@@ -680,7 +653,7 @@ test('pool replaces stale client when connections limit is reached', async (t) =
     return statusCode
   }
 
-  t.strictEqual(await request(), 200)
+  t.assert.strictEqual(await request(), 200)
   await new Promise(resolve => setTimeout(resolve, 20))
 
   const statusCode = await Promise.race([
@@ -689,11 +662,11 @@ test('pool replaces stale client when connections limit is reached', async (t) =
       setTimeout(() => reject(new Error('second request hung')), 1000)
     })
   ])
-  t.strictEqual(statusCode, 200)
+  t.assert.strictEqual(statusCode, 200)
 })
 
 test('pool does not report backpressure after removing a stale client when another client is available', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4)
 
   let created = 0
   let acceptedBySecondClient = 0
@@ -741,17 +714,17 @@ test('pool does not report backpressure after removing a stale client when anoth
     }
   }
 
-  t.strictEqual(pool.dispatch({ path: '/', method: 'GET' }, handler), true)
-  t.strictEqual(created, 2)
+  t.assert.strictEqual(pool.dispatch({ path: '/', method: 'GET' }, handler), true)
+  t.assert.strictEqual(created, 2)
 
   await new Promise(resolve => setTimeout(resolve, 10))
 
-  t.strictEqual(pool.dispatch({ path: '/', method: 'GET' }, handler), true)
-  t.strictEqual(acceptedBySecondClient, 1)
+  t.assert.strictEqual(pool.dispatch({ path: '/', method: 'GET' }, handler), true)
+  t.assert.strictEqual(acceptedBySecondClient, 1)
 })
 
 test('pool dispatch', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('asd')
@@ -770,38 +743,34 @@ test('pool dispatch', async (t) => {
       onRequestStart () {
       },
       onResponseStart (_controller, statusCode, headers) {
-        t.strictEqual(statusCode, 200)
+        t.assert.strictEqual(statusCode, 200)
       },
       onResponseData (_controller, chunk) {
         buf += chunk
       },
       onResponseEnd () {
-        t.strictEqual(buf, 'asd')
+        t.assert.strictEqual(buf, 'asd')
       },
       onResponseError () {
       }
     })
   })
-
-  await t.completed
 })
 
 test('pool pipeline args validation', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const client = new Pool('http://localhost:5000')
 
   const ret = client.pipeline(null, () => {})
   ret.on('error', (err) => {
-    t.ok(/opts/.test(err.message))
-    t.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.ok(/opts/.test(err.message))
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
   })
-
-  await t.completed
 })
 
 test('300 requests succeed', async (t) => {
-  t = tspl(t, { plan: 300 * 3 })
+  t.plan(300 * 3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('asd')
@@ -819,24 +788,22 @@ test('300 requests succeed', async (t) => {
         path: '/',
         method: 'GET'
       }, (err, data) => {
-        t.ifError(err)
+        t.assert.ifError(err)
         data.body.on('data', (chunk) => {
-          t.strictEqual(chunk.toString(), 'asd')
+          t.assert.strictEqual(chunk.toString(), 'asd')
         }).on('end', () => {
-          t.ok(true, 'pass')
+          t.assert.ok(true, 'pass')
         })
       })
     }
   })
-
-  await t.completed
 })
 
 test('pool connect error', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (c) => {
-    t.fail()
+    t.assert.fail()
   })
   server.on('connect', (req, socket, firstBodyChunk) => {
     socket.destroy()
@@ -852,15 +819,13 @@ test('pool connect error', async (t) => {
         path: '/'
       })
     } catch (err) {
-      t.ok(err)
+      t.assert.ok(err)
     }
   })
-
-  await t.completed
 })
 
 test('pool upgrade error', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = net.createServer({ joinDuplicateHeaders: true }, (c) => {
     c.on('data', (d) => {
@@ -888,15 +853,13 @@ test('pool upgrade error', async (t) => {
         protocol: 'Websocket'
       })
     } catch (err) {
-      t.ok(err)
+      t.assert.ok(err)
     }
   })
-
-  await t.completed
 })
 
 test('pool dispatch error', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('asd')
@@ -917,12 +880,12 @@ test('pool dispatch error', async (t) => {
       onRequestStart () {
       },
       onResponseStart (_controller, statusCode, headers) {
-        t.strictEqual(statusCode, 200)
+        t.assert.strictEqual(statusCode, 200)
       },
       onResponseData (_controller, chunk) {
       },
       onResponseEnd () {
-        t.ok(true, 'pass')
+        t.assert.ok(true, 'pass')
       },
       onResponseError () {
       }
@@ -936,25 +899,23 @@ test('pool dispatch error', async (t) => {
       }
     }, {
       onRequestStart () {
-        t.fail()
+        t.assert.fail()
       },
       onResponseStart (_controller, statusCode, headers) {
-        t.fail()
+        t.assert.fail()
       },
       onResponseData (_controller, chunk) {
-        t.fail()
+        t.assert.fail()
       },
       onResponseError (_controller, err) {
-        t.strictEqual(err.code, 'UND_ERR_INVALID_ARG')
+        t.assert.strictEqual(err.code, 'UND_ERR_INVALID_ARG')
       }
     })
   })
-
-  await t.completed
 })
 
 test('pool remains usable after a request validation error', async (t) => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5)
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('ok')
@@ -972,14 +933,14 @@ test('pool remains usable after a request validation error', async (t) => {
   // Warm the pool so that a single idle client is in rotation.
   {
     const { statusCode, body } = await pool.request({ path: '/', method: 'GET' })
-    t.strictEqual(statusCode, 200)
+    t.assert.strictEqual(statusCode, 200)
     await body.text()
   }
 
   // A synchronously rejected dispatch must not take the idle client out of
   // rotation waiting for a drain event that never comes.
   // See https://github.com/nodejs/undici/issues/6054
-  await t.rejects(
+  await t.assert.rejects(
     pool.request({ path: '/', method: 'GET', headers: { 'x-invalid': '\n' } }),
     { code: 'UND_ERR_INVALID_ARG' }
   )
@@ -990,16 +951,16 @@ test('pool remains usable after a request validation error', async (t) => {
       setTimeout(() => reject(new Error('pool stalled after a validation error')), 1000)
     })
   ])
-  t.strictEqual(statusCode, 200)
+  t.assert.strictEqual(statusCode, 200)
   await body.text()
 
   // The client slot was never consumed, so it stays available.
-  t.strictEqual(pool.stats.connected, 1)
-  t.strictEqual(pool.stats.size, 0)
+  t.assert.strictEqual(pool.stats.connected, 1)
+  t.assert.strictEqual(pool.stats.size, 0)
 })
 
 test('pool keeps draining the queue when a queued request fails validation', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
 
   const server = createServer({ joinDuplicateHeaders: true }, async (req, res) => {
     if (req.url === '/slow') {
@@ -1029,7 +990,7 @@ test('pool keeps draining the queue when a queued request fails validation', asy
     await body.text()
   }
 
-  await t.rejects(invalid, { code: 'UND_ERR_INVALID_ARG' })
+  await t.assert.rejects(invalid, { code: 'UND_ERR_INVALID_ARG' })
 
   const { statusCode, body } = await Promise.race([
     valid,
@@ -1037,12 +998,12 @@ test('pool keeps draining the queue when a queued request fails validation', asy
       setTimeout(() => reject(new Error('pool stalled after a queued validation error')), 1000)
     })
   ])
-  t.strictEqual(statusCode, 200)
+  t.assert.strictEqual(statusCode, 200)
   await body.text()
 })
 
 test('pool request abort in queue', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('asd')
@@ -1063,12 +1024,12 @@ test('pool request abort in queue', async (t) => {
       onRequestStart () {
       },
       onResponseStart (_controller, statusCode, headers) {
-        t.strictEqual(statusCode, 200)
+        t.assert.strictEqual(statusCode, 200)
       },
       onResponseData (_controller, chunk) {
       },
       onResponseEnd () {
-        t.ok(true, 'pass')
+        t.assert.ok(true, 'pass')
       },
       onResponseError () {
       }
@@ -1080,16 +1041,14 @@ test('pool request abort in queue', async (t) => {
       method: 'GET',
       signal
     }, (err) => {
-      t.strictEqual(err.code, 'UND_ERR_ABORTED')
+      t.assert.strictEqual(err.code, 'UND_ERR_ABORTED')
     })
     signal.emit('abort')
   })
-
-  await t.completed
 })
 
 test('pool stream abort in queue', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('asd')
@@ -1110,12 +1069,12 @@ test('pool stream abort in queue', async (t) => {
       onRequestStart () {
       },
       onResponseStart (_controller, statusCode, headers) {
-        t.strictEqual(statusCode, 200)
+        t.assert.strictEqual(statusCode, 200)
       },
       onResponseData (_controller, chunk) {
       },
       onResponseEnd () {
-        t.ok(true, 'pass')
+        t.assert.ok(true, 'pass')
       },
       onResponseError () {
       }
@@ -1127,16 +1086,14 @@ test('pool stream abort in queue', async (t) => {
       method: 'GET',
       signal
     }, ({ body }) => body, (err) => {
-      t.strictEqual(err.code, 'UND_ERR_ABORTED')
+      t.assert.strictEqual(err.code, 'UND_ERR_ABORTED')
     })
     signal.emit('abort')
   })
-
-  await t.completed
 })
 
 test('pool pipeline abort in queue', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('asd')
@@ -1157,12 +1114,12 @@ test('pool pipeline abort in queue', async (t) => {
       onRequestStart () {
       },
       onResponseStart (_controller, statusCode, headers) {
-        t.strictEqual(statusCode, 200)
+        t.assert.strictEqual(statusCode, 200)
       },
       onResponseData (_controller, chunk) {
       },
       onResponseEnd () {
-        t.ok(true, 'pass')
+        t.assert.ok(true, 'pass')
       },
       onResponseError () {
       }
@@ -1174,16 +1131,14 @@ test('pool pipeline abort in queue', async (t) => {
       method: 'GET',
       signal
     }, ({ body }) => body).end().on('error', (err) => {
-      t.strictEqual(err.code, 'UND_ERR_ABORTED')
+      t.assert.strictEqual(err.code, 'UND_ERR_ABORTED')
     })
     signal.emit('abort')
   })
-
-  await t.completed
 })
 
 test('pool stream constructor error destroy body', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('asd')
@@ -1210,10 +1165,10 @@ test('pool stream constructor error destroy body', async (t) => {
           'transfer-encoding': 'fail'
         }
       }, () => {
-        t.fail()
+        t.assert.fail()
       }, (err) => {
-        t.strictEqual(err.code, 'UND_ERR_INVALID_ARG')
-        t.strictEqual(body.destroyed, true)
+        t.assert.strictEqual(err.code, 'UND_ERR_INVALID_ARG')
+        t.assert.strictEqual(body.destroyed, true)
       })
     }
 
@@ -1227,19 +1182,17 @@ test('pool stream constructor error destroy body', async (t) => {
         method: 'CONNECT',
         body
       }, () => {
-        t.fail()
+        t.assert.fail()
       }, (err) => {
-        t.strictEqual(err.code, 'UND_ERR_INVALID_ARG')
-        t.strictEqual(body.destroyed, true)
+        t.assert.strictEqual(err.code, 'UND_ERR_INVALID_ARG')
+        t.assert.strictEqual(body.destroyed, true)
       })
     }
   })
-
-  await t.completed
 })
 
 test('pool request constructor error destroy body', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('asd')
@@ -1266,8 +1219,8 @@ test('pool request constructor error destroy body', async (t) => {
           'transfer-encoding': 'fail'
         }
       }, (err) => {
-        t.strictEqual(err.code, 'UND_ERR_INVALID_ARG')
-        t.strictEqual(body.destroyed, true)
+        t.assert.strictEqual(err.code, 'UND_ERR_INVALID_ARG')
+        t.assert.strictEqual(body.destroyed, true)
       })
     }
 
@@ -1281,17 +1234,15 @@ test('pool request constructor error destroy body', async (t) => {
         method: 'CONNECT',
         body
       }, (err) => {
-        t.strictEqual(err.code, 'UND_ERR_INVALID_ARG')
-        t.strictEqual(body.destroyed, true)
+        t.assert.strictEqual(err.code, 'UND_ERR_INVALID_ARG')
+        t.assert.strictEqual(body.destroyed, true)
       })
     }
   })
-
-  await t.completed
 })
 
 test('pool close waits for all requests', async (t) => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('asd')
@@ -1309,37 +1260,35 @@ test('pool close waits for all requests', async (t) => {
       path: '/',
       method: 'GET'
     }, (err) => {
-      t.ifError(err)
+      t.assert.ifError(err)
     })
 
     client.request({
       path: '/',
       method: 'GET'
     }, (err) => {
-      t.ifError(err)
+      t.assert.ifError(err)
     })
 
     client.close(() => {
-      t.ok(true, 'pass')
+      t.assert.ok(true, 'pass')
     })
 
     client.close(() => {
-      t.ok(true, 'pass')
+      t.assert.ok(true, 'pass')
     })
 
     client.request({
       path: '/',
       method: 'GET'
     }, (err) => {
-      t.ok(err instanceof errors.ClientClosedError)
+      t.assert.ok(err instanceof errors.ClientClosedError)
     })
   })
-
-  await t.completed
 })
 
 test('pool destroyed', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('asd')
@@ -1358,15 +1307,13 @@ test('pool destroyed', async (t) => {
       path: '/',
       method: 'GET'
     }, (err) => {
-      t.ok(err instanceof errors.ClientDestroyedError)
+      t.assert.ok(err instanceof errors.ClientDestroyedError)
     })
   })
-
-  await t.completed
 })
 
 test('pool destroy fails queued requests', async (t) => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('asd')
@@ -1385,38 +1332,37 @@ test('pool destroy fails queued requests', async (t) => {
       path: '/',
       method: 'GET'
     }, (err) => {
-      t.strictEqual(err, _err)
+      t.assert.strictEqual(err, _err)
     })
 
     client.request({
       path: '/',
       method: 'GET'
     }, (err) => {
-      t.strictEqual(err, _err)
+      t.assert.strictEqual(err, _err)
     })
 
-    t.strictEqual(client.destroyed, false)
+    t.assert.strictEqual(client.destroyed, false)
     client.destroy(_err, () => {
-      t.ok(true, 'pass')
+      t.assert.ok(true, 'pass')
     })
-    t.strictEqual(client.destroyed, true)
+    t.assert.strictEqual(client.destroyed, true)
 
     client.request({
       path: '/',
       method: 'GET'
     }, (err) => {
-      t.ok(err instanceof errors.ClientDestroyedError)
+      t.assert.ok(err instanceof errors.ClientDestroyedError)
     })
   })
-  await t.completed
 })
 
 test('stats', async (t) => {
-  t = tspl(t, { plan: 11 })
+  t.plan(11, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
-    t.strictEqual('/', req.url)
-    t.strictEqual('GET', req.method)
+    t.assert.strictEqual('/', req.url)
+    t.assert.strictEqual('GET', req.method)
     res.setHeader('content-type', 'text/plain')
     res.end('hello')
   })
@@ -1426,25 +1372,23 @@ test('stats', async (t) => {
     const client = new Pool(`http://localhost:${server.address().port}`)
     after(() => client.destroy())
 
-    t.strictEqual(client[kUrl].origin, `http://localhost:${server.address().port}`)
+    t.assert.strictEqual(client[kUrl].origin, `http://localhost:${server.address().port}`)
 
     client.request({ path: '/', method: 'GET' }, (err, { statusCode, headers, body }) => {
-      t.ifError(err)
-      t.strictEqual(statusCode, 200)
-      t.strictEqual(client.stats.connected, 1)
-      t.strictEqual(client.stats.free, 0)
-      t.strictEqual(client.stats.pending, 0)
-      t.strictEqual(client.stats.queued, 0)
-      t.strictEqual(client.stats.running, 1)
-      t.strictEqual(client.stats.size, 1)
+      t.assert.ifError(err)
+      t.assert.strictEqual(statusCode, 200)
+      t.assert.strictEqual(client.stats.connected, 1)
+      t.assert.strictEqual(client.stats.free, 0)
+      t.assert.strictEqual(client.stats.pending, 0)
+      t.assert.strictEqual(client.stats.queued, 0)
+      t.assert.strictEqual(client.stats.running, 1)
+      t.assert.strictEqual(client.stats.size, 1)
     })
   })
-
-  await t.completed
 })
 
 test('pool does not dispatch to clientTtl-evicted client when stale drain fires', async (t) => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5)
 
   let created = 0
   const clients = []
@@ -1494,7 +1438,7 @@ test('pool does not dispatch to clientTtl-evicted client when stale drain fires'
 
   // First dispatch: creates C1, C1 emits connect (TTL timestamp recorded), returns true
   pool.dispatch({ path: '/', method: 'GET' }, handler)
-  t.strictEqual(created, 1, 'C1 created')
+  t.assert.strictEqual(created, 1, 'C1 created')
 
   // Wait for clientTtl to expire
   await new Promise(resolve => setTimeout(resolve, 10))
@@ -1502,18 +1446,18 @@ test('pool does not dispatch to clientTtl-evicted client when stale drain fires'
   // Second dispatch: C1's TTL expired → evicted (closed=true), C2 created.
   // C2.dispatch returns false (mid-handshake) → C2[kNeedDrain]=true → pool at capacity.
   pool.dispatch({ path: '/', method: 'GET' }, handler)
-  t.strictEqual(created, 2, 'C2 created after C1 evicted by TTL')
+  t.assert.strictEqual(created, 2, 'C2 created after C1 evicted by TTL')
 
   const c1 = clients[0]
-  t.strictEqual(c1.closed, true, 'C1 closed after TTL eviction')
+  t.assert.strictEqual(c1.closed, true, 'C1 closed after TTL eviction')
 
   // Third dispatch: C2 is at capacity and connections limit reached → item queued in pool
   pool.dispatch({ path: '/', method: 'GET' }, handler)
-  t.strictEqual(pool.stats.queued, 1, 'request sits in pool queue while C2 is connecting')
+  t.assert.strictEqual(pool.stats.queued, 1, 'request sits in pool queue while C2 is connecting')
 
   // Simulate C1 completing an in-flight response — its stale drain listener fires.
   // Without the fix kOnDrain(C1) dispatches the queued item to the closed C1,
   // throwing ClientClosedError. With the fix it returns early for closed clients.
   c1.emit('drain', new URL('http://notahost'), [c1])
-  t.ok(true, 'no ClientClosedError when evicted client emits drain')
+  t.assert.ok(true, 'no ClientClosedError when evicted client emits drain')
 })
