@@ -4,6 +4,7 @@ const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { once } = require('node:events')
 const { Client } = require('..')
+const { guardAgainstUnexpectedDisconnect } = require('./utils/h2-disconnect-guard')
 const { createServer } = require('node:http')
 
 test('https://github.com/nodejs/undici/issues/803', { timeout: 60000 }, async (t) => {
@@ -41,11 +42,7 @@ test('https://github.com/nodejs/undici/issues/803', { timeout: 60000 }, async (t
   const client = new Client(`http://localhost:${server.address().port}`)
   after(() => client.close())
 
-  client.on('disconnect', () => {
-    if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
-    }
-  })
+  guardAgainstUnexpectedDisconnect(t, client)
 
   client.request({
     path: '/',

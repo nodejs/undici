@@ -11,6 +11,7 @@ const { Readable } = require('node:stream')
 const pem = require('@metcoder95/https-pem')
 
 const { Client, FormData, Response } = require('..')
+const { guardAgainstUnexpectedDisconnect } = require('./utils/h2-disconnect-guard')
 
 test('Should handle h2 request without body', async t => {
   t = tspl(t, { plan: 9 })
@@ -49,11 +50,7 @@ test('Should handle h2 request without body', async t => {
   })
   after(() => client.close())
 
-  client.on('disconnect', () => {
-    if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
-    }
-  })
+  guardAgainstUnexpectedDisconnect(t, client)
 
   const response = await client.request({
     path: '/',
@@ -206,11 +203,7 @@ test('Should handle h2 request with body (string or buffer) - dispatch', async t
   })
   after(() => client.close())
 
-  client.on('disconnect', () => {
-    if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
-    }
-  })
+  guardAgainstUnexpectedDisconnect(t, client)
 
   client.dispatch(
     {
@@ -280,11 +273,7 @@ test('Should handle h2 request raw response headers', async t => {
   })
   after(() => client.close())
 
-  client.on('disconnect', () => {
-    if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
-    }
-  })
+  guardAgainstUnexpectedDisconnect(t, client)
 
   const { statusCode, headers, body } = await client.request({
     path: '/',
@@ -348,11 +337,7 @@ test('Should handle h2 request with body (stream)', async t => {
   })
   after(() => client.close())
 
-  client.on('disconnect', () => {
-    if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
-    }
-  })
+  guardAgainstUnexpectedDisconnect(t, client)
 
   const response = await client.request({
     path: '/',
@@ -496,11 +481,7 @@ test('Should handle h2 request with body (iterable)', async t => {
   })
   after(() => client.close())
 
-  client.on('disconnect', () => {
-    if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
-    }
-  })
+  guardAgainstUnexpectedDisconnect(t, client)
 
   const response = await client.request({
     path: '/',
@@ -564,11 +545,7 @@ test('Should handle h2 request with body (Blob)', async t => {
   })
   after(() => client.close())
 
-  client.on('disconnect', () => {
-    if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
-    }
-  })
+  guardAgainstUnexpectedDisconnect(t, client)
 
   const response = await client.request({
     path: '/',
@@ -634,11 +611,7 @@ test('Should handle h2 request with body (Blob:ArrayBuffer)',
     })
     after(() => client.close())
 
-    client.on('disconnect', () => {
-      if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
-      }
-    })
+    guardAgainstUnexpectedDisconnect(t, client)
 
     const response = await client.request({
       path: '/',

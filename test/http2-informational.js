@@ -8,6 +8,7 @@ const { once } = require('node:events')
 const pem = require('@metcoder95/https-pem')
 
 const { Client } = require('..')
+const { guardAgainstUnexpectedDisconnect } = require('./utils/h2-disconnect-guard')
 
 // https://github.com/nodejs/undici/blob/main/docs/docs/api/Dispatcher.md
 // `onInfo` is documented as "Invoked for each informational (1xx) response".
@@ -41,11 +42,7 @@ test('h2 forwards 1xx informational responses to onInfo', async t => {
   })
   after(() => client.close())
 
-  client.on('disconnect', () => {
-    if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
-    }
-  })
+  guardAgainstUnexpectedDisconnect(t, client)
 
   const infos = []
   const response = await client.request({

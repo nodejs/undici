@@ -9,6 +9,7 @@ const { readFileSync } = require('node:fs')
 const { join } = require('node:path')
 
 const { Client } = require('..')
+const { guardAgainstUnexpectedDisconnect } = require('./utils/h2-disconnect-guard')
 
 // get the crypto fixtures
 const key = readFileSync(join(__dirname, 'fixtures', 'key.pem'), 'utf8')
@@ -63,11 +64,7 @@ test('Should upgrade to HTTP/2 when HTTPS/1 is available for GET', async (t) => 
   // close the client on teardown
   after(() => client.close())
 
-  client.on('disconnect', () => {
-    if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
-    }
-  })
+  guardAgainstUnexpectedDisconnect(t, client)
 
   // make an undici request using where it wants http/2
   const response = await client.request({
@@ -217,11 +214,7 @@ test('Should upgrade to HTTP/2 when HTTPS/1 is available for POST', async (t) =>
   // close the client on teardown
   after(() => client.close())
 
-  client.on('disconnect', () => {
-    if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
-    }
-  })
+  guardAgainstUnexpectedDisconnect(t, client)
 
   // make an undici request using where it wants http/2
   const response = await client.request({
