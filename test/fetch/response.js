@@ -267,6 +267,48 @@ describe('Check the Content-Type of invalid formData', () => {
   })
 })
 
+test('cached-source body fast path matches the stream path on edge cases', async (t) => {
+  // These four assertions cover the four behaviours a cached-source body must
+  // preserve on top of the stream path. All four pass against Node's built-in
+  // fetch (which uses the stream path) and must keep passing against the fast
+  // path. Each is small enough to show WHY the assertion is there, so a
+  // regression is easy to diagnose when one flips.
+
+  // 1) A stream read through `response.body` must mark the body unusable, so
+  //    a later `text()` rejects with a TypeError. The fast path must consult
+  //    `bodyUnusable` before taking over.
+  const r = new Response('hi')
+  // Drain the stream via `body` so the body becomes disturbed.
+  const reader = r.body.getReader()
+  while (!(await reader.read()).done) { /* drain */ }
+  await t.assert.rejects(() => r.text(), TypeError)
+
+  // 2) `bodyUsed` must be true after `text()` on a cached-source body, even
+  //    though the fast path never touches `body.stream`. The getter also
+  //    consults the body's own consumed-state closure.
+  const r2 = new Response('hi')
+  await r2.text()
+  t.assert.strictEqual(r2.bodyUsed, true)
+
+  // 3) Per https://fetch.spec.whatwg.org/#bodyinit-safely-extract step 10 for
+  //    BufferSource, the body's source is a COPY of the caller's bytes at
+  //    construction time. A later mutation of the caller's buffer must not
+  //    leak into the Response.
+  const bytes = new Uint8Array([97, 98])
+  const r3 = new Response(bytes)
+  bytes[0] = 122
+  t.assert.strictEqual(await r3.text(), 'ab')
+
+  // 4) `text()` and `json()` strip a leading U+FEFF (BOM). The fast path with
+  //    a string source goes through JSON.parse directly, which rejects a BOM,
+  //    so the fast path must slice it off when the converter is text/json.
+  const parsed = await new Response('﻿{"a":1}').json()
+  t.assert.deepStrictEqual(parsed, { a: 1 })
+
+  const textWithBom = await new Response('﻿hello').text()
+  t.assert.strictEqual(textWithBom, 'hello')
+})
+
 test('clone body garbage collection', async (t) => {
   if (typeof global.gc === 'undefined') {
     throw new Error('gc is not available. Run with \'--expose-gc\'.')
