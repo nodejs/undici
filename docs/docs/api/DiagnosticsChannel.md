@@ -570,10 +570,13 @@ listeners is a single `hasSubscribers` check.
 ### A note on `retry` and other re-dispatching interceptors
 
 The `retry` interceptor (and any interceptor that re-dispatches on error) calls
-the client's underlying `dispatch` directly, bypassing the composed chain. As
-a result, retries fire a single `start` / `error` or `start` / `end` pair at
-the retry interceptor itself — subsequent attempts are not re-published as new
-hops. This matches undici's existing single-dispatch semantics and avoids
+the client's underlying `dispatch` directly, bypassing the composed chain. When
+`retry` is the first interceptor in the composed chain (so no outer interceptor
+sees the re-dispatch), the call fires a single `start` / `error` or `start` /
+`end` pair at the retry interceptor itself — subsequent attempts are not
+re-published as new hops. If `retry` is composed after another interceptor,
+each re-dispatch still enters the outer interceptor and fires new events there.
+This matches undici's existing single-dispatch semantics and avoids
 double-counting.
 
 [`'undici:client:beforeConnect'`]: #event-undiciclientbeforeconnect
