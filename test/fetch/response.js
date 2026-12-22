@@ -307,6 +307,17 @@ test('cached-source body fast path matches the stream path on edge cases', async
 
   const textWithBom = await new Response('﻿hello').text()
   t.assert.strictEqual(textWithBom, 'hello')
+
+  // 5) A detached ArrayBuffer source maps to an empty byte sequence per
+  //    https://webidl.spec.whatwg.org/#dfn-get-buffer-source-copy, matching
+  //    what the slow path (webidl.util.getCopyOfBytesHeldByBufferSource)
+  //    does. Caught by test/fetch/issue-4789.js on the first CI run; this
+  //    assertion is cheaper to run and anchors the behaviour in one place.
+  if (typeof ArrayBuffer.prototype.transfer === 'function') {
+    const buf = new TextEncoder().encode('hello')
+    buf.buffer.transfer()
+    t.assert.strictEqual(await new Response(buf).text(), '')
+  }
 })
 
 test('clone body garbage collection', async (t) => {
