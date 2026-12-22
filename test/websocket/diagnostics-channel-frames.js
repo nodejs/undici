@@ -455,7 +455,7 @@ test('diagnostics channel - fragmented permessage-deflate frames publish decompr
   )
 })
 
-test('diagnostics channel - frameSent and frameReceived payloadData buffers are isolated copies', async (t) => {
+test('diagnostics channel - frameSent preserves unmasked text payload and handles typed array slices and DataView', async (t) => {
   const server = new WebSocketServer({ port: 0 })
   const { port } = server.address()
 
@@ -467,11 +467,13 @@ test('diagnostics channel - frameSent and frameReceived payloadData buffers are 
     })
   })
 
+  const sentFrames = []
+  const receivedFrames = []
   const onFrameSent = (message) => {
-    message.payloadData.fill(0x00)
+    sentFrames.push(message)
   }
   const onFrameReceived = (message) => {
-    message.payloadData.fill(0x00)
+    receivedFrames.push(message)
   }
 
   dc.channel('undici:websocket:frameSent').subscribe(onFrameSent)
@@ -491,21 +493,51 @@ test('diagnostics channel - frameSent and frameReceived payloadData buffers are 
   const done = new Promise((resolve) => {
     ws.addEventListener('message', (event) => {
       clientReceived.push(event.data)
-      if (clientReceived.length === 2) resolve()
+      if (clientReceived.length === 5) resolve()
     })
   })
 
-  ws.send('immutable-text')
-  ws.send(new Uint8Array([1, 2, 3, 4]))
+  const backing = new Uint8Array([0, 1, 2, 3, 4, 5, 6, 7])
+  const slice = backing.subarray(2, 6)
+  const view = new DataView(backing.buffer, 3, 4)
+  const directBuffer = Buffer.from([9, 8, 7])
+  const directArrayBuffer = new Uint8Array([10, 11, 12]).buffer
+
+  ws.send('unmasked-text')
+  ws.send(slice)
+  ws.send(view)
+  ws.send(directBuffer)
+  ws.send(directArrayBuffer)
 
   await done
   ws.close()
   await once(ws, 'close')
 
-  t.assert.strictEqual(serverReceived[0].data.toString('utf8'), 'immutable-text')
-  t.assert.deepStrictEqual(serverReceived[1].data, Buffer.from([1, 2, 3, 4]))
-  t.assert.strictEqual(clientReceived[0], 'immutable-text')
-  t.assert.deepStrictEqual(Buffer.from(clientReceived[1]), Buffer.from([1, 2, 3, 4]))
+  const dataSent = sentFrames.filter((f) => f.opcode === opcodes.TEXT || f.opcode === opcodes.BINARY)
+  const dataReceived = receivedFrames.filter((f) => f.opcode === opcodes.TEXT || f.opcode === opcodes.BINARY)
+
+  t.assert.strictEqual(dataSent.length, 5)
+  t.assert.strictEqual(dataReceived.length, 5)
+
+  // Verify stored payloadData references remain unmasked after sending completes
+  t.assert.strictEqual(dataSent[0].payloadData.toString('utf8'), 'unmasked-text')
+  t.assert.deepStrictEqual(dataSent[1].payloadData, Buffer.from([2, 3, 4, 5]))
+  t.assert.deepStrictEqual(dataSent[2].payloadData, Buffer.from([3, 4, 5, 6]))
+  t.assert.strictEqual(dataSent[3].payloadData, directBuffer)
+  t.assert.deepStrictEqual(dataSent[4].payloadData, Buffer.from([10, 11, 12]))
+  t.assert.strictEqual(dataSent[4].payloadData.buffer, directArrayBuffer)
+
+  t.assert.strictEqual(serverReceived[0].data.toString('utf8'), 'unmasked-text')
+  t.assert.deepStrictEqual(serverReceived[1].data, Buffer.from([2, 3, 4, 5]))
+  t.assert.deepStrictEqual(serverReceived[2].data, Buffer.from([3, 4, 5, 6]))
+  t.assert.deepStrictEqual(serverReceived[3].data, Buffer.from([9, 8, 7]))
+  t.assert.deepStrictEqual(serverReceived[4].data, Buffer.from([10, 11, 12]))
+
+  t.assert.strictEqual(clientReceived[0], 'unmasked-text')
+  t.assert.deepStrictEqual(Buffer.from(clientReceived[1]), Buffer.from([2, 3, 4, 5]))
+  t.assert.deepStrictEqual(Buffer.from(clientReceived[2]), Buffer.from([3, 4, 5, 6]))
+  t.assert.deepStrictEqual(Buffer.from(clientReceived[3]), Buffer.from([9, 8, 7]))
+  t.assert.deepStrictEqual(Buffer.from(clientReceived[4]), Buffer.from([10, 11, 12]))
 })
 
 test('diagnostics channel - WebSocketStream does not publish WebSocket diagnostics events', async (t) => {

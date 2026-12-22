@@ -356,7 +356,10 @@ Published right before the [`WebSocket`][] opening handshake request is sent.
 * `message` {Object}
   * `websocket` {WebSocket} The `WebSocket` instance.
   * `request` {Object}
-    * `headers` {Object} The request headers prepared for the opening handshake.
+    * `headers` {Object} The caller-supplied and `Sec-WebSocket-*` request
+      headers prepared for the opening handshake, before transport-level headers
+      such as `host`, `upgrade`, and `connection` are added by the fetch
+      pipeline.
 
 ```mjs
 import diagnosticsChannel from 'node:diagnostics_channel'
