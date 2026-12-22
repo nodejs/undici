@@ -57,40 +57,100 @@ jobs:
       node-version: ${{ needs.nightly-version.outputs.major }}
       node-download-server-path: '/nightly'
 
+  alpha-version:
+    name: Resolve current alpha version
+    if: github.repository == 'nodejs/undici'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+    steps:
+      # Pre-releases of the next major (e.g. v27.0.0-alpha.0.4.0) are published
+      # under /download/release. The output is empty once that major has a
+      # stable release, and the alpha tests are skipped.
+      - name: Determine latest alpha version
+        id: resolve
+        run: |
+          version=$(curl -fsSL https://nodejs.org/download/release/index.json | jq -r '
+            (map(select(.version | contains("-") | not)) | map(.version | ltrimstr("v") | split(".")[0] | tonumber) | max) as $stable
+            | map(select(.version | contains("-")))
+            | map(select((.version | ltrimstr("v") | split(".")[0] | tonumber) > $stable))
+            | .[0].version // ""
+            | ltrimstr("v")')
+          if [[ -n "$version" ]] && ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9A-Za-z.-]+$ ]]; then
+            echo "Failed to resolve the latest alpha version" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  test-alpha:
+    name: Test with Node.js ${{ needs.alpha-version.outputs.version }} on ${{ matrix.runs-on }}
+    if: github.repository == 'nodejs/undici' && needs.alpha-version.outputs.version != ''
+    needs: alpha-version
+    strategy:
+      fail-fast: false
+      max-parallel: 0
+      matrix:
+        runs-on: [ubuntu-latest, windows-latest, macos-latest]
+    uses: ./.github/workflows/nodejs.yml
+    with:
+      node-version: ${{ needs.alpha-version.outputs.version }}
+      runs-on: ${{ matrix.runs-on }}
+    secrets: inherit
+
   report-failure:
-    if: ${{ always() && (needs.nightly-version.result == 'failure' || needs.test.result == 'failure' || needs.test-shared-builtin.result == 'failure' || needs.autobahn.result == 'failure') }}
+    # A job that hangs is cancelled when it times out, so report those too.
+    # Nothing is reported when the whole run is cancelled by hand.
+    if: ${{ !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
     needs:
       - nightly-version
       - test
       - test-shared-builtin
       - autobahn
+      - alpha-version
+      - test-alpha
     runs-on: ubuntu-latest
     permissions:
       issues: write
     steps:
       - name: Create or update issue
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          NEEDS: ${{ toJSON(needs) }}
         with:
           script: |
             const ISSUE_TITLE = "Nightly tests are failing"
 
             const actionRunUrl = "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
+            const failed = Object.entries(JSON.parse(process.env.NEEDS))
+              .filter(([, job]) => job.result === "failure" || job.result === "cancelled")
+              .map(([name, job]) => `- \`${name}\`: ${job.result === "cancelled" ? "timed out" : "failed"}`)
+              .join("\n")
+
+            const body = `Tests against nightly failed, see: ${actionRunUrl}\n\n${failed}`
+
             const issueContext = {
               owner: context.repo.owner,
               repo: context.repo.repo
             }
 
-            let issue = (await github.rest.issues.listForRepo({
+            const issue = (await github.rest.issues.listForRepo({
               state: "open",
               creator: "github-actions[bot]",
               ...issueContext
             })).data.find((issue) => issue.title === ISSUE_TITLE)
 
-            if(!issue) {
-              issue = (await github.rest.issues.create({
+            if (!issue) {
+              await github.rest.issues.create({
                 title: ISSUE_TITLE,
-                body: `Tests against nightly failed, see: ${actionRunUrl}`,
+                body,
                 ...issueContext
-              })).data
+              })
+            } else {
+              // Point the open issue at the latest failing run.
+              await github.rest.issues.update({
+                issue_number: issue.number,
+                body,
+                ...issueContext
+              })
             }
