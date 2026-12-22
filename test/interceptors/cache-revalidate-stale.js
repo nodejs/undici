@@ -22,6 +22,10 @@ test('revalidates the request when the response is stale', async () => {
     res.end('hello world ' + count++)
   })
 
+  // Node.js v27 raised the default keepAliveTimeout to 65s. With the clock
+  // faked, the setImmediate that validates an idle keep-alive socket never
+  // runs, so keep the connection expiring when the clock is advanced.
+  server.keepAliveTimeout = 5000
   server.listen(0)
   await once(server, 'listening')
 
@@ -101,6 +105,10 @@ describe('revalidates the request, handles 304s during stale-while-revalidate', 
       }
     })
 
+    // Node.js v27 raised the default keepAliveTimeout to 65s. With the clock
+    // faked, the setImmediate that validates an idle keep-alive socket never
+    // runs, so keep the connection expiring when the clock is advanced.
+    server.keepAliveTimeout = 5000
     server.listen(0)
     await once(server, 'listening')
 

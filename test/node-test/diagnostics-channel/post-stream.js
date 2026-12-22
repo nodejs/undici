@@ -99,7 +99,8 @@ test('Diagnostics channel - post stream', (t) => {
       Buffer.from('Connection'),
       Buffer.from('keep-alive'),
       Buffer.from('Keep-Alive'),
-      Buffer.from('timeout=5'),
+      // The default keepAliveTimeout depends on the Node.js version.
+      Buffer.from(`timeout=${Math.floor(server.keepAliveTimeout / 1000)}`),
       Buffer.from('Transfer-Encoding'),
       Buffer.from('chunked')
     ]
