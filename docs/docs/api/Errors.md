@@ -129,6 +129,9 @@ The socket was destroyed because establishing the connection exceeded the
 
 * `name` {string} Always `'ConnectTimeoutError'`.
 * `code` {string} Always `'UND_ERR_CONNECT_TIMEOUT'`.
+* `timeout` {number|undefined} The timeout configured for the operation, in
+  milliseconds. Set when the error is raised by undici; `undefined` when the
+  error is constructed without the `timeout` option.
 
 When `autoSelectFamily` is enabled and every attempted address times out, Node.js
 raises an `AggregateError`. undici normalizes these multi-address timeouts into a
@@ -153,6 +156,9 @@ The socket was destroyed because receiving the response headers exceeded the
 
 * `name` {string} Always `'HeadersTimeoutError'`.
 * `code` {string} Always `'UND_ERR_HEADERS_TIMEOUT'`.
+* `timeout` {number|undefined} The timeout configured for the operation, in
+  milliseconds. Set when the error is raised by undici; `undefined` when the
+  error is constructed without the `timeout` option.
 
 ## Class: `HeadersOverflowError`
 
@@ -189,6 +195,9 @@ The socket was destroyed because reading the response body exceeded the
 
 * `name` {string} Always `'BodyTimeoutError'`.
 * `code` {string} Always `'UND_ERR_BODY_TIMEOUT'`.
+* `timeout` {number|undefined} The timeout configured for the operation, in
+  milliseconds. Set when the error is raised by undici; `undefined` when the
+  error is constructed without the `timeout` option.
 
 ## Class: `InvalidArgumentError`
 

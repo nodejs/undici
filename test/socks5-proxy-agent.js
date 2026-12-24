@@ -350,7 +350,7 @@ test('Socks5ProxyAgent - times out a stalled TLS upgrade', { timeout: 3000 }, as
 })
 
 test('Socks5ProxyAgent - times out a stalled CONNECT response', { timeout: 3000 }, async (t) => {
-  const p = tspl(t, { plan: 3 })
+  const p = tspl(t, { plan: 4 })
   const { server: stalledProxy, sockets: proxySockets } = await createStalledSocks5Proxy({
     stallOnConnect: true
   })
@@ -372,6 +372,7 @@ test('Socks5ProxyAgent - times out a stalled CONNECT response', { timeout: 3000 
   } catch (err) {
     p.ok(err instanceof ConnectTimeoutError)
     p.strictEqual(err.code, 'UND_ERR_CONNECT_TIMEOUT')
+    p.strictEqual(err.timeout, 100)
   }
 
   p.strictEqual(getPools(agent).size, 0, 'failed CONNECT should remove the origin pool')
