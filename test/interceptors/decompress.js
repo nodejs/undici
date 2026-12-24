@@ -4,7 +4,7 @@ const { test, after } = require('node:test')
 const assert = require('node:assert/strict')
 const { createServer } = require('node:http')
 const { once } = require('node:events')
-const { createGzip, createDeflate, createBrotliCompress, createZstdCompress, deflateRawSync, deflateSync, gzipSync } = require('node:zlib')
+const { brotliCompressSync, createGzip, createDeflate, createBrotliCompress, createZstdCompress, deflateRawSync, deflateSync, gzipSync, zstdCompressSync } = require('node:zlib')
 const { tspl } = require('@matteo.collina/tspl')
 
 const { Client, DecoratorHandler, errors, getGlobalDispatcher, setGlobalDispatcher, request, interceptors } = require('../..')
@@ -2522,3 +2522,139 @@ test('should converge a downstream onResponseEnd throw to a per-request error (G
 
   await t.completed
 })
+
+const trailingBytesEncodings = {
+  gzip: gzipSync,
+  deflate: deflateSync,
+  br: brotliCompressSync,
+  'gzip, br': data => brotliCompressSync(gzipSync(data))
+}
+
+for (const [coding, encode] of Object.entries(trailingBytesEncodings)) {
+  test(`should abort the upstream when the ${coding} body continues after the encoded stream`, { timeout: 5000 }, async () => {
+    const data = 'The encoded stream ends before the response body does.'
+    // Larger than the decoder's highWaterMark, so the write returns false and
+    // the upstream is paused when the decoder reaches the end of the stream.
+    const body = Buffer.concat([encode(data), Buffer.alloc(128 * 1024)])
+
+    const chunks = []
+    let endCalls = 0
+    let receivedError
+    const terminal = Promise.withResolvers()
+    const { controller, sourceHandler, state } = createControlledDispatch({
+      onRequestStart () {},
+      onResponseStart () {},
+      onResponseData (controller, chunk) {
+        chunks.push(chunk)
+      },
+      onResponseEnd () {
+        endCalls++
+        terminal.resolve()
+      },
+      onResponseError (controller, error) {
+        receivedError = error
+        terminal.resolve()
+      }
+    })
+    sourceHandler.onResponseStart(controller, 200, { 'content-encoding': coding }, 'OK')
+    sourceHandler.onResponseData(controller, body)
+    assert.equal(state.paused, true)
+
+    await terminal.promise
+
+    assert.equal(receivedError, undefined)
+    assert.equal(endCalls, 1)
+    assert.equal(Buffer.concat(chunks).toString(), data)
+    assert.equal(state.aborted, true)
+    assert.ok(controller.reason instanceof errors.InformationalError)
+
+    // The rest of the response is ignored if it still arrives.
+    sourceHandler.onResponseData(controller, Buffer.alloc(16))
+    sourceHandler.onResponseEnd(controller, {})
+    assert.equal(endCalls, 1)
+    assert.equal(receivedError, undefined)
+  })
+}
+
+test('should close the connection when the body continues after the encoded stream', { timeout: 10000 }, async t => {
+  t = tspl(t, { plan: 3 })
+
+  const data = 'The client closes the connection once the encoded stream ends.'
+  const body = Buffer.concat([gzipSync(data), Buffer.alloc(512 * 1024)])
+
+  const server = createServer((req, res) => {
+    res.writeHead(200, { 'content-encoding': 'gzip' })
+    res.end(body)
+  })
+  // The server keeps the connection open: only the client can close it.
+  server.keepAliveTimeout = 60_000
+  const serverSocketClosed = new Promise(resolve => {
+    server.once('connection', socket => socket.once('close', resolve))
+  })
+
+  server.listen(0)
+  await once(server, 'listening')
+
+  const client = new Client(
+    `http://localhost:${server.address().port}`
+  ).compose(createDecompressInterceptor())
+
+  after(async () => {
+    // close() would wait for the connection that this test checks is closed.
+    await client.destroy()
+    server.closeAllConnections()
+    server.close()
+    await once(server, 'close')
+  })
+
+  const response = await client.request({
+    method: 'GET',
+    path: '/'
+  })
+
+  t.equal(response.statusCode, 200)
+  t.equal(await response.body.text(), data)
+
+  await serverSocketClosed
+  t.ok(true, 'the client closed the connection')
+
+  await t.completed
+})
+
+for (const [coding, encode] of [['gzip', gzipSync], ['deflate', deflateSync], ['br', brotliCompressSync], ['zstd', zstdCompressSync]]) {
+  test(`should keep the connection alive when the ${coding} body ends after the encoded stream arrives`, { timeout: 10000 }, async t => {
+    t = tspl(t, { plan: 3 })
+
+    const data = 'The end of the body arrives after the encoded stream.'
+    let connections = 0
+    const server = createServer((req, res) => {
+      res.writeHead(200, { 'content-encoding': coding })
+      res.write(encode(data))
+      setTimeout(() => res.end(), 20)
+    })
+    server.on('connection', () => {
+      connections++
+    })
+
+    server.listen(0)
+    await once(server, 'listening')
+
+    const client = new Client(
+      `http://localhost:${server.address().port}`
+    ).compose(createDecompressInterceptor())
+
+    after(async () => {
+      await client.close()
+      server.close()
+      await once(server, 'close')
+    })
+
+    for (let i = 0; i < 2; i++) {
+      const response = await client.request({ method: 'GET', path: '/' })
+      t.equal(await response.body.text(), data)
+    }
+    t.equal(connections, 1)
+
+    await t.completed
+  })
+}

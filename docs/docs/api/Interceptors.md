@@ -205,6 +205,11 @@ Any other coding, including `compress` and `x-compress`, is left untouched. As r
 [RFC 9659](https://www.rfc-editor.org/rfc/rfc9659.html), a `zstd` frame that
 requires a window size larger than 8 MB fails to decode.
 
+If the response body continues after the end of the encoded stream and the
+decoder ignores those bytes, the response completes when the encoded stream
+ends, and the interceptor closes the connection instead of reading the rest of
+the body.
+
 By default, decompression removes `Content-Encoding` and `Content-Length` from
 both the response headers and `controller.rawHeaders`.
 
