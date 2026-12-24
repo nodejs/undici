@@ -86,4 +86,32 @@ declare namespace Interceptors {
   export function dns (opts?: DNSInterceptorOpts): Dispatcher.DispatcherComposeInterceptor
   export function cache (opts?: CacheInterceptorOpts): Dispatcher.DispatcherComposeInterceptor
   export function deduplicate (opts?: DeduplicateInterceptorOpts): Dispatcher.DispatcherComposeInterceptor
+
+  // SSRF interceptor
+  export type SSRFInterceptorOpts = {
+    /** Protocols allowed for a request. When omitted, only `http:` and `https:` are allowed. */
+    allowProtocols?: string[]
+    /** Protocols to reject. Evaluated before `allowProtocols` for `http:`/`https:`. */
+    denyProtocols?: string[]
+    /** Hostname allowlist. A leading `.` matches subdomains (`.example.com`). When present, hosts not matching are rejected. */
+    allowHosts?: string[]
+    /** Hostname denylist. A leading `.` matches subdomains (`.internal`). Evaluated before `allowHosts`. */
+    denyHosts?: string[]
+    /** Literal IP addresses to accept even if they fall in a blocked range. */
+    allowAddresses?: string[]
+    /** Custom DNS resolution function with the same signature as `node:dns`'s `lookup` callback form: `(hostname, options, callback) => void`. Resolved addresses are still filtered by the policy. */
+    lookup?: (hostname: string, options: LookupOptions, callback: (err: NodeJS.ErrnoException | null, addresses: { address: string, family: 4 | 6 }[]) => void) => void
+  }
+
+  /**
+   * Protects requests against SSRF: validates the destination protocol,
+   * hostname and literal IP addresses, resolves hostname origins once, keeps
+   * only policy-accepted addresses (every DNS answer is classified) and
+   * connects to the validated address, pinning it for the connection so a
+   * DNS-rebinding answer cannot be used. Fails blocked requests with
+   * `errors.SSRFError` (`UND_ERR_SSRF`), including every redirect hop.
+   * Compose before the `redirect` interceptor so redirects are re-checked:
+   * `[ssrf(), redirect()]`.
+   */
+  export function ssrf (opts?: SSRFInterceptorOpts): Dispatcher.DispatcherComposeInterceptor
 }
