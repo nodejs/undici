@@ -566,6 +566,76 @@ describe('cache interceptor with async store', () => {
     strictEqual(count304, 1)
   })
 
+  test('stale-while-revalidate 304 strips fields marked private with async store', async () => {
+    const clock = FakeTimers.install({ now: 1 })
+    after(() => clock.uninstall())
+
+    let count200 = 0
+    let count304 = 0
+
+    const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
+      res.sendDate = false
+      res.setHeader('Date', new Date(clock.now).toUTCString())
+      res.setHeader('ETag', '"test-etag"')
+
+      if (req.headers['if-none-match']) {
+        count304++
+        res.statusCode = 304
+        res.setHeader('Cache-Control', 'public, max-age=10, private="X-Account"')
+        res.end()
+      } else {
+        count200++
+        res.setHeader('Cache-Control', 'public, max-age=10, stale-while-revalidate=3600')
+        res.setHeader('X-Account', 'alpha')
+        res.setHeader('X-Public', 'shared')
+        res.end('hello world')
+      }
+    })
+
+    server.listen(0)
+    await once(server, 'listening')
+
+    const store = new AsyncCacheStore()
+    const dispatcher = new Client(`http://localhost:${server.address().port}`)
+      .compose(interceptors.cache({ store }))
+
+    after(async () => {
+      server.close()
+      await dispatcher.close()
+    })
+
+    const url = `http://localhost:${server.address().port}`
+
+    {
+      const res = await request(url, { dispatcher })
+      strictEqual(await res.body.text(), 'hello world')
+      strictEqual(res.headers['x-account'], 'alpha')
+    }
+
+    // Advance past max-age into the stale-while-revalidate window
+    clock.tick(12000)
+
+    // Stale response triggers the background 304 revalidation
+    {
+      const res = await request(url, { dispatcher })
+      strictEqual(await res.body.text(), 'hello world')
+      await setTimeout(100)
+    }
+
+    // The refreshed entry must not keep the field the 304 marked private
+    {
+      clock.tick(10)
+      const res = await request(url, { dispatcher })
+      strictEqual(await res.body.text(), 'hello world')
+      strictEqual(res.headers.warning, undefined)
+      strictEqual(res.headers['x-account'], undefined)
+      strictEqual(res.headers['x-public'], 'shared')
+    }
+
+    strictEqual(count200, 1)
+    strictEqual(count304, 1)
+  })
+
   test('synchronous 304 revalidation refetches when Vary adds a request header', async () => {
     const clock = FakeTimers.install({ now: 1, toFake: ['Date'] })
     let count200 = 0
