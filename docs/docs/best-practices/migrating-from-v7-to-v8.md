@@ -196,6 +196,11 @@ Internally, Undici v8 stores its dispatcher under
 `Symbol.for('undici.globalDispatcher.2')` and mirrors a v1-compatible wrapper
 for legacy consumers such as Node.js built-in `fetch`.
 
+If an older undici has already stored a dispatcher under
+`Symbol.for('undici.globalDispatcher.1')` when Undici v8 is loaded, or stores
+one later, Undici v8 keeps it and uses it as its global dispatcher until
+`setGlobalDispatcher()` is called.
+
 If your code was reading or writing `Symbol.for('undici.globalDispatcher.1')`
 directly, migrate to the public APIs instead:
 
