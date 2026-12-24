@@ -162,14 +162,24 @@ test('Agent with the dns interceptor: a request is not sent on a connection veri
   }))
   t.after(() => agent.destroy())
 
-  const b = abortFirstWhileConnecting((host, signal) => agent.request({
-    origin: `https://${host}:${port}`,
+  const ac = new AbortController()
+  const a = agent.request({
+    origin: `https://a.test:${port}`,
     path: '/',
     method: 'GET',
-    signal
-  }))
+    signal: ac.signal
+  })
+  const b = agent.request({
+    origin: `https://b.test:${port}`,
+    path: '/',
+    method: 'GET'
+  })
+  const bRejection = assert.rejects(settlesWithin(b), { code: 'ERR_TLS_CERT_ALTNAME_INVALID' })
 
-  await assert.rejects(settlesWithin(b), { code: 'ERR_TLS_CERT_ALTNAME_INVALID' })
+  await new Promise(resolve => setTimeout(resolve, 50))
+  ac.abort()
+  await assert.rejects(a, { name: 'AbortError' })
+  await bRejection
   assert.deepStrictEqual(served, [])
 })
 
