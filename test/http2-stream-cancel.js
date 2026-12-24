@@ -9,6 +9,8 @@ const pem = require('@metcoder95/https-pem')
 
 const { Client } = require('..')
 
+const nodeMajor = Number(process.versions.node.split('.')[0])
+
 // RST_STREAM(CANCEL) received before the response is the one reset code Node
 // reports as a bare 'close' on the client stream:
 //
@@ -61,7 +63,7 @@ test('a stream cancelled before the response settles the request', async () => {
   assert.strictEqual(outcome, 'UND_ERR_INFO', 'a cancelled stream must not strand its request')
 })
 
-test('a stream cancelled after the response headers still completes', async () => {
+test('a stream cancelled after the response headers still settles', async () => {
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
 
   server.on('stream', (stream) => {
@@ -87,5 +89,15 @@ test('a stream cancelled after the response headers still completes', async () =
 
   const res = await client.request({ path: '/', method: 'GET' })
   assert.strictEqual(res.statusCode, 200)
-  assert.strictEqual(await res.body.text(), '')
+
+  if (nodeMajor >= 27) {
+    // Node.js v27+ errors a stream that is reset before its readable side
+    // ended, so the truncated body is reported instead of ending cleanly.
+    await assert.rejects(res.body.text(), {
+      code: 'ERR_HTTP2_STREAM_ABORTED',
+      http2ErrorCode: constants.NGHTTP2_CANCEL
+    })
+  } else {
+    assert.strictEqual(await res.body.text(), '')
+  }
 })
