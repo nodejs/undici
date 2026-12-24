@@ -8,6 +8,7 @@ const { once } = require('node:events')
 const pem = require('@metcoder95/https-pem')
 
 const { Client } = require('..')
+const { guardAgainstUnexpectedDisconnect } = require('./utils/h2-disconnect-guard')
 
 test('Should handle http2 trailers', async t => {
   t = tspl(t, { plan: 4 })
@@ -46,11 +47,7 @@ test('Should handle http2 trailers', async t => {
     allowH2: true
   })
 
-  client.on('disconnect', () => {
-    if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
-    }
-  })
+  guardAgainstUnexpectedDisconnect(t, client)
 
   const { statusCode, headers, body, trailers } = await client.request({
     path: '/',

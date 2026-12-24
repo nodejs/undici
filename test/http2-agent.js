@@ -8,6 +8,7 @@ const { once } = require('node:events')
 const pem = require('@metcoder95/https-pem')
 
 const { Agent } = require('..')
+const { guardAgainstUnexpectedDisconnect } = require('./utils/h2-disconnect-guard')
 
 test('Agent should support H2 connection', async t => {
   t = tspl(t, { plan: 6 })
@@ -37,11 +38,7 @@ test('Agent should support H2 connection', async t => {
   })
   after(() => client.close())
 
-  client.on('disconnect', () => {
-    if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
-    }
-  })
+  guardAgainstUnexpectedDisconnect(t, client)
 
   const response = await client.request({
     origin: `https://localhost:${server.address().port}`,

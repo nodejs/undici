@@ -3,6 +3,7 @@
 const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { Client } = require('..')
+const { guardAgainstUnexpectedDisconnect } = require('./utils/h2-disconnect-guard')
 const { createServer } = require('node:http')
 const { finished, Readable } = require('node:stream')
 const { kConnect } = require('../lib/core/symbols')
@@ -41,11 +42,7 @@ test('20 times GET with pipelining 10', async (t) => {
       pipelining: 10
     })
     after(() => client.close())
-    client.on('disconnect', () => {
-      if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
-      }
-    })
+    guardAgainstUnexpectedDisconnect(t, client)
 
     for (let i = 0; i < num; i++) {
       makeRequest(i)
@@ -103,11 +100,7 @@ test('A client should enqueue as much as twice its pipelining factor', async (t)
       pipelining: 2
     })
     after(() => client.close())
-    client.on('disconnect', () => {
-      if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
-      }
-    })
+    guardAgainstUnexpectedDisconnect(t, client)
 
     for (; sent < 2;) {
       t.ok(client[kSize] <= client.pipelining, 'client is not full')
@@ -158,11 +151,7 @@ test('pipeline 1 is 1 active request', async (t) => {
       pipelining: 1
     })
     after(() => client.destroy())
-    client.on('disconnect', () => {
-      if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
-      }
-    })
+    guardAgainstUnexpectedDisconnect(t, client)
     client.request({
       path: '/',
       method: 'GET'
@@ -225,11 +214,7 @@ test('pipelined chunked POST stream', async (t) => {
       pipelining: 2
     })
     after(() => client.close())
-    client.on('disconnect', () => {
-      if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
-      }
-    })
+    guardAgainstUnexpectedDisconnect(t, client)
 
     client.request({
       path: '/',
@@ -308,11 +293,7 @@ test('pipelined chunked POST iterator', async (t) => {
       pipelining: 2
     })
     after(() => client.close())
-    client.on('disconnect', () => {
-      if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
-      }
-    })
+    guardAgainstUnexpectedDisconnect(t, client)
 
     client.request({
       path: '/',
@@ -436,11 +417,7 @@ test('pipelining non-idempotent', async (t) => {
       pipelining: 2
     })
     after(() => client.close())
-    client.on('disconnect', () => {
-      if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
-      }
-    })
+    guardAgainstUnexpectedDisconnect(t, client)
 
     let ended = false
     client.request({
@@ -487,11 +464,7 @@ function pipeliningNonIdempotentWithBody (bodyType) {
         pipelining: 2
       })
       after(() => client.close())
-      client.on('disconnect', () => {
-        if (!client.closed && !client.destroyed) {
-          t.fail('unexpected disconnect')
-        }
-      })
+      guardAgainstUnexpectedDisconnect(t, client)
 
       let ended = false
       let reading = false
@@ -800,11 +773,7 @@ test('pipelining blocked', async (t) => {
       pipelining: 10
     })
     after(() => client.close())
-    client.on('disconnect', () => {
-      if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
-      }
-    })
+    guardAgainstUnexpectedDisconnect(t, client)
     client.request({
       path: '/',
       method: 'GET',

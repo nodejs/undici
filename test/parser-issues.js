@@ -4,6 +4,7 @@ const { tspl } = require('@matteo.collina/tspl')
 const { test } = require('node:test')
 const net = require('node:net')
 const { Client, errors, fetch } = require('..')
+const { guardAgainstUnexpectedDisconnect } = require('./utils/h2-disconnect-guard')
 
 const truncatedChunkedResponse = Buffer.from(
   'HTTP/1.1 200 OK\r\n' +
@@ -74,11 +75,7 @@ test('https://github.com/mcollina/undici/issues/268', async (t) => {
     await close()
   })
 
-  client.on('disconnect', () => {
-    if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
-    }
-  })
+  guardAgainstUnexpectedDisconnect(t, client)
 
   client.request({
     method: 'GET',

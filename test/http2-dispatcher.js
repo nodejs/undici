@@ -11,6 +11,7 @@ const { tspl } = require('@matteo.collina/tspl')
 const pem = require('@metcoder95/https-pem')
 
 const { Client, errors } = require('..')
+const { guardAgainstUnexpectedDisconnect } = require('./utils/h2-disconnect-guard')
 const { kQueue, kRunningIdx } = require('../lib/core/symbols')
 
 test('Dispatcher#Stream', async t => {
@@ -45,11 +46,7 @@ test('Dispatcher#Stream', async t => {
   })
   after(() => client.close())
 
-  client.on('disconnect', () => {
-    if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
-    }
-  })
+  guardAgainstUnexpectedDisconnect(t, client)
 
   await client.stream(
     { path: '/', opaque: { bufs }, method: 'POST', body: expectedBody },
@@ -105,11 +102,7 @@ test('Dispatcher#Pipeline', async t => {
   })
   after(() => client.close())
 
-  client.on('disconnect', () => {
-    if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
-    }
-  })
+  guardAgainstUnexpectedDisconnect(t, client)
 
   pipeline(
     new Readable({
@@ -171,11 +164,7 @@ test('Dispatcher#Connect', async t => {
     })
     after(() => forward.close())
 
-    forward.on('disconnect', () => {
-      if (!forward.closed && !forward.destroyed) {
-        t.fail('unexpected disconnect')
-      }
-    })
+    guardAgainstUnexpectedDisconnect(t, forward)
 
     try {
       const response = await forward.request({
@@ -224,11 +213,7 @@ test('Dispatcher#Connect', async t => {
   after(() => proxy.close())
   after(() => server.close())
 
-  client.on('disconnect', () => {
-    if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
-    }
-  })
+  guardAgainstUnexpectedDisconnect(t, client)
 
   const { statusCode, headers, socket } = await client.connect({ path: '/', headers: { 'x-my-header': 'foo' } })
   t.strictEqual(statusCode, 200)
@@ -613,11 +598,7 @@ test('Should handle h2 request without body', async t => {
   })
   after(() => client.close())
 
-  client.on('disconnect', () => {
-    if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
-    }
-  })
+  guardAgainstUnexpectedDisconnect(t, client)
 
   const response = await client.request({
     path: '/',
@@ -665,11 +646,7 @@ test('Should clear h2 request stream references before completing a response', a
   })
   after(() => client.close())
 
-  client.on('disconnect', () => {
-    if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
-    }
-  })
+  guardAgainstUnexpectedDisconnect(t, client)
 
   let requestStreamSymbol = null
   let requestStreamCleanupSymbol = null
@@ -953,11 +930,7 @@ test('Should send http2 PING frames', async t => {
     server.close()
   })
 
-  client.on('disconnect', () => {
-    if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
-    }
-  })
+  guardAgainstUnexpectedDisconnect(t, client)
 
   client.dispatch({
     path: '/',
@@ -1030,11 +1003,7 @@ test('Should not send http2 PING frames if interval === 0', async t => {
     server.close()
   })
 
-  client.on('disconnect', () => {
-    if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
-    }
-  })
+  guardAgainstUnexpectedDisconnect(t, client)
 
   client.dispatch({
     path: '/',
@@ -1108,11 +1077,7 @@ test('Should not send http2 PING frames after connection is closed', async t => 
     server.close()
   })
 
-  client.on('disconnect', () => {
-    if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
-    }
-  })
+  guardAgainstUnexpectedDisconnect(t, client)
 
   client.dispatch({
     path: '/',
