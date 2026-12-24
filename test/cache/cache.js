@@ -292,3 +292,108 @@ test('failed cache.addAll rollback restores entries after fragment and Vary dupl
     undefined
   )
 })
+
+// https://github.com/nodejs/undici/issues/5859
+async function startServer (t, handler) {
+  const server = createServer(handler).listen(0, '127.0.0.1')
+  t.after(closeServerAsPromise(server))
+  await once(server, 'listening')
+  return `http://127.0.0.1:${server.address().port}`
+}
+
+test('cache.match() works after cache.add() (#5859)', async (t) => {
+  const base = await startServer(t, (req, res) => {
+    res.setHeader('content-type', 'text/plain')
+    res.end('hello')
+  })
+
+  const cache = await caches.open('issue-5859-add')
+  t.after(() => caches.delete('issue-5859-add'))
+
+  await cache.add(`${base}/hello`)
+
+  // The stored response must be clonable more than once.
+  for (let i = 0; i < 2; i++) {
+    const response = await cache.match(`${base}/hello`)
+    t.assert.strictEqual(response.status, 200)
+    t.assert.strictEqual(response.headers.get('content-type'), 'text/plain')
+    t.assert.strictEqual(await response.text(), 'hello')
+  }
+})
+
+test('cache.matchAll() works after cache.addAll() (#5859)', async (t) => {
+  const base = await startServer(t, (req, res) => {
+    res.end(`body of ${req.url}`)
+  })
+
+  const cache = await caches.open('issue-5859-addall')
+  t.after(() => caches.delete('issue-5859-addall'))
+
+  await cache.addAll([`${base}/a`, `${base}/b`])
+
+  const responses = await cache.matchAll()
+  t.assert.strictEqual(responses.length, 2)
+
+  const texts = await Promise.all(responses.map((response) => response.text()))
+  t.assert.deepStrictEqual(texts.sort(), ['body of /a', 'body of /b'])
+
+  const single = await cache.match(`${base}/b`)
+  t.assert.strictEqual(await single.text(), 'body of /b')
+})
+
+test('cache.match() preserves binary and empty bodies after cache.add() (#5859)', async (t) => {
+  const binary = Buffer.from([0, 1, 2, 253, 254, 255])
+  const base = await startServer(t, (req, res) => {
+    if (req.url === '/empty') {
+      res.end()
+    } else {
+      res.end(binary)
+    }
+  })
+
+  const cache = await caches.open('issue-5859-binary')
+  t.after(() => caches.delete('issue-5859-binary'))
+
+  await cache.addAll([`${base}/binary`, `${base}/empty`])
+
+  const binaryResponse = await cache.match(`${base}/binary`)
+  t.assert.deepStrictEqual(Buffer.from(await binaryResponse.arrayBuffer()), binary)
+
+  const emptyResponse = await cache.match(`${base}/empty`)
+  t.assert.strictEqual(emptyResponse.status, 200)
+  t.assert.strictEqual(await emptyResponse.text(), '')
+})
+
+test('cache.match() keeps bodyless responses bodyless after cache.add() (#5859)', async (t) => {
+  const base = await startServer(t, (req, res) => {
+    res.writeHead(204).end()
+  })
+
+  const cache = await caches.open('issue-5859-bodyless')
+  t.after(() => caches.delete('issue-5859-bodyless'))
+
+  await cache.add(`${base}/no-content`)
+
+  const response = await cache.match(`${base}/no-content`)
+  t.assert.strictEqual(response.status, 204)
+  t.assert.strictEqual(response.body, null)
+  t.assert.strictEqual(await response.text(), '')
+
+  const [matchAllResponse] = await cache.matchAll()
+  t.assert.strictEqual(matchAllResponse.body, null)
+})
+
+test('cache.add() rejects when the response body cannot be read (#5859)', async (t) => {
+  const base = await startServer(t, (req, res) => {
+    res.writeHead(200, { 'content-length': 100 })
+    res.write('partial')
+    setImmediate(() => res.socket.destroy())
+  })
+
+  const cache = await caches.open('issue-5859-failure')
+  t.after(() => caches.delete('issue-5859-failure'))
+
+  await t.assert.rejects(cache.add(`${base}/broken`), TypeError)
+  await t.assert.rejects(cache.addAll([`${base}/broken`]), TypeError)
+  t.assert.strictEqual((await cache.keys()).length, 0)
+})
