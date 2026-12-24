@@ -86,8 +86,10 @@ added: v1.0.0
     `maxConcurrentStreams` for the HTTP/2 dispatch ceiling. **Default:** `1`.
   * `connect` {Object|Function|null} Configures how connections are established.
     Either a `ConnectOptions` object passed to the built-in
-    [`buildConnector`][] (every [`tls.connect()`][] option is accepted, plus the
-    fields below), or a custom connector function with the signature
+    [`buildConnector`][] (every [`tls.connect()`][] option that applies to a
+    client connection is accepted, plus the
+    fields below; unsupported or ignored keys throw an `InvalidArgumentError`
+    at construction), or a custom connector function with the signature
     `(options, callback)`. **Default:** `null`.
     * `socketPath` {string|null} An IPC endpoint, either a Unix domain socket or
       a Windows named pipe. **Default:** `null`.
