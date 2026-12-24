@@ -347,6 +347,38 @@ test('coalesces tiny chunks to bound the retained chunk count', async () => {
   equal(totalBytes, totalChunks, 'coalescing must preserve the payload bytes')
 })
 
+test('coalesced chunks have a dedicated backing buffer', async () => {
+  const store = new MemoryCacheStore()
+  const now = Date.now()
+
+  const writeStream = store.createWriteStream(
+    { origin: 'test', path: '/unpooled', method: 'GET' },
+    {
+      statusCode: 200,
+      statusMessage: 'OK',
+      headers: {},
+      cachedAt: now,
+      staleAt: now + 60000,
+      deleteAt: now + 120000
+    }
+  )
+
+  const chunk = Buffer.allocUnsafeSlow(1024)
+  chunk.fill(0x78)
+  writeStream.write(chunk)
+  writeStream.write(chunk)
+  writeStream.end()
+
+  const result = store.get({ origin: 'test', path: '/unpooled', method: 'GET' })
+  notEqual(result, undefined)
+  equal(result.body.length, 1)
+
+  const body = result.body[0]
+  equal(body.byteLength, 2048)
+  equal(body.byteOffset, 0)
+  equal(body.buffer.byteLength, body.byteLength, 'coalesced body must not retain a larger backing buffer')
+})
+
 test('coalesces tiny chunks around larger chunks without corrupting the body', async () => {
   const store = new MemoryCacheStore()
   const now = Date.now()
