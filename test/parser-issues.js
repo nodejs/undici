@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test } = require('node:test')
 const net = require('node:net')
 const { Client, errors, fetch } = require('..')
@@ -51,7 +50,7 @@ function listen (server) {
 
 test('https://github.com/mcollina/undici/issues/268', async (t) => {
   const ctx = t
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const { server, close } = createTrackedServer(socket => {
     socket.write('HTTP/1.1 200 OK\r\n')
@@ -76,7 +75,7 @@ test('https://github.com/mcollina/undici/issues/268', async (t) => {
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -85,20 +84,18 @@ test('https://github.com/mcollina/undici/issues/268', async (t) => {
     path: '/nxt/_changes?feed=continuous&heartbeat=5000',
     headersTimeout: 1e3
   }, (err, data) => {
-    t.ifError(err)
+    t.assert.ifError(err)
     data.body.resume()
     setTimeout(() => {
-      t.ok(true, 'pass')
+      t.assert.ok(true, 'pass')
       data.body.on('error', () => {})
     }, 2e3)
   })
-
-  await t.completed
 })
 
 test('parser fail', async (t) => {
   const ctx = t
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const { server, close } = createTrackedServer(socket => {
     socket.end('HTT/1.1 200 OK\r\n')
@@ -116,16 +113,14 @@ test('parser fail', async (t) => {
     method: 'GET',
     path: '/'
   }, (err, data) => {
-    t.ok(err)
-    t.ok(err instanceof errors.HTTPParserError)
+    t.assert.ok(err)
+    t.assert.ok(err instanceof errors.HTTPParserError)
   })
-
-  await t.completed
 })
 
 test('split header field', async (t) => {
   const ctx = t
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const { server, close } = createTrackedServer(socket => {
     socket.write('HTTP/1.1 200 OK\r\nA')
@@ -146,17 +141,15 @@ test('split header field', async (t) => {
     method: 'GET',
     path: '/'
   }, (err, data) => {
-    t.ifError(err)
-    t.equal(data.headers.asd, 'asd,asd')
+    t.assert.ifError(err)
+    t.assert.equal(data.headers.asd, 'asd,asd')
     data.body.resume()
   })
-
-  await t.completed
 })
 
 test('split header value', async (t) => {
   const ctx = t
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const { server, close } = createTrackedServer(socket => {
     socket.write('HTTP/1.1 200 OK\r\nASD: asd')
@@ -177,17 +170,15 @@ test('split header value', async (t) => {
     method: 'GET',
     path: '/'
   }, (err, data) => {
-    t.ifError(err)
-    t.equal(data.headers.asd, 'asd,asd')
+    t.assert.ifError(err)
+    t.assert.equal(data.headers.asd, 'asd,asd')
     data.body.resume()
   })
-
-  await t.completed
 })
 
 test('refreshes wasm input view after reallocating parser buffer', async (t) => {
   const ctx = t
-  t = tspl(t, { plan: 4 })
+  t.plan(4)
 
   const smallBody = Buffer.from('ok')
   const largeBody = Buffer.alloc(8192, 'a')
@@ -246,17 +237,17 @@ test('refreshes wasm input view after reallocating parser buffer', async (t) => 
   }
 
   const smallResponse = await request()
-  t.strictEqual(smallResponse.statusCode, 200)
-  t.strictEqual(smallResponse.body.toString(), smallBody.toString())
+  t.assert.strictEqual(smallResponse.statusCode, 200)
+  t.assert.strictEqual(smallResponse.body.toString(), smallBody.toString())
 
   const largeResponse = await request()
-  t.strictEqual(largeResponse.statusCode, 200)
-  t.strictEqual(largeResponse.body.toString(), largeBody.toString())
+  t.assert.strictEqual(largeResponse.statusCode, 200)
+  t.assert.strictEqual(largeResponse.body.toString(), largeBody.toString())
 })
 
 test('truncated chunked responses terminated by EOF error the response body', async (t) => {
   const ctx = t
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = net.createServer((socket) => {
     socket.end(truncatedChunkedResponse)
@@ -272,24 +263,22 @@ test('truncated chunked responses terminated by EOF error the response body', as
     method: 'GET',
     path: '/'
   }, (err, { body } = {}) => {
-    t.ifError(err)
+    t.assert.ifError(err)
     body
       .on('end', () => {
-        t.fail('expected the truncated chunked body to fail')
+        t.assert.fail('expected the truncated chunked body to fail')
       })
       .on('error', (err) => {
-        t.strictEqual(err.name, 'HTTPParserError')
-        t.strictEqual(err.message, 'Response does not match the HTTP/1.1 protocol (Invalid EOF state)')
+        t.assert.strictEqual(err.name, 'HTTPParserError')
+        t.assert.strictEqual(err.message, 'Response does not match the HTTP/1.1 protocol (Invalid EOF state)')
       })
       .resume()
   })
-
-  await t.completed
 })
 
 test('fetch rejects truncated chunked responses terminated by EOF', async (t) => {
   const ctx = t
-  t = tspl(t, { plan: 3 })
+  t.plan(3)
 
   const server = net.createServer((socket) => {
     socket.end(truncatedChunkedResponse)
@@ -299,14 +288,14 @@ test('fetch rejects truncated chunked responses terminated by EOF', async (t) =>
   await new Promise(resolve => server.listen(0, resolve))
 
   const res = await fetch(`http://localhost:${server.address().port}`)
-  t.strictEqual(res.status, 200)
+  t.assert.strictEqual(res.status, 200)
 
   try {
     await res.text()
-    t.fail('expected fetch to reject the truncated chunked body')
+    t.assert.fail('expected fetch to reject the truncated chunked body')
   } catch (err) {
-    t.strictEqual(err.name, 'TypeError')
-    t.strictEqual(err.cause?.message, 'Response does not match the HTTP/1.1 protocol (Invalid EOF state)')
+    t.assert.strictEqual(err.name, 'TypeError')
+    t.assert.strictEqual(err.cause?.message, 'Response does not match the HTTP/1.1 protocol (Invalid EOF state)')
   }
 })
 
@@ -316,7 +305,7 @@ test('fetch rejects truncated chunked responses terminated by EOF', async (t) =>
 // That assert throws an uncatchable AssertionError from the socket 'end' handler.
 // The process should survive with a catchable error instead.
 test('no crash when parser paused and socket ends (issue 5360)', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
 
   const { spawnSync } = require('node:child_process')
   const { join } = require('node:path')
@@ -359,7 +348,7 @@ test('no crash when parser paused and socket ends (issue 5360)', async (t) => {
   const stdout = res.stdout.toString()
 
   // Must not contain AssertionError in stderr
-  t.ok(!stderr.includes('AssertionError'), 'stderr must not contain AssertionError')
+  t.assert.ok(!stderr.includes('AssertionError'), 'stderr must not contain AssertionError')
   // Must print 'no crash'
-  t.equal(stdout.trim(), 'no crash', 'must print no crash')
+  t.assert.equal(stdout.trim(), 'no crash', 'must print no crash')
 })

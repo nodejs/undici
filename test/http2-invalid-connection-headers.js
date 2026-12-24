@@ -2,7 +2,6 @@
 
 const { test, after } = require('node:test')
 const { once } = require('node:events')
-const { tspl } = require('@matteo.collina/tspl')
 const { createSecureServer } = require('node:http2')
 
 const pem = require('@metcoder95/https-pem')
@@ -11,7 +10,7 @@ const { Client } = require('..')
 const { InformationalError } = require('../lib/core/errors')
 
 test('should surface invalid HTTP/2 connection headers as a catchable error and resume queued requests', async (t) => {
-  t = tspl(t, { plan: 8 })
+  t.plan(8, { wait: true })
 
   const http2 = require('node:http2')
   const originalConnect = http2.connect
@@ -78,22 +77,20 @@ test('should surface invalid HTTP/2 connection headers as a catchable error and 
   })
 
   const err = await firstRequest
-  t.ok(err instanceof InformationalError)
-  t.strictEqual(err.code, 'UND_ERR_INFO')
-  t.strictEqual(err.message, 'HTTP/1 Connection specific headers are forbidden: "http2-settings"')
-  t.ok(err.cause instanceof TypeError)
-  t.strictEqual(err.cause.code, 'ERR_HTTP2_INVALID_CONNECTION_HEADERS')
+  t.assert.ok(err instanceof InformationalError)
+  t.assert.strictEqual(err.code, 'UND_ERR_INFO')
+  t.assert.strictEqual(err.message, 'HTTP/1 Connection specific headers are forbidden: "http2-settings"')
+  t.assert.ok(err.cause instanceof TypeError)
+  t.assert.strictEqual(err.cause.code, 'ERR_HTTP2_INVALID_CONNECTION_HEADERS')
 
   const response = await secondRequest
-  t.strictEqual(connectCount, 2)
-  t.strictEqual(streamCount, 1)
-  t.strictEqual(await response.body.text(), 'hello world')
-
-  await t.completed
+  t.assert.strictEqual(connectCount, 2)
+  t.assert.strictEqual(streamCount, 1)
+  t.assert.strictEqual(await response.body.text(), 'hello world')
 })
 
 test('should surface HTTP/2 request header validation errors as a catchable error and resume queued requests', async (t) => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5, { wait: true })
 
   let streamCount = 0
 
@@ -135,13 +132,11 @@ test('should surface HTTP/2 request header validation errors as a catchable erro
   })
 
   const err = await firstRequest
-  t.ok(err instanceof InformationalError)
-  t.strictEqual(err.code, 'UND_ERR_INFO')
-  t.strictEqual(err.cause.code, 'ERR_HTTP2_HEADER_SINGLE_VALUE')
+  t.assert.ok(err instanceof InformationalError)
+  t.assert.strictEqual(err.code, 'UND_ERR_INFO')
+  t.assert.strictEqual(err.cause.code, 'ERR_HTTP2_HEADER_SINGLE_VALUE')
 
   const response = await secondRequest
-  t.strictEqual(streamCount, 1)
-  t.strictEqual(await response.body.text(), 'hello world')
-
-  await t.completed
+  t.assert.strictEqual(streamCount, 1)
+  t.assert.strictEqual(await response.body.text(), 'hello world')
 })

@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { once } = require('node:events')
 const { Client } = require('..')
@@ -9,7 +8,7 @@ const FakeTimers = require('@sinonjs/fake-timers')
 const timers = require('../lib/util/timers')
 
 test('multiple reconnect', async (t) => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5, { wait: true })
 
   let n = 0
   const clock = FakeTimers.install()
@@ -32,28 +31,27 @@ test('multiple reconnect', async (t) => {
   after(client.destroy.bind(client))
 
   client.request({ path: '/', method: 'GET' }, (err, data) => {
-    t.ok(err)
-    t.strictEqual(err.code, 'UND_ERR_SOCKET')
+    t.assert.ok(err)
+    t.assert.strictEqual(err.code, 'UND_ERR_SOCKET')
   })
 
   client.request({ path: '/', method: 'GET' }, (err, data) => {
-    t.ifError(err)
+    t.assert.ifError(err)
     data.body
       .resume()
       .on('end', () => {
-        t.ok(true, 'pass')
+        t.assert.ok(true, 'pass')
       })
   })
 
   client.on('disconnect', () => {
     if (++n === 1) {
-      t.ok(true, 'pass')
+      t.assert.ok(true, 'pass')
     } else if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
     process.nextTick(() => {
       clock.tick(1000)
     })
   })
-  await t.completed
 })

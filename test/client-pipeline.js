@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { Client, errors } = require('..')
 const EE = require('node:events')
@@ -14,13 +13,13 @@ const {
 } = require('node:stream')
 
 test('pipeline get', async (t) => {
-  t = tspl(t, { plan: 17 })
+  t.plan(17, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
-    t.strictEqual('/', req.url)
-    t.strictEqual('GET', req.method)
-    t.strictEqual(`localhost:${server.address().port}`, req.headers.host)
-    t.strictEqual(undefined, req.headers['content-length'])
+    t.assert.strictEqual('/', req.url)
+    t.assert.strictEqual('GET', req.method)
+    t.assert.strictEqual(`localhost:${server.address().port}`, req.headers.host)
+    t.assert.strictEqual(undefined, req.headers['content-length'])
     res.setHeader('Content-Type', 'text/plain')
     res.end('hello')
   })
@@ -34,9 +33,9 @@ test('pipeline get', async (t) => {
       const bufs = []
       const signal = new EE()
       client.pipeline({ signal, path: '/', method: 'GET' }, ({ statusCode, headers, body }) => {
-        t.strictEqual(statusCode, 200)
-        t.strictEqual(headers['content-type'], 'text/plain')
-        t.strictEqual(signal.listenerCount('abort'), 1)
+        t.assert.strictEqual(statusCode, 200)
+        t.assert.strictEqual(headers['content-type'], 'text/plain')
+        t.assert.strictEqual(signal.listenerCount('abort'), 1)
         return body
       })
         .end()
@@ -44,19 +43,19 @@ test('pipeline get', async (t) => {
           bufs.push(buf)
         })
         .on('end', () => {
-          t.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+          t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
         })
         .on('close', () => {
-          t.strictEqual(signal.listenerCount('abort'), 0)
+          t.assert.strictEqual(signal.listenerCount('abort'), 0)
         })
-      t.strictEqual(signal.listenerCount('abort'), 1)
+      t.assert.strictEqual(signal.listenerCount('abort'), 1)
     }
 
     {
       const bufs = []
       client.pipeline({ path: '/', method: 'GET' }, ({ statusCode, headers, body }) => {
-        t.strictEqual(statusCode, 200)
-        t.strictEqual(headers['content-type'], 'text/plain')
+        t.assert.strictEqual(statusCode, 200)
+        t.assert.strictEqual(headers['content-type'], 'text/plain')
         return body
       })
         .end()
@@ -64,16 +63,14 @@ test('pipeline get', async (t) => {
           bufs.push(buf)
         })
         .on('end', () => {
-          t.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+          t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
         })
     }
   })
-
-  await t.completed
 })
 
 test('pipeline echo', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     req.pipe(res)
@@ -107,21 +104,19 @@ test('pipeline echo', async (t) => {
           callback()
         },
         final (callback) {
-          t.strictEqual(res, buf1 + buf2)
+          t.assert.strictEqual(res, buf1 + buf2)
           callback()
         }
       }),
       (err) => {
-        t.ifError(err)
+        t.assert.ifError(err)
       }
     )
   })
-
-  await t.completed
 })
 
 test('pipeline ignore request body', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   let done
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -158,32 +153,28 @@ test('pipeline ignore request body', async (t) => {
           callback()
         },
         final (callback) {
-          t.strictEqual(res, 'asd')
+          t.assert.strictEqual(res, 'asd')
           callback()
         }
       }),
       (err) => {
-        t.ifError(err)
+        t.assert.ifError(err)
       }
     )
   })
-
-  await t.completed
 })
 
 test('pipeline invalid handler', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const client = new Client('http://localhost:5000')
   client.pipeline({}, null).on('error', (err) => {
-    t.ok(/handler/.test(err))
+    t.assert.ok(/handler/.test(err))
   })
-
-  await t.completed
 })
 
 test('pipeline invalid handler return after destroy should not error', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     req.pipe(res)
@@ -201,25 +192,23 @@ test('pipeline invalid handler return after destroy should not error', async (t)
       method: 'GET'
     }, ({ body }) => {
       body.on('error', (err) => {
-        t.strictEqual(err.message, 'asd')
+        t.assert.strictEqual(err.message, 'asd')
       })
       dup.destroy(new Error('asd'))
       return {}
     })
       .on('error', (err) => {
-        t.strictEqual(err.message, 'asd')
+        t.assert.strictEqual(err.message, 'asd')
       })
       .on('close', () => {
-        t.ok(true, 'pass')
+        t.assert.ok(true, 'pass')
       })
       .end()
   })
-
-  await t.completed
 })
 
 test('pipeline error body', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     req.pipe(res)
@@ -246,22 +235,20 @@ test('pipeline error body', async (t) => {
           pt.destroy(new Error('asd'))
         })
         body.on('error', (err) => {
-          t.ok(err)
+          t.assert.ok(err)
         })
         return pipeline(body, pt, () => {})
       }),
       new PassThrough(),
       (err) => {
-        t.ok(err)
+        t.assert.ok(err)
       }
     )
   })
-
-  await t.completed
 })
 
 test('pipeline destroy body', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     req.pipe(res)
@@ -288,22 +275,20 @@ test('pipeline destroy body', async (t) => {
           pt.destroy()
         })
         body.on('error', (err) => {
-          t.ok(err)
+          t.assert.ok(err)
         })
         return pipeline(body, pt, () => {})
       }),
       new PassThrough(),
       (err) => {
-        t.ok(err)
+        t.assert.ok(err)
       }
     )
   })
-
-  await t.completed
 })
 
 test('pipeline backpressure', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     req.pipe(res)
@@ -330,15 +315,13 @@ test('pipeline backpressure', async (t) => {
         duplex.resume()
       })
     }).on('end', () => {
-      t.ok(true, 'pass')
+      t.assert.ok(true, 'pass')
     })
   })
-
-  await t.completed
 })
 
 test('pipeline invalid handler return', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     req.pipe(res)
@@ -357,7 +340,7 @@ test('pipeline invalid handler return', async (t) => {
       body.on('error', () => {})
     })
       .on('error', (err) => {
-        t.ok(err instanceof errors.InvalidReturnValueError)
+        t.assert.ok(err instanceof errors.InvalidReturnValueError)
       })
       .end()
 
@@ -370,16 +353,14 @@ test('pipeline invalid handler return', async (t) => {
       return {}
     })
       .on('error', (err) => {
-        t.ok(err instanceof errors.InvalidReturnValueError)
+        t.assert.ok(err instanceof errors.InvalidReturnValueError)
       })
       .end()
   })
-
-  await t.completed
 })
 
 test('pipeline throw handler', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     req.pipe(res)
@@ -399,16 +380,14 @@ test('pipeline throw handler', async (t) => {
       throw new Error('asd')
     })
       .on('error', (err) => {
-        t.strictEqual(err.message, 'asd')
+        t.assert.strictEqual(err.message, 'asd')
       })
       .end()
   })
-
-  await t.completed
 })
 
 test('pipeline destroy and throw handler', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     req.pipe(res)
@@ -430,18 +409,16 @@ test('pipeline destroy and throw handler', async (t) => {
     })
       .end()
       .on('error', (err) => {
-        t.ok(err instanceof errors.RequestAbortedError)
+        t.assert.ok(err instanceof errors.RequestAbortedError)
       })
       .on('close', () => {
-        t.ok(true, 'pass')
+        t.assert.ok(true, 'pass')
       })
   })
-
-  await t.completed
 })
 
 test('pipeline abort res', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   let _res
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -462,26 +439,24 @@ test('pipeline abort res', async (t) => {
         body.destroy()
         _res.write('asdasdadasd')
         const timeout = setTimeout(() => {
-          t.fail()
+          t.assert.fail()
         }, 100)
         client.on('disconnect', () => {
           clearTimeout(timeout)
-          t.ok(true, 'pass')
+          t.assert.ok(true, 'pass')
         })
       })
       return body
     })
       .on('error', (err) => {
-        t.ok(err instanceof errors.RequestAbortedError)
+        t.assert.ok(err instanceof errors.RequestAbortedError)
       })
       .end()
   })
-
-  await t.completed
 })
 
 test('pipeline abort server res', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.destroy()
@@ -496,19 +471,17 @@ test('pipeline abort server res', async (t) => {
       path: '/',
       method: 'GET'
     }, () => {
-      t.fail()
+      t.assert.fail()
     })
       .on('error', (err) => {
-        t.ok(err instanceof errors.SocketError)
+        t.assert.ok(err instanceof errors.SocketError)
       })
       .end()
   })
-
-  await t.completed
 })
 
 test('pipeline abort duplex', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end()
@@ -523,25 +496,23 @@ test('pipeline abort duplex', async (t) => {
       path: '/',
       method: 'PUT'
     }, (err, data) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       data.body.resume()
 
       client.pipeline({
         path: '/',
         method: 'PUT'
       }, () => {
-        t.fail()
+        t.assert.fail()
       }).destroy().on('error', (err) => {
-        t.ok(err instanceof errors.RequestAbortedError)
+        t.assert.ok(err instanceof errors.RequestAbortedError)
       })
     })
   })
-
-  await t.completed
 })
 
 test('pipeline abort piped res', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.write('asd')
@@ -563,16 +534,14 @@ test('pipeline abort piped res', async (t) => {
       return pipeline(body, pt, () => {})
     })
       .on('error', (err) => {
-        t.strictEqual(err.code, 'UND_ERR_ABORTED')
+        t.assert.strictEqual(err.code, 'UND_ERR_ABORTED')
       })
       .end()
   })
-
-  await t.completed
 })
 
 test('pipeline abort piped res 2', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.write('asd')
@@ -589,7 +558,7 @@ test('pipeline abort piped res 2', async (t) => {
     }, ({ body }) => {
       const pt = new PassThrough()
       body.on('error', (err) => {
-        t.ok(err instanceof errors.RequestAbortedError)
+        t.assert.ok(err instanceof errors.RequestAbortedError)
       })
       setImmediate(() => {
         pt.destroy()
@@ -598,16 +567,14 @@ test('pipeline abort piped res 2', async (t) => {
       return pt
     })
       .on('error', (err) => {
-        t.ok(err instanceof errors.RequestAbortedError)
+        t.assert.ok(err instanceof errors.RequestAbortedError)
       })
       .end()
   })
-
-  await t.completed
 })
 
 test('pipeline abort piped res 3', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.write('asd')
@@ -624,7 +591,7 @@ test('pipeline abort piped res 3', async (t) => {
     }, ({ body }) => {
       const pt = new PassThrough()
       body.on('error', (err) => {
-        t.strictEqual(err.message, 'asd')
+        t.assert.strictEqual(err.message, 'asd')
       })
       setImmediate(() => {
         pt.destroy(new Error('asd'))
@@ -633,16 +600,14 @@ test('pipeline abort piped res 3', async (t) => {
       return pt
     })
       .on('error', (err) => {
-        t.strictEqual(err.message, 'asd')
+        t.assert.strictEqual(err.message, 'asd')
       })
       .end()
   })
-
-  await t.completed
 })
 
 test('pipeline abort server res after headers', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   let _res
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -663,16 +628,14 @@ test('pipeline abort server res after headers', async (t) => {
       return data.body
     })
       .on('error', (err) => {
-        t.ok(err instanceof errors.SocketError)
+        t.assert.ok(err instanceof errors.SocketError)
       })
       .end()
   })
-
-  await t.completed
 })
 
 test('pipeline w/ write abort server res after headers', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   let _res
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -693,17 +656,15 @@ test('pipeline w/ write abort server res after headers', async (t) => {
       return data.body
     })
       .on('error', (err) => {
-        t.ok(err instanceof errors.SocketError)
+        t.assert.ok(err instanceof errors.SocketError)
       })
       .resume()
       .write('asd')
   })
-
-  await t.completed
 })
 
 test('destroy in push', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   let _res
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -723,12 +684,12 @@ test('destroy in push', async (t) => {
           body.destroy()
           _res.end()
         }).on('error', (err) => {
-          t.ok(err)
+          t.assert.ok(err)
         })
       })
       return body
     }).on('error', (err) => {
-      t.ok(err)
+      t.assert.ok(err)
     }).resume().end()
 
     client.pipeline({ path: '/', method: 'GET' }, ({ body }) => {
@@ -737,31 +698,27 @@ test('destroy in push', async (t) => {
         buf = chunk.toString()
         _res.end()
       }).on('end', () => {
-        t.strictEqual('asd', buf)
+        t.assert.strictEqual('asd', buf)
       })
       return body
     }).resume().end()
   })
-
-  await t.completed
 })
 
 test('pipeline args validation', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const client = new Client('http://localhost:5000')
 
   const ret = client.pipeline(null, () => {})
   ret.on('error', (err) => {
-    t.ok(/opts/.test(err.message))
-    t.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.ok(/opts/.test(err.message))
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
   })
-
-  await t.completed
 })
 
 test('pipeline factory throw not unhandled', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.write('asd')
@@ -779,16 +736,14 @@ test('pipeline factory throw not unhandled', async (t) => {
       throw new Error('asd')
     })
       .on('error', (err) => {
-        t.ok(err)
+        t.assert.ok(err)
       })
       .end()
   })
-
-  await t.completed
 })
 
 test('pipeline destroy before dispatch', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('hello')
@@ -804,17 +759,15 @@ test('pipeline destroy before dispatch', async (t) => {
         return body
       })
       .on('error', (err) => {
-        t.ok(err)
+        t.assert.ok(err)
       })
       .end()
       .destroy()
   })
-
-  await t.completed
 })
 
 test('pipeline legacy stream', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.write(Buffer.alloc(16e3))
@@ -836,16 +789,14 @@ test('pipeline legacy stream', async (t) => {
       })
       .resume()
       .on('end', () => {
-        t.ok(true, 'pass')
+        t.assert.ok(true, 'pass')
       })
       .end()
   })
-
-  await t.completed
 })
 
 test('pipeline objectMode', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end(JSON.stringify({ asd: 1 }))
@@ -866,16 +817,14 @@ test('pipeline objectMode', async (t) => {
         }), () => {})
       })
       .on('data', data => {
-        t.deepStrictEqual(data, { asd: 1 })
+        t.assert.deepStrictEqual(data, { asd: 1 })
       })
       .end()
   })
-
-  await t.completed
 })
 
 test('pipeline invalid opts', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end(JSON.stringify({ asd: 1 }))
@@ -887,22 +836,20 @@ test('pipeline invalid opts', async (t) => {
     after(() => client.destroy())
 
     client.close((err) => {
-      t.ifError(err)
+      t.assert.ifError(err)
     })
     client
       .pipeline({ path: '/', method: 'GET', objectMode: true }, ({ body }) => {
-        t.fail()
+        t.assert.fail()
       })
       .on('error', (err) => {
-        t.ok(err)
+        t.assert.ok(err)
       })
   })
-
-  await t.completed
 })
 
 test('pipeline CONNECT throw', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('asd')
@@ -917,20 +864,18 @@ test('pipeline CONNECT throw', async (t) => {
       path: '/',
       method: 'CONNECT'
     }, () => {
-      t.fail()
+      t.assert.fail()
     }).on('error', (err) => {
-      t.ok(err instanceof errors.InvalidArgumentError)
+      t.assert.ok(err instanceof errors.InvalidArgumentError)
     })
     client.on('disconnect', () => {
-      t.fail()
+      t.assert.fail()
     })
   })
-
-  await t.completed
 })
 
 test('pipeline body without destroy', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('asd')
@@ -951,16 +896,14 @@ test('pipeline body without destroy', async (t) => {
     })
       .end()
       .on('end', () => {
-        t.ok(true, 'pass')
+        t.assert.ok(true, 'pass')
       })
       .resume()
   })
-
-  await t.completed
 })
 
 test('pipeline ignore 1xx', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.writeProcessing()
@@ -981,16 +924,14 @@ test('pipeline ignore 1xx', async (t) => {
         buf += chunk
       })
       .on('end', () => {
-        t.strictEqual(buf, 'hello')
+        t.assert.strictEqual(buf, 'hello')
       })
       .end()
   })
-
-  await t.completed
 })
 
 test('pipeline ignore 1xx and use onInfo', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const infos = []
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -1015,18 +956,16 @@ test('pipeline ignore 1xx and use onInfo', async (t) => {
         buf += chunk
       })
       .on('end', () => {
-        t.strictEqual(buf, 'hello')
-        t.strictEqual(infos.length, 1)
-        t.strictEqual(infos[0].statusCode, 102)
+        t.assert.strictEqual(buf, 'hello')
+        t.assert.strictEqual(infos.length, 1)
+        t.assert.strictEqual(infos[0].statusCode, 102)
       })
       .end()
   })
-
-  await t.completed
 })
 
 test('pipeline backpressure', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const expected = Buffer.alloc(1e6).toString()
 
@@ -1058,15 +997,13 @@ test('pipeline backpressure', async (t) => {
         buf += chunk
       })
       .on('end', () => {
-        t.strictEqual(buf, expected)
+        t.assert.strictEqual(buf, expected)
       })
   })
-
-  await t.completed
 })
 
 test('pipeline abort after headers', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.writeProcessing()
@@ -1094,11 +1031,9 @@ test('pipeline abort after headers', async (t) => {
     })
       .end()
       .on('error', (err) => {
-        t.ok(err instanceof errors.RequestAbortedError)
+        t.assert.ok(err instanceof errors.RequestAbortedError)
       })
   })
-
-  await t.completed
 })
 
 for (const pipelining of [1, 2]) {

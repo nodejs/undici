@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { once } = require('node:events')
 const assert = require('node:assert/strict')
@@ -12,7 +11,7 @@ const http = require('node:http')
 const FakeTimers = require('@sinonjs/fake-timers')
 
 test('keep-alive header', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer((socket) => {
     socket.write('HTTP/1.1 200 OK\r\n')
@@ -31,22 +30,21 @@ test('keep-alive header', async (t) => {
     path: '/',
     method: 'GET'
   }, (err, { body }) => {
-    t.ifError(err)
+    t.assert.ifError(err)
     body.on('end', () => {
       const timeout = setTimeout(() => {
-        t.fail()
+        t.assert.fail()
       }, 4e3)
       client.on('disconnect', () => {
-        t.ok(true, 'pass')
+        t.assert.ok(true, 'pass')
         clearTimeout(timeout)
       })
     }).resume()
   })
-  await t.completed
 })
 
 test('keep-alive header 0', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const clock = FakeTimers.install()
   after(() => clock.uninstall())
@@ -70,19 +68,18 @@ test('keep-alive header 0', async (t) => {
     path: '/',
     method: 'GET'
   }, (err, { body }) => {
-    t.ifError(err)
+    t.assert.ifError(err)
     body.on('end', () => {
       client.on('disconnect', () => {
-        t.ok(true, 'pass')
+        t.assert.ok(true, 'pass')
       })
       clock.tick(600)
     }).resume()
   })
-  await t.completed
 })
 
 test('keep-alive header 1', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer((socket) => {
     socket.write('HTTP/1.1 200 OK\r\n')
@@ -101,22 +98,21 @@ test('keep-alive header 1', async (t) => {
     path: '/',
     method: 'GET'
   }, (err, { body }) => {
-    t.ifError(err)
+    t.assert.ifError(err)
     body.on('end', () => {
       const timeout = setTimeout(() => {
-        t.fail()
+        t.assert.fail()
       }, 0)
       client.on('disconnect', () => {
-        t.ok(true, 'pass')
+        t.assert.ok(true, 'pass')
         clearTimeout(timeout)
       })
     }).resume()
   })
-  await t.completed
 })
 
 test('HEAD keep-alive header reuses socket when connection header is fragmented', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   let connections = 0
   let requests = 0
@@ -158,7 +154,7 @@ test('HEAD keep-alive header reuses socket when connection header is fragmented'
     method: 'HEAD',
     reset: false
   })
-  t.strictEqual(first.statusCode, 200)
+  t.assert.strictEqual(first.statusCode, 200)
   await first.body.text()
 
   const second = await client.request({
@@ -166,18 +162,16 @@ test('HEAD keep-alive header reuses socket when connection header is fragmented'
     method: 'HEAD',
     reset: false
   })
-  t.strictEqual(second.statusCode, 200)
+  t.assert.strictEqual(second.statusCode, 200)
   await second.body.text()
 
   await disconnect
-  t.strictEqual(connections, 1)
-  t.strictEqual(requests, 2)
-
-  await t.completed
+  t.assert.strictEqual(connections, 1)
+  t.assert.strictEqual(requests, 2)
 })
 
 test('keep-alive header no postfix', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer((socket) => {
     socket.write('HTTP/1.1 200 OK\r\n')
@@ -196,22 +190,21 @@ test('keep-alive header no postfix', async (t) => {
     path: '/',
     method: 'GET'
   }, (err, { body }) => {
-    t.ifError(err)
+    t.assert.ifError(err)
     body.on('end', () => {
       const timeout = setTimeout(() => {
-        t.fail()
+        t.assert.fail()
       }, 4e3)
       client.on('disconnect', () => {
-        t.ok(true, 'pass')
+        t.assert.ok(true, 'pass')
         clearTimeout(timeout)
       })
     }).resume()
   })
-  await t.completed
 })
 
 test('keep-alive not timeout', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const clock = FakeTimers.install({
     apis: ['setTimeout']
@@ -238,22 +231,20 @@ test('keep-alive not timeout', async (t) => {
     path: '/',
     method: 'GET'
   }, (err, { body }) => {
-    t.ifError(err)
+    t.assert.ifError(err)
     body.on('end', () => {
-      const timeout = setTimeout(t.fail, 3e3)
+      const timeout = setTimeout(t.assert.fail, 3e3)
       client.on('disconnect', () => {
-        t.ok(true, 'pass')
+        t.assert.ok(true, 'pass')
         clearTimeout(timeout)
       })
       clock.tick(1000)
     }).resume()
   })
-
-  await t.completed
 })
 
 test('keep-alive threshold', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const clock = FakeTimers.install({
     apis: ['setTimeout']
@@ -280,23 +271,22 @@ test('keep-alive threshold', async (t) => {
     path: '/',
     method: 'GET'
   }, (err, { body }) => {
-    t.ifError(err)
+    t.assert.ifError(err)
     body.on('end', () => {
       const timeout = setTimeout(() => {
-        t.fail()
+        t.assert.fail()
       }, 5e3)
       client.on('disconnect', () => {
-        t.ok(true, 'pass')
+        t.assert.ok(true, 'pass')
         clearTimeout(timeout)
       })
       clock.tick(1000)
     }).resume()
   })
-  await t.completed
 })
 
 test('keep-alive max keepalive', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const clock = FakeTimers.install({
     apis: ['setTimeout']
@@ -323,23 +313,22 @@ test('keep-alive max keepalive', async (t) => {
     path: '/',
     method: 'GET'
   }, (err, { body }) => {
-    t.ifError(err)
+    t.assert.ifError(err)
     body.on('end', () => {
       const timeout = setTimeout(() => {
-        t.fail()
+        t.assert.fail()
       }, 3e3)
       client.on('disconnect', () => {
-        t.ok(true, 'pass')
+        t.assert.ok(true, 'pass')
         clearTimeout(timeout)
       })
       clock.tick(1000)
     }).resume()
   })
-  await t.completed
 })
 
 test('connection close', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   let close = false
   const server = createServer((socket) => {
@@ -365,14 +354,14 @@ test('connection close', async (t) => {
       path: '/',
       method: 'GET'
     }, (err, { body }) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       body.on('end', () => {
         const timeout = setTimeout(() => {
-          t.fail()
+          t.assert.fail()
         }, 3e3)
         client.once('disconnect', () => {
           close = false
-          t.ok(true, 'pass')
+          t.assert.ok(true, 'pass')
           clearTimeout(timeout)
         })
       }).resume()
@@ -382,29 +371,28 @@ test('connection close', async (t) => {
       path: '/',
       method: 'GET'
     }, (err, { body }) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       body.on('end', () => {
         const timeout = setTimeout(() => {
-          t.fail()
+          t.assert.fail()
         }, 3e3)
         client.once('disconnect', () => {
-          t.ok(true, 'pass')
+          t.assert.ok(true, 'pass')
           clearTimeout(timeout)
         })
       }).resume()
     })
   })
-  await t.completed
 })
 
 test('Disable keep alive', async (t) => {
-  t = tspl(t, { plan: 7 })
+  t.plan(7, { wait: true })
 
   const ports = []
   const server = http.createServer({ joinDuplicateHeaders: true }, (req, res) => {
-    t.strictEqual(ports.includes(req.socket.remotePort), false)
+    t.assert.strictEqual(ports.includes(req.socket.remotePort), false)
     ports.push(req.socket.remotePort)
-    t.strictEqual(req.headers.connection, 'close')
+    t.assert.strictEqual(req.headers.connection, 'close')
     res.writeHead(200, { connection: 'close' })
     res.end()
   })
@@ -418,20 +406,19 @@ test('Disable keep alive', async (t) => {
     path: '/',
     method: 'GET'
   }, (err, { body }) => {
-    t.ifError(err)
+    t.assert.ifError(err)
     body.on('end', () => {
       client.request({
         path: '/',
         method: 'GET'
       }, (err, { body }) => {
-        t.ifError(err)
+        t.assert.ifError(err)
         body.on('end', () => {
-          t.ok(true, 'pass')
+          t.assert.ok(true, 'pass')
         }).resume()
       })
     }).resume()
   })
-  await t.completed
 })
 
 test('HEAD connection tokens preserve reuse and respect close', { timeout: 10000 }, async (t) => {

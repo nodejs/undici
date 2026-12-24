@@ -3,7 +3,6 @@
 const net = require('node:net')
 const https = require('node:https')
 const { once } = require('node:events')
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { request, ProxyAgent, EnvHttpProxyAgent } = require('..')
 const { ConnectTimeoutError, InvalidArgumentError } = require('../lib/core/errors')
@@ -101,67 +100,63 @@ const tlsCerts = (() => {
 })()
 
 test('Socks5ProxyAgent - constructor validation', async (t) => {
-  const p = tspl(t, { plan: 5 })
+  t.plan(5, { wait: true })
 
-  p.throws(() => {
+  t.assert.throws(() => {
     // eslint-disable-next-line no-new
     new Socks5ProxyAgent()
   }, InvalidArgumentError, 'should throw when proxy URL is not provided')
 
-  p.throws(() => {
+  t.assert.throws(() => {
     // eslint-disable-next-line no-new
     new Socks5ProxyAgent('http://localhost:1080')
   }, InvalidArgumentError, 'should throw when proxy URL protocol is not socks5')
 
-  p.doesNotThrow(() => {
+  t.assert.doesNotThrow(() => {
     // eslint-disable-next-line no-new
     new Socks5ProxyAgent('socks5://localhost:1080')
   }, 'should accept socks5:// URLs')
 
-  p.doesNotThrow(() => {
+  t.assert.doesNotThrow(() => {
     // eslint-disable-next-line no-new
     new Socks5ProxyAgent('socks://localhost:1080')
   }, 'should accept socks:// URLs for compatibility')
 
-  p.doesNotThrow(() => {
+  t.assert.doesNotThrow(() => {
     // eslint-disable-next-line no-new
     new Socks5ProxyAgent('socks5h://localhost:1080')
   }, 'should accept socks5h:// URLs')
-
-  await p.completed
 })
 
 test('Socks5ProxyAgent - timeout validation', async (t) => {
-  const p = tspl(t, { plan: 8 })
+  t.plan(8, { wait: true })
 
   for (const connectTimeout of [-1, Infinity, '100']) {
-    p.throws(() => {
+    t.assert.throws(() => {
       // eslint-disable-next-line no-new
       new Socks5ProxyAgent('socks5://localhost:1080', { connectTimeout })
     }, InvalidArgumentError)
   }
 
   for (const timeout of [-1, Infinity]) {
-    p.throws(() => {
+    t.assert.throws(() => {
       // eslint-disable-next-line no-new
       new Socks5ProxyAgent('socks5://localhost:1080', { requestTls: { timeout } })
     }, InvalidArgumentError)
-    p.throws(() => {
+    t.assert.throws(() => {
       // eslint-disable-next-line no-new
       new Socks5ProxyAgent('socks5://localhost:1080', { proxyTls: { timeout } })
     }, InvalidArgumentError)
   }
 
-  p.doesNotThrow(() => {
+  t.assert.doesNotThrow(() => {
     // eslint-disable-next-line no-new
     new Socks5ProxyAgent('socks5://localhost:1080', { connectTimeout: 0 })
   })
-
-  await p.completed
 })
 
 test('Socks5ProxyAgent - uses custom connector for proxy connection', async (t) => {
-  const p = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'application/json' })
@@ -194,9 +189,9 @@ test('Socks5ProxyAgent - uses custom connector for proxy connection', async (t) 
     dispatcher: proxyWrapper
   })
 
-  p.equal(response.statusCode, 200, 'should get 200 status code')
-  p.deepEqual(await response.body.json(), { ok: true }, 'should get correct response body')
-  p.equal(connectorCalled, true, 'should use custom connector for proxy connection')
+  t.assert.equal(response.statusCode, 200, 'should get 200 status code')
+  t.assert.deepEqual(await response.body.json(), { ok: true }, 'should get correct response body')
+  t.assert.equal(connectorCalled, true, 'should use custom connector for proxy connection')
 
   t.after(async () => {
     if (proxyWrapper) {
@@ -205,12 +200,10 @@ test('Socks5ProxyAgent - uses custom connector for proxy connection', async (t) 
     await socksServer.close()
     server.close()
   })
-
-  await p.completed
 })
 
 test('Socks5ProxyAgent - dispatch returns boolean backpressure signal', async (t) => {
-  const p = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
   const proxyWrapper = new Socks5ProxyAgent('socks5://localhost:9999')
 
   const ret = proxyWrapper.dispatch({
@@ -225,14 +218,13 @@ test('Socks5ProxyAgent - dispatch returns boolean backpressure signal', async (t
     onResponseError () {}
   })
 
-  p.equal(typeof ret, 'boolean')
+  t.assert.equal(typeof ret, 'boolean')
 
   await proxyWrapper.destroy()
-  await p.completed
 })
 
 test('Socks5ProxyAgent - basic HTTP connection', async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   // Create target HTTP server
   const server = createServer((req, res) => {
@@ -261,19 +253,17 @@ test('Socks5ProxyAgent - basic HTTP connection', async (t) => {
     dispatcher: proxyWrapper
   })
 
-  p.equal(response.statusCode, 200, 'should get 200 status code')
+  t.assert.equal(response.statusCode, 200, 'should get 200 status code')
 
   const body = await response.body.json()
-  p.deepEqual(body, {
+  t.assert.deepEqual(body, {
     message: 'Hello from target server',
     path: '/test'
   }, 'should get correct response body')
-
-  await p.completed
 })
 
 test('Socks5ProxyAgent - removes an origin pool after disconnect', async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
   const server = createServer((req, res) => {
     res.setHeader('connection', 'close')
     res.end('OK')
@@ -297,13 +287,11 @@ test('Socks5ProxyAgent - removes an origin pool after disconnect', async (t) => 
   const pool = getPools(proxyWrapper).values().next().value
   const disconnected = once(pool, 'disconnect')
   const response = await responsePromise
-  p.equal(await response.body.text(), 'OK')
+  t.assert.equal(await response.body.text(), 'OK')
 
   await targetSocketClosed
   await disconnected
-  p.strictEqual(getPools(proxyWrapper).size, 0, 'should remove the disconnected origin pool')
-
-  await p.completed
+  t.assert.strictEqual(getPools(proxyWrapper).size, 0, 'should remove the disconnected origin pool')
 })
 
 test.skip('Socks5ProxyAgent - HTTPS connection', async (t) => {
@@ -312,7 +300,7 @@ test.skip('Socks5ProxyAgent - HTTPS connection', async (t) => {
 })
 
 test('Socks5ProxyAgent - times out a stalled TLS upgrade', { timeout: 3000 }, async (t) => {
-  const p = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
   const { server: stalledProxy, sockets: proxySockets } = await createStalledSocks5Proxy()
 
   let connectorSocket
@@ -337,20 +325,18 @@ test('Socks5ProxyAgent - times out a stalled TLS upgrade', { timeout: 3000 }, as
 
   try {
     await request('https://example.invalid/', { dispatcher: agent })
-    p.fail('should have thrown an error')
+    t.assert.fail('should have thrown an error')
   } catch (err) {
-    p.ok(err instanceof ConnectTimeoutError)
-    p.strictEqual(err.code, 'UND_ERR_CONNECT_TIMEOUT')
+    t.assert.ok(err instanceof ConnectTimeoutError)
+    t.assert.strictEqual(err.code, 'UND_ERR_CONNECT_TIMEOUT')
   }
 
-  p.ok(connectorSocket.destroyed, 'timed out TLS upgrade should destroy the tunnel socket')
-  p.strictEqual(getPools(agent).size, 0, 'failed TLS upgrade should remove the origin pool')
-
-  await p.completed
+  t.assert.ok(connectorSocket.destroyed, 'timed out TLS upgrade should destroy the tunnel socket')
+  t.assert.strictEqual(getPools(agent).size, 0, 'failed TLS upgrade should remove the origin pool')
 })
 
 test('Socks5ProxyAgent - times out a stalled CONNECT response', { timeout: 3000 }, async (t) => {
-  const p = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
   const { server: stalledProxy, sockets: proxySockets } = await createStalledSocks5Proxy({
     stallOnConnect: true
   })
@@ -368,18 +354,17 @@ test('Socks5ProxyAgent - times out a stalled CONNECT response', { timeout: 3000 
 
   try {
     await request('http://example.invalid/', { dispatcher: agent })
-    p.fail('should have thrown an error')
+    t.assert.fail('should have thrown an error')
   } catch (err) {
-    p.ok(err instanceof ConnectTimeoutError)
-    p.strictEqual(err.code, 'UND_ERR_CONNECT_TIMEOUT')
+    t.assert.ok(err instanceof ConnectTimeoutError)
+    t.assert.strictEqual(err.code, 'UND_ERR_CONNECT_TIMEOUT')
   }
 
-  p.strictEqual(getPools(agent).size, 0, 'failed CONNECT should remove the origin pool')
-  await p.completed
+  t.assert.strictEqual(getPools(agent).size, 0, 'failed CONNECT should remove the origin pool')
 })
 
 test('ProxyAgent forwards connectTimeout to SOCKS5 TLS upgrades', { timeout: 3000 }, async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
   const { server: stalledProxy, sockets: proxySockets } = await createStalledSocks5Proxy()
   const agent = new ProxyAgent({
     uri: `socks5://127.0.0.1:${stalledProxy.address().port}`,
@@ -396,17 +381,15 @@ test('ProxyAgent forwards connectTimeout to SOCKS5 TLS upgrades', { timeout: 300
 
   try {
     await request('https://example.invalid/', { dispatcher: agent })
-    p.fail('should have thrown an error')
+    t.assert.fail('should have thrown an error')
   } catch (err) {
-    p.ok(err instanceof ConnectTimeoutError)
-    p.strictEqual(err.code, 'UND_ERR_CONNECT_TIMEOUT')
+    t.assert.ok(err instanceof ConnectTimeoutError)
+    t.assert.strictEqual(err.code, 'UND_ERR_CONNECT_TIMEOUT')
   }
-
-  await p.completed
 })
 
 test('Socks5ProxyAgent - with authentication', async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   // Create target HTTP server
   const server = createServer((req, res) => {
@@ -438,18 +421,16 @@ test('Socks5ProxyAgent - with authentication', async (t) => {
     dispatcher: proxyWrapper
   })
 
-  p.equal(response.statusCode, 200, 'should get 200 status code')
+  t.assert.equal(response.statusCode, 200, 'should get 200 status code')
 
   const body = await response.body.json()
-  p.deepEqual(body, {
+  t.assert.deepEqual(body, {
     message: 'Authenticated request successful'
   }, 'should get correct response body')
-
-  await p.completed
 })
 
 test('ProxyAgent - decodes percent-encoded SOCKS5 credentials in the URI', async (t) => {
-  const p = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer((req, res) => {
     res.end('ok')
@@ -474,13 +455,11 @@ test('ProxyAgent - decodes percent-encoded SOCKS5 credentials in the URI', async
     dispatcher: proxyAgent
   })
   await response.body.text()
-  p.equal(response.statusCode, 200)
-
-  await p.completed
+  t.assert.equal(response.statusCode, 200)
 })
 
 test('Socks5ProxyAgent - authentication with options', async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   // Create target HTTP server
   const server = createServer((req, res) => {
@@ -515,18 +494,16 @@ test('Socks5ProxyAgent - authentication with options', async (t) => {
     dispatcher: proxyWrapper
   })
 
-  p.equal(response.statusCode, 200, 'should get 200 status code')
+  t.assert.equal(response.statusCode, 200, 'should get 200 status code')
 
   const body = await response.body.json()
-  p.deepEqual(body, {
+  t.assert.deepEqual(body, {
     message: 'Options auth successful'
   }, 'should get correct response body')
-
-  await p.completed
 })
 
 test('Socks5ProxyAgent - multiple requests through same proxy', async (t) => {
-  const p = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   // Create target HTTP server
   let requestCount = 0
@@ -557,24 +534,22 @@ test('Socks5ProxyAgent - multiple requests through same proxy', async (t) => {
     dispatcher: proxyWrapper
   })
 
-  p.equal(response1.statusCode, 200, 'should get 200 status code for first request')
+  t.assert.equal(response1.statusCode, 200, 'should get 200 status code for first request')
   const body1 = await response1.body.json()
-  p.deepEqual(body1, { message: 'Request 1', path: '/request1' }, 'should get correct response body for first request')
+  t.assert.deepEqual(body1, { message: 'Request 1', path: '/request1' }, 'should get correct response body for first request')
 
   // Make second request through same proxy
   const response2 = await request(`http://localhost:${serverPort}/request2`, {
     dispatcher: proxyWrapper
   })
 
-  p.equal(response2.statusCode, 200, 'should get 200 status code for second request')
+  t.assert.equal(response2.statusCode, 200, 'should get 200 status code for second request')
   const body2 = await response2.body.json()
-  p.deepEqual(body2, { message: 'Request 2', path: '/request2' }, 'should get correct response body for second request')
-
-  await p.completed
+  t.assert.deepEqual(body2, { message: 'Request 2', path: '/request2' }, 'should get correct response body for second request')
 })
 
 test('Socks5ProxyAgent - requests to different origins are routed correctly', async (t) => {
-  const p = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   // Create two distinct target servers
   const serverA = createServer((req, res) => {
@@ -602,19 +577,17 @@ test('Socks5ProxyAgent - requests to different origins are routed correctly', as
 
   // First request goes to server A — establishes a pool
   const respA = await request(`http://127.0.0.1:${portA}/a`, { dispatcher: proxyWrapper })
-  p.equal(respA.statusCode, 200)
-  p.deepEqual(await respA.body.json(), { server: 'A', path: '/a' })
+  t.assert.equal(respA.statusCode, 200)
+  t.assert.deepEqual(await respA.body.json(), { server: 'A', path: '/a' })
 
   // Second request goes to server B — must NOT reuse the pool from origin A
   const respB = await request(`http://127.0.0.1:${portB}/b`, { dispatcher: proxyWrapper })
-  p.equal(respB.statusCode, 200)
-  p.deepEqual(await respB.body.json(), { server: 'B', path: '/b' }, 'request to origin B must reach server B, not server A')
-
-  await p.completed
+  t.assert.equal(respB.statusCode, 200)
+  t.assert.deepEqual(await respB.body.json(), { server: 'B', path: '/b' }, 'request to origin B must reach server B, not server A')
 })
 
 test('Socks5ProxyAgent - connection failure', async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   // Create Socks5ProxyAgent pointing to non-existent proxy
   const proxyWrapper = new Socks5ProxyAgent('socks5://localhost:9999')
@@ -623,18 +596,16 @@ test('Socks5ProxyAgent - connection failure', async (t) => {
     await request('http://example.com/', {
       dispatcher: proxyWrapper
     })
-    p.fail('should have thrown an error')
+    t.assert.fail('should have thrown an error')
   } catch (err) {
-    p.ok(err, 'should throw error when SOCKS5 proxy is not available')
+    t.assert.ok(err, 'should throw error when SOCKS5 proxy is not available')
   }
 
-  p.strictEqual(getPools(proxyWrapper).size, 0, 'should remove the failed origin pool')
-
-  await p.completed
+  t.assert.strictEqual(getPools(proxyWrapper).size, 0, 'should remove the failed origin pool')
 })
 
 test('Socks5ProxyAgent - destroys socket when negotiation times out', async (t) => {
-  const p = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   // SOCKS5 proxy that accepts the TCP connection but never replies to the greeting
   const stalledProxy = net.createServer(() => {})
@@ -658,24 +629,22 @@ test('Socks5ProxyAgent - destroys socket when negotiation times out', async (t) 
     await request('http://example.invalid/', {
       dispatcher: agent
     })
-    p.fail('should have thrown an error')
+    t.assert.fail('should have thrown an error')
   } catch (err) {
-    p.ok(err instanceof ConnectTimeoutError)
-    p.strictEqual(err.code, 'UND_ERR_CONNECT_TIMEOUT')
+    t.assert.ok(err instanceof ConnectTimeoutError)
+    t.assert.strictEqual(err.code, 'UND_ERR_CONNECT_TIMEOUT')
   }
 
   await agent.close()
-  p.ok(connectorSocket.destroyed, 'socket left by the timed out negotiation should be destroyed')
+  t.assert.ok(connectorSocket.destroyed, 'socket left by the timed out negotiation should be destroyed')
 
   t.after(async () => {
     stalledProxy.close()
   })
-
-  await p.completed
 })
 
 test('Socks5ProxyAgent - proxy connection refused', async (t) => {
-  const p = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   // Create target HTTP server
   const server = createServer((req, res) => {
@@ -701,57 +670,51 @@ test('Socks5ProxyAgent - proxy connection refused', async (t) => {
     await request(`http://localhost:${serverPort}/`, {
       dispatcher: proxyWrapper
     })
-    p.fail('should have thrown an error')
+    t.assert.fail('should have thrown an error')
   } catch (err) {
-    p.ok(err, 'should throw error when SOCKS5 proxy refuses connection')
+    t.assert.ok(err, 'should throw error when SOCKS5 proxy refuses connection')
   }
-
-  await p.completed
 })
 
 test('Socks5ProxyAgent - close and destroy', async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const proxyWrapper = new Socks5ProxyAgent('socks5://localhost:1080')
 
   // Test close
   await proxyWrapper.close()
-  p.ok(true, 'should close without error')
+  t.assert.ok(true, 'should close without error')
 
   // Test destroy
   await proxyWrapper.destroy()
-  p.ok(true, 'should destroy without error')
-
-  await p.completed
+  t.assert.ok(true, 'should destroy without error')
 })
 
 test('Socks5ProxyAgent - URL parsing edge cases', async (t) => {
-  const p = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   // Test with URL object
   const url = new URL('socks5://user:pass@proxy.example.com:1080')
-  p.doesNotThrow(() => {
+  t.assert.doesNotThrow(() => {
     // eslint-disable-next-line no-new
     new Socks5ProxyAgent(url)
   }, 'should accept URL object')
 
   // Test with encoded credentials
-  p.doesNotThrow(() => {
+  t.assert.doesNotThrow(() => {
     // eslint-disable-next-line no-new
     new Socks5ProxyAgent('socks5://user%40domain:p%40ss@localhost:1080')
   }, 'should handle URL-encoded credentials')
 
   // Test default port
-  p.doesNotThrow(() => {
+  t.assert.doesNotThrow(() => {
     // eslint-disable-next-line no-new
     new Socks5ProxyAgent('socks5://localhost')
   }, 'should use default port 1080')
-
-  await p.completed
 })
 
 test('Socks5ProxyAgent - requestTls is honored for target HTTPS connection (GHSA-vmh5-mc38-953g)', async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   // HTTPS server with a cert signed by tlsCerts.root, NOT in Node's default trust store
   const server = https.createServer({
@@ -787,15 +750,13 @@ test('Socks5ProxyAgent - requestTls is honored for target HTTPS connection (GHSA
   const response = await request(`https://localhost:${serverPort}/`, {
     dispatcher: proxyAgent
   })
-  p.strictEqual(response.statusCode, 200, 'request should succeed when requestTls.ca is honored')
+  t.assert.strictEqual(response.statusCode, 200, 'request should succeed when requestTls.ca is honored')
   const body = await response.body.json()
-  p.deepStrictEqual(body, { ok: true })
-
-  await p.completed
+  t.assert.deepStrictEqual(body, { ok: true })
 })
 
 test('ProxyAgent forwards requestTls to Socks5ProxyAgent (GHSA-vmh5-mc38-953g)', async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = https.createServer({
     key: tlsCerts.server.key,
@@ -827,15 +788,13 @@ test('ProxyAgent forwards requestTls to Socks5ProxyAgent (GHSA-vmh5-mc38-953g)',
   const response = await request(`https://localhost:${serverPort}/`, {
     dispatcher: proxyAgent
   })
-  p.strictEqual(response.statusCode, 200, 'request should succeed when ProxyAgent forwards requestTls')
+  t.assert.strictEqual(response.statusCode, 200, 'request should succeed when ProxyAgent forwards requestTls')
   const body = await response.body.json()
-  p.deepStrictEqual(body, { ok: true })
-
-  await p.completed
+  t.assert.deepStrictEqual(body, { ok: true })
 })
 
 test('Socks5ProxyAgent - connects to IPv6 proxy and tunnels IPv6 target with ATYP 0x04', async (t) => {
-  const p = tspl(t, { plan: 5 })
+  t.plan(5, { wait: true })
 
   const server = createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'application/json' })
@@ -859,17 +818,15 @@ test('Socks5ProxyAgent - connects to IPv6 proxy and tunnels IPv6 target with ATY
     dispatcher: proxyAgent
   })
 
-  p.strictEqual(response.statusCode, 200)
-  p.deepStrictEqual(await response.body.json(), { ok: true, path: '/ipv6' })
-  p.strictEqual(socksServer.lastConnectRequest.atyp, 0x04)
-  p.strictEqual(socksServer.lastConnectRequest.host, '0:0:0:0:0:0:0:1')
-  p.strictEqual(socksServer.lastConnectRequest.port, serverPort)
-
-  await p.completed
+  t.assert.strictEqual(response.statusCode, 200)
+  t.assert.deepStrictEqual(await response.body.json(), { ok: true, path: '/ipv6' })
+  t.assert.strictEqual(socksServer.lastConnectRequest.atyp, 0x04)
+  t.assert.strictEqual(socksServer.lastConnectRequest.host, '0:0:0:0:0:0:0:1')
+  t.assert.strictEqual(socksServer.lastConnectRequest.port, serverPort)
 })
 
 test('ProxyAgent - connects to IPv6 SOCKS5 proxy and tunnels IPv6 target', async (t) => {
-  const p = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/plain' })
@@ -893,11 +850,9 @@ test('ProxyAgent - connects to IPv6 SOCKS5 proxy and tunnels IPv6 target', async
     dispatcher: proxyAgent
   })
 
-  p.strictEqual(response.statusCode, 200)
-  p.strictEqual(await response.body.text(), 'ok-ipv6')
-  p.strictEqual(socksServer.lastConnectRequest.atyp, 0x04)
-
-  await p.completed
+  t.assert.strictEqual(response.statusCode, 200)
+  t.assert.strictEqual(await response.body.text(), 'ok-ipv6')
+  t.assert.strictEqual(socksServer.lastConnectRequest.atyp, 0x04)
 })
 
 // socks5h: means the proxy resolves target host names. Undici always sends
@@ -908,7 +863,7 @@ for (const [name, createDispatcher] of [
   ['EnvHttpProxyAgent', (uri) => new EnvHttpProxyAgent({ httpProxy: uri, noProxy: '' })]
 ]) {
   test(`${name} - socks5h:// proxy sends the target host name to the proxy`, async (t) => {
-    const p = tspl(t, { plan: 3 })
+    t.plan(3, { wait: true })
 
     const server = createServer((req, res) => {
       res.end('ok')
@@ -934,10 +889,8 @@ for (const [name, createDispatcher] of [
     after(() => server.close())
 
     const response = await request(`http://localhost:${server.address().port}/`, { dispatcher })
-    p.equal(response.statusCode, 200)
-    p.equal(await response.body.text(), 'ok')
-    p.deepStrictEqual(targets, ['localhost'])
-
-    await p.completed
+    t.assert.equal(response.statusCode, 200)
+    t.assert.equal(await response.body.text(), 'ok')
+    t.assert.deepStrictEqual(targets, ['localhost'])
   })
 }

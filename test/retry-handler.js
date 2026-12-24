@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { createServer } = require('node:http')
 const { once } = require('node:events')
@@ -12,7 +11,7 @@ const { RequestHandler } = require('../lib/api/api-request')
 const { kRetryHandlerDefaultRetry } = require('../lib/core/symbols')
 
 test('Should retry status code', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   let counter = 0
   const chunks = []
@@ -54,7 +53,7 @@ test('Should retry status code', async t => {
         res.end('hello world!')
         return
       default:
-        t.fail()
+        t.assert.fail()
     }
   })
 
@@ -64,10 +63,10 @@ test('Should retry status code', async t => {
       dispatch: client.dispatch.bind(client),
       handler: {
         onRequestStart () {
-          t.ok(true, 'pass')
+          t.assert.ok(true, 'pass')
         },
         onResponseStart (_controller, status, _headers, _statusMessage) {
-          t.strictEqual(status, 200)
+          t.assert.strictEqual(status, 200)
           return true
         },
         onResponseData (_controller, chunk) {
@@ -75,11 +74,11 @@ test('Should retry status code', async t => {
           return true
         },
         onResponseEnd () {
-          t.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'hello world!')
-          t.strictEqual(counter, 2)
+          t.assert.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'hello world!')
+          t.assert.strictEqual(counter, 2)
         },
         onResponseError () {
-          t.fail()
+          t.assert.fail()
         }
       }
     })
@@ -102,12 +101,10 @@ test('Should retry status code', async t => {
       handler
     )
   })
-
-  await t.completed
 })
 
 test('Should account for network and response errors', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   let counter = 0
   const chunks = []
@@ -149,7 +146,7 @@ test('Should account for network and response errors', async t => {
         res.end('hello world!')
         return
       default:
-        t.fail()
+        t.assert.fail()
     }
   })
 
@@ -159,10 +156,10 @@ test('Should account for network and response errors', async t => {
       dispatch: client.dispatch.bind(client),
       handler: {
         onRequestStart () {
-          t.ok(true, 'pass')
+          t.assert.ok(true, 'pass')
         },
         onResponseStart (_controller, status, _headers, _statusMessage) {
-          t.strictEqual(status, 200)
+          t.assert.strictEqual(status, 200)
           return true
         },
         onResponseData (_controller, chunk) {
@@ -170,11 +167,11 @@ test('Should account for network and response errors', async t => {
           return true
         },
         onResponseEnd () {
-          t.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'hello world!')
-          t.strictEqual(counter, 2)
+          t.assert.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'hello world!')
+          t.assert.strictEqual(counter, 2)
         },
         onResponseError () {
-          t.fail()
+          t.assert.fail()
         }
       }
     })
@@ -197,12 +194,10 @@ test('Should account for network and response errors', async t => {
       handler
     )
   })
-
-  await t.completed
 })
 
 test('Issue #3288 - request with body (asynciterable)', async t => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5, { wait: true })
   const received = []
   const server = createServer({ joinDuplicateHeaders: true })
   const dispatchOptions = {
@@ -236,7 +231,7 @@ test('Issue #3288 - request with body (asynciterable)', async t => {
       dispatch: client.dispatch.bind(client),
       handler: {
         onRequestStart () {
-          t.ok(true, 'pass')
+          t.assert.ok(true, 'pass')
         },
         onResponseStart (_controller, status, _headers, _statusMessage) {
           return true
@@ -245,14 +240,14 @@ test('Issue #3288 - request with body (asynciterable)', async t => {
           return true
         },
         onResponseEnd () {
-          t.fail()
+          t.assert.fail()
         },
         onResponseError (_controller, err) {
-          t.equal(err.message, 'Request failed')
-          t.equal(err.statusCode, 500)
-          t.equal(err.data.count, 1)
+          t.assert.equal(err.message, 'Request failed')
+          t.assert.equal(err.statusCode, 500)
+          t.assert.equal(err.data.count, 1)
           // The body was sent once, in full, and not re-sent.
-          t.deepStrictEqual(received, ['helloworld'])
+          t.assert.deepStrictEqual(received, ['helloworld'])
         }
       }
     })
@@ -269,12 +264,10 @@ test('Issue #3288 - request with body (asynciterable)', async t => {
       handler
     )
   })
-
-  await t.completed
 })
 
 test('Should use retry-after header for retries', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   let counter = 0
   const chunks = []
@@ -301,11 +294,11 @@ test('Should use retry-after header for retries', async t => {
       case 1:
         res.writeHead(200)
         res.end('hello world!')
-        t.ok(Date.now() - checkpoint >= 500)
+        t.assert.ok(Date.now() - checkpoint >= 500)
         counter++
         return
       default:
-        t.fail('unexpected request')
+        t.assert.fail('unexpected request')
     }
   })
 
@@ -315,10 +308,10 @@ test('Should use retry-after header for retries', async t => {
       dispatch: client.dispatch.bind(client),
       handler: {
         onRequestStart () {
-          t.ok(true, 'pass')
+          t.assert.ok(true, 'pass')
         },
         onResponseStart (_controller, status, _headers, _statusMessage) {
-          t.strictEqual(status, 200)
+          t.assert.strictEqual(status, 200)
           return true
         },
         onResponseData (_controller, chunk) {
@@ -326,10 +319,10 @@ test('Should use retry-after header for retries', async t => {
           return true
         },
         onResponseEnd () {
-          t.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'hello world!')
+          t.assert.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'hello world!')
         },
         onResponseError (_controller, err) {
-          t.ifError(err)
+          t.assert.ifError(err)
         }
       }
     })
@@ -352,8 +345,6 @@ test('Should use retry-after header for retries', async t => {
       handler
     )
   })
-
-  await t.completed
 })
 
 test('Should retry immediately when retry-after is zero', async t => {
@@ -428,7 +419,7 @@ test('Should ignore retry-after header when retryAfter option is false', async t
 })
 
 test('Should use retry-after header for retries (date)', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   let counter = 0
   const chunks = []
@@ -457,11 +448,11 @@ test('Should use retry-after header for retries (date)', async t => {
       case 1:
         res.writeHead(200)
         res.end('hello world!')
-        t.ok(Date.now() - checkpoint >= 1000)
+        t.assert.ok(Date.now() - checkpoint >= 1000)
         counter++
         return
       default:
-        t.fail('unexpected request')
+        t.assert.fail('unexpected request')
     }
   })
 
@@ -471,10 +462,10 @@ test('Should use retry-after header for retries (date)', async t => {
       dispatch: client.dispatch.bind(client),
       handler: {
         onRequestStart () {
-          t.ok(true, 'pass')
+          t.assert.ok(true, 'pass')
         },
         onResponseStart (_controller, status, _headers, _statusMessage) {
-          t.strictEqual(status, 200)
+          t.assert.strictEqual(status, 200)
           return true
         },
         onResponseData (_controller, chunk) {
@@ -482,10 +473,10 @@ test('Should use retry-after header for retries (date)', async t => {
           return true
         },
         onResponseEnd () {
-          t.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'hello world!')
+          t.assert.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'hello world!')
         },
         onResponseError (_controller, err) {
-          t.ifError(err)
+          t.assert.ifError(err)
         }
       }
     })
@@ -508,12 +499,10 @@ test('Should use retry-after header for retries (date)', async t => {
       handler
     )
   })
-
-  await t.completed
 })
 
 test('Should retry with defaults', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   let counter = 0
   const chunks = []
@@ -543,7 +532,7 @@ test('Should retry with defaults', async t => {
         counter++
         return
       default:
-        t.fail()
+        t.assert.fail()
     }
   })
 
@@ -553,10 +542,10 @@ test('Should retry with defaults', async t => {
       dispatch: client.dispatch.bind(client),
       handler: {
         onRequestStart () {
-          t.ok(true, 'pass')
+          t.assert.ok(true, 'pass')
         },
         onResponseStart (_controller, status, _headers, _statusMessage) {
-          t.strictEqual(status, 200)
+          t.assert.strictEqual(status, 200)
           return true
         },
         onResponseData (_controller, chunk) {
@@ -564,10 +553,10 @@ test('Should retry with defaults', async t => {
           return true
         },
         onResponseEnd () {
-          t.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'hello world!')
+          t.assert.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'hello world!')
         },
         onResponseError (_controller, err) {
-          t.ifError(err)
+          t.assert.ifError(err)
         }
       }
     })
@@ -590,12 +579,10 @@ test('Should retry with defaults', async t => {
       handler
     )
   })
-
-  await t.completed
 })
 
 test('Should handle 206 partial content', async t => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6, { wait: true })
 
   const chunks = []
   let counter = 0
@@ -604,13 +591,13 @@ test('Should handle 206 partial content', async t => {
   let x = 0
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     if (x === 0) {
-      t.ok(true, 'pass')
+      t.assert.ok(true, 'pass')
       res.setHeader('etag', 'asd')
       res.write('abc', () => {
         res.destroy()
       })
     } else if (x === 1) {
-      t.deepStrictEqual(req.headers.range, 'bytes=3-')
+      t.assert.deepStrictEqual(req.headers.range, 'bytes=3-')
       res.setHeader('content-range', 'bytes 3-5/6')
       res.setHeader('etag', 'asd')
       res.statusCode = 206
@@ -648,10 +635,10 @@ test('Should handle 206 partial content', async t => {
       },
       handler: {
         onRequestStart () {
-          t.ok(true, 'pass')
+          t.assert.ok(true, 'pass')
         },
         onResponseStart (_controller, status, _headers, _statusMessage) {
-          t.strictEqual(status, 200)
+          t.assert.strictEqual(status, 200)
           return true
         },
         onResponseData (_controller, chunk) {
@@ -659,11 +646,11 @@ test('Should handle 206 partial content', async t => {
           return true
         },
         onResponseEnd () {
-          t.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'abcdef')
-          t.strictEqual(counter, 1)
+          t.assert.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'abcdef')
+          t.assert.strictEqual(counter, 1)
         },
         onResponseError () {
-          t.fail()
+          t.assert.fail()
         }
       }
     })
@@ -686,12 +673,10 @@ test('Should handle 206 partial content', async t => {
       await once(server, 'close')
     })
   })
-
-  await t.completed
 })
 
 test('Should handle 206 partial content - bad-etag', async t => {
-  t = tspl(t, { plan: 7 })
+  t.plan(7, { wait: true })
 
   const chunks = []
 
@@ -699,14 +684,14 @@ test('Should handle 206 partial content - bad-etag', async t => {
   let x = 0
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     if (x === 0) {
-      t.ok(true, 'pass')
+      t.assert.ok(true, 'pass')
       res.setHeader('etag', 'asd')
       res.write('abc')
       setTimeout(() => {
         res.destroy()
       }, 1e2)
     } else if (x === 1) {
-      t.deepStrictEqual(req.headers.range, 'bytes=3-')
+      t.assert.deepStrictEqual(req.headers.range, 'bytes=3-')
       res.setHeader('content-range', 'bytes 3-5/6')
       res.setHeader('etag', 'erwsd')
       res.statusCode = 206
@@ -733,7 +718,7 @@ test('Should handle 206 partial content - bad-etag', async t => {
         },
         handler: {
           onRequestStart () {
-            t.ok(true, 'pass')
+            t.assert.ok(true, 'pass')
           },
           onResponseStart (_controller, _status, _headers, _statusMessage) {
             return true
@@ -743,13 +728,13 @@ test('Should handle 206 partial content - bad-etag', async t => {
             return true
           },
           onResponseEnd () {
-            t.ifError('should not complete')
+            t.assert.ifError('should not complete')
           },
           onResponseError (_controller, err) {
-            t.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'abc')
-            t.strictEqual(err.code, 'UND_ERR_REQ_RETRY')
-            t.strictEqual(err.message, 'ETag mismatch')
-            t.deepEqual(err.data, { count: 2 })
+            t.assert.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'abc')
+            t.assert.strictEqual(err.code, 'UND_ERR_REQ_RETRY')
+            t.assert.strictEqual(err.message, 'ETag mismatch')
+            t.assert.deepEqual(err.data, { count: 2 })
           }
         }
       }
@@ -773,8 +758,6 @@ test('Should handle 206 partial content - bad-etag', async t => {
       await once(server, 'close')
     })
   })
-
-  await t.completed
 })
 
 test('retrying a request with a body', async t => {
@@ -804,7 +787,7 @@ test('retrying a request with a body', async t => {
     body: JSON.stringify({ hello: 'world' })
   }
 
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   server.on('request', (req, res) => {
     switch (counter) {
@@ -820,7 +803,7 @@ test('retrying a request with a body', async t => {
         res.end('hello world!')
         return
       default:
-        t.fail()
+        t.assert.fail()
     }
   })
 
@@ -829,7 +812,7 @@ test('retrying a request with a body', async t => {
     const handler = new RetryHandler(dispatchOptions, {
       dispatch: client.dispatch.bind(client),
       handler: new RequestHandler(dispatchOptions, (err, data) => {
-        t.ifError(err)
+        t.assert.ifError(err)
       })
     })
 
@@ -852,8 +835,6 @@ test('retrying a request with a body', async t => {
       handler
     )
   })
-
-  await t.completed
 })
 
 test('retrying a request with a body (stream)', async t => {
@@ -883,7 +864,7 @@ test('retrying a request with a body (stream)', async t => {
     body: Readable.from(Buffer.from(JSON.stringify({ hello: 'world' })))
   }
 
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   server.on('request', (req, res) => {
     switch (counter) {
@@ -892,7 +873,7 @@ test('retrying a request with a body (stream)', async t => {
         res.end('failed')
         return
       default:
-        t.fail()
+        t.assert.fail()
     }
   })
 
@@ -901,9 +882,9 @@ test('retrying a request with a body (stream)', async t => {
     const handler = new RetryHandler(dispatchOptions, {
       dispatch: client.dispatch.bind(client),
       handler: new RequestHandler(dispatchOptions, (err, data) => {
-        t.equal(err.statusCode, 500)
-        t.equal(err.data.count, 1)
-        t.equal(err.code, 'UND_ERR_REQ_RETRY')
+        t.assert.equal(err.statusCode, 500)
+        t.assert.equal(err.data.count, 1)
+        t.assert.equal(err.code, 'UND_ERR_REQ_RETRY')
       })
     })
 
@@ -919,8 +900,6 @@ test('retrying a request with a body (stream)', async t => {
       handler
     )
   })
-
-  await t.completed
 })
 
 test('retrying a request with a body (buffer)', async t => {
@@ -950,7 +929,7 @@ test('retrying a request with a body (buffer)', async t => {
     body: Buffer.from(JSON.stringify({ hello: 'world' }))
   }
 
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   server.on('request', (req, res) => {
     switch (counter) {
@@ -966,7 +945,7 @@ test('retrying a request with a body (buffer)', async t => {
         res.end('hello world!')
         return
       default:
-        t.fail()
+        t.assert.fail()
     }
   })
 
@@ -975,7 +954,7 @@ test('retrying a request with a body (buffer)', async t => {
     const handler = new RetryHandler(dispatchOptions, {
       dispatch: client.dispatch.bind(client),
       handler: new RequestHandler(dispatchOptions, (err, data) => {
-        t.ifError(err)
+        t.assert.ifError(err)
       })
     })
 
@@ -991,12 +970,10 @@ test('retrying a request with a body (buffer)', async t => {
       handler
     )
   })
-
-  await t.completed
 })
 
 test('should not error if request is not meant to be retried', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true })
   server.on('request', (req, res) => {
@@ -1021,10 +998,10 @@ test('should not error if request is not meant to be retried', async t => {
       dispatch: client.dispatch.bind(client),
       handler: {
         onRequestStart () {
-          t.ok(true, 'pass')
+          t.assert.ok(true, 'pass')
         },
         onResponseStart (_controller, status, _headers, _statusMessage) {
-          t.strictEqual(status, 400)
+          t.assert.strictEqual(status, 400)
           return true
         },
         onResponseData (_controller, chunk) {
@@ -1032,10 +1009,10 @@ test('should not error if request is not meant to be retried', async t => {
           return true
         },
         onResponseEnd () {
-          t.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'Bad request')
+          t.assert.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'Bad request')
         },
         onResponseError (_controller, err) {
-          t.fail(err)
+          t.assert.fail(err)
         }
       }
     })
@@ -1058,12 +1035,10 @@ test('should not error if request is not meant to be retried', async t => {
       handler
     )
   })
-
-  await t.completed
 })
 
 test('Should be able to properly pass the minTimeout to the RetryContext when constructing a RetryCallback function', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   let counter = 0
   const server = createServer({ joinDuplicateHeaders: true })
@@ -1078,7 +1053,7 @@ test('Should be able to properly pass the minTimeout to the RetryContext when co
         res.end('hello world!')
         return
       default:
-        t.fail()
+        t.assert.fail()
     }
   })
 
@@ -1086,7 +1061,7 @@ test('Should be able to properly pass the minTimeout to the RetryContext when co
     retryOptions: {
       retry: (err, { state, opts }, done) => {
         counter++
-        t.strictEqual(opts.retryOptions.minTimeout, 100)
+        t.assert.strictEqual(opts.retryOptions.minTimeout, 100)
 
         if (err.statusCode === 500) {
           return done()
@@ -1108,7 +1083,7 @@ test('Should be able to properly pass the minTimeout to the RetryContext when co
     const handler = new RetryHandler(dispatchOptions, {
       dispatch: client.dispatch.bind(client),
       handler: new RequestHandler(dispatchOptions, (err, data) => {
-        t.ifError(err)
+        t.assert.ifError(err)
       })
     })
 
@@ -1130,12 +1105,10 @@ test('Should be able to properly pass the minTimeout to the RetryContext when co
       handler
     )
   })
-
-  await t.completed
 })
 
 test('Issue#2986 - Handle custom 206', async t => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6, { wait: true })
 
   const chunks = []
   let counter = 0
@@ -1144,13 +1117,13 @@ test('Issue#2986 - Handle custom 206', async t => {
   let x = 0
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     if (x === 0) {
-      t.deepStrictEqual(req.headers.range, 'bytes=0-3')
+      t.assert.deepStrictEqual(req.headers.range, 'bytes=0-3')
       res.setHeader('etag', 'asd')
       res.write('abc', () => {
         res.destroy()
       })
     } else if (x === 1) {
-      t.deepStrictEqual(req.headers.range, 'bytes=3-')
+      t.assert.deepStrictEqual(req.headers.range, 'bytes=3-')
       res.setHeader('content-range', 'bytes 3-5/6')
       res.setHeader('etag', 'asd')
       res.statusCode = 206
@@ -1188,10 +1161,10 @@ test('Issue#2986 - Handle custom 206', async t => {
       },
       handler: {
         onRequestStart () {
-          t.ok(true, 'pass')
+          t.assert.ok(true, 'pass')
         },
         onResponseStart (_controller, status, _headers, _statusMessage) {
-          t.strictEqual(status, 200)
+          t.assert.strictEqual(status, 200)
           return true
         },
         onResponseData (_controller, chunk) {
@@ -1199,11 +1172,11 @@ test('Issue#2986 - Handle custom 206', async t => {
           return true
         },
         onResponseEnd () {
-          t.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'abcdef')
-          t.strictEqual(counter, 1)
+          t.assert.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'abcdef')
+          t.assert.strictEqual(counter, 1)
         },
         onResponseError () {
-          t.fail()
+          t.assert.fail()
         }
       }
     })
@@ -1227,12 +1200,10 @@ test('Issue#2986 - Handle custom 206', async t => {
       await once(server, 'close')
     })
   })
-
-  await t.completed
 })
 
 test('Should resume 206 response with unknown complete length Content-Range', async t => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6, { wait: true })
 
   const chunks = []
   let counter = 0
@@ -1240,13 +1211,13 @@ test('Should resume 206 response with unknown complete length Content-Range', as
   let x = 0
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     if (x === 0) {
-      t.deepStrictEqual(req.headers.range, 'bytes=0-3')
+      t.assert.deepStrictEqual(req.headers.range, 'bytes=0-3')
       res.setHeader('etag', 'asd')
       res.write('abc', () => {
         res.destroy()
       })
     } else if (x === 1) {
-      t.deepStrictEqual(req.headers.range, 'bytes=3-')
+      t.assert.deepStrictEqual(req.headers.range, 'bytes=3-')
       res.setHeader('content-range', 'bytes 3-5/*')
       res.setHeader('etag', 'asd')
       res.statusCode = 206
@@ -1284,10 +1255,10 @@ test('Should resume 206 response with unknown complete length Content-Range', as
       },
       handler: {
         onRequestStart () {
-          t.ok(true, 'pass')
+          t.assert.ok(true, 'pass')
         },
         onResponseStart (_controller, status, _headers, _statusMessage) {
-          t.strictEqual(status, 200)
+          t.assert.strictEqual(status, 200)
           return true
         },
         onResponseData (_controller, chunk) {
@@ -1295,11 +1266,11 @@ test('Should resume 206 response with unknown complete length Content-Range', as
           return true
         },
         onResponseEnd () {
-          t.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'abcdef')
-          t.strictEqual(counter, 1)
+          t.assert.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'abcdef')
+          t.assert.strictEqual(counter, 1)
         },
         onResponseError () {
-          t.fail()
+          t.assert.fail()
         }
       }
     })
@@ -1323,12 +1294,10 @@ test('Should resume 206 response with unknown complete length Content-Range', as
       await once(server, 'close')
     })
   })
-
-  await t.completed
 })
 
 test('Issue#3128 - Support if-match', async t => {
-  t = tspl(t, { plan: 7 })
+  t.plan(7, { wait: true })
 
   const chunks = []
   let counter = 0
@@ -1337,15 +1306,15 @@ test('Issue#3128 - Support if-match', async t => {
   let x = 0
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     if (x === 0) {
-      t.deepStrictEqual(req.headers.range, 'bytes=0-3')
+      t.assert.deepStrictEqual(req.headers.range, 'bytes=0-3')
       res.setHeader('etag', 'asd')
       res.write('abc')
       setTimeout(() => {
         res.destroy()
       }, 1e2)
     } else if (x === 1) {
-      t.deepStrictEqual(req.headers.range, 'bytes=3-')
-      t.deepStrictEqual(req.headers['if-match'], 'asd')
+      t.assert.deepStrictEqual(req.headers.range, 'bytes=3-')
+      t.assert.deepStrictEqual(req.headers['if-match'], 'asd')
 
       res.setHeader('content-range', 'bytes 3-5/6')
       res.setHeader('etag', 'asd')
@@ -1384,10 +1353,10 @@ test('Issue#3128 - Support if-match', async t => {
       },
       handler: {
         onRequestStart () {
-          t.ok(true, 'pass')
+          t.assert.ok(true, 'pass')
         },
         onResponseStart (_controller, status, _headers, _statusMessage) {
-          t.strictEqual(status, 200)
+          t.assert.strictEqual(status, 200)
           return true
         },
         onResponseData (_controller, chunk) {
@@ -1395,11 +1364,11 @@ test('Issue#3128 - Support if-match', async t => {
           return true
         },
         onResponseEnd () {
-          t.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'abcdef')
-          t.strictEqual(counter, 1)
+          t.assert.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'abcdef')
+          t.assert.strictEqual(counter, 1)
         },
         onResponseError () {
-          t.fail()
+          t.assert.fail()
         }
       }
     })
@@ -1423,12 +1392,10 @@ test('Issue#3128 - Support if-match', async t => {
       await once(server, 'close')
     })
   })
-
-  await t.completed
 })
 
 test('Issue#3128 - Should ignore weak etags', async t => {
-  t = tspl(t, { plan: 7 })
+  t.plan(7, { wait: true })
 
   const chunks = []
   let counter = 0
@@ -1437,15 +1404,15 @@ test('Issue#3128 - Should ignore weak etags', async t => {
   let x = 0
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     if (x === 0) {
-      t.deepStrictEqual(req.headers.range, 'bytes=0-3')
+      t.assert.deepStrictEqual(req.headers.range, 'bytes=0-3')
       res.setHeader('etag', 'W/asd')
       res.write('abc')
       setTimeout(() => {
         res.destroy()
       }, 1e2)
     } else if (x === 1) {
-      t.deepStrictEqual(req.headers.range, 'bytes=3-')
-      t.equal(req.headers['if-match'], undefined)
+      t.assert.deepStrictEqual(req.headers.range, 'bytes=3-')
+      t.assert.equal(req.headers['if-match'], undefined)
 
       res.setHeader('content-range', 'bytes 3-5/6')
       res.setHeader('etag', 'W/asd')
@@ -1484,10 +1451,10 @@ test('Issue#3128 - Should ignore weak etags', async t => {
       },
       handler: {
         onRequestStart () {
-          t.ok(true, 'pass')
+          t.assert.ok(true, 'pass')
         },
         onResponseStart (_controller, status, _headers, _statusMessage) {
-          t.strictEqual(status, 200)
+          t.assert.strictEqual(status, 200)
           return true
         },
         onResponseData (_controller, chunk) {
@@ -1495,11 +1462,11 @@ test('Issue#3128 - Should ignore weak etags', async t => {
           return true
         },
         onResponseEnd () {
-          t.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'abcdef')
-          t.strictEqual(counter, 1)
+          t.assert.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'abcdef')
+          t.assert.strictEqual(counter, 1)
         },
         onResponseError () {
-          t.fail()
+          t.assert.fail()
         }
       }
     })
@@ -1523,12 +1490,10 @@ test('Issue#3128 - Should ignore weak etags', async t => {
       await once(server, 'close')
     })
   })
-
-  await t.completed
 })
 
 test('Weak etags are ignored on range-requests', async t => {
-  t = tspl(t, { plan: 7 })
+  t.plan(7, { wait: true })
 
   const chunks = []
   let counter = 0
@@ -1537,15 +1502,15 @@ test('Weak etags are ignored on range-requests', async t => {
   let x = 0
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     if (x === 0) {
-      t.deepStrictEqual(req.headers.range, 'bytes=0-3')
+      t.assert.deepStrictEqual(req.headers.range, 'bytes=0-3')
       res.setHeader('etag', 'W/asd')
       res.write('abc')
       setTimeout(() => {
         res.destroy()
       }, 1e2)
     } else if (x === 1) {
-      t.deepStrictEqual(req.headers.range, 'bytes=3-')
-      t.equal(req.headers['if-match'], undefined)
+      t.assert.deepStrictEqual(req.headers.range, 'bytes=3-')
+      t.assert.equal(req.headers['if-match'], undefined)
 
       res.setHeader('content-range', 'bytes 3-5/6')
       res.setHeader('etag', 'W/efg')
@@ -1584,10 +1549,10 @@ test('Weak etags are ignored on range-requests', async t => {
       },
       handler: {
         onRequestStart () {
-          t.ok(true, 'pass')
+          t.assert.ok(true, 'pass')
         },
         onResponseStart (_controller, status, _headers, _statusMessage) {
-          t.strictEqual(status, 200)
+          t.assert.strictEqual(status, 200)
           return true
         },
         onResponseData (_controller, chunk) {
@@ -1595,11 +1560,11 @@ test('Weak etags are ignored on range-requests', async t => {
           return true
         },
         onResponseEnd () {
-          t.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'abcdef')
-          t.strictEqual(counter, 1)
+          t.assert.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'abcdef')
+          t.assert.strictEqual(counter, 1)
         },
         onResponseError () {
-          t.fail()
+          t.assert.fail()
         }
       }
     })
@@ -1623,12 +1588,10 @@ test('Weak etags are ignored on range-requests', async t => {
       await once(server, 'close')
     })
   })
-
-  await t.completed
 })
 
 test('Should throw RequestRetryError when Content-Range mismatch', async t => {
-  t = tspl(t, { plan: 8 })
+  t.plan(8, { wait: true })
 
   const chunks = []
 
@@ -1636,14 +1599,14 @@ test('Should throw RequestRetryError when Content-Range mismatch', async t => {
   let x = 0
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     if (x === 0) {
-      t.ok(true, 'pass')
+      t.assert.ok(true, 'pass')
       res.setHeader('etag', 'asd')
       res.write('abc')
       setTimeout(() => {
         res.destroy()
       }, 1e2)
     } else if (x === 1) {
-      t.deepStrictEqual(req.headers.range, 'bytes=3-')
+      t.assert.deepStrictEqual(req.headers.range, 'bytes=3-')
       res.setHeader('content-range', 'bytes bad') // intentionally bad to trigger error
       res.setHeader('etag', 'asd')
       res.statusCode = 206
@@ -1679,10 +1642,10 @@ test('Should throw RequestRetryError when Content-Range mismatch', async t => {
       },
       handler: {
         onRequestStart () {
-          t.ok(true, 'pass')
+          t.assert.ok(true, 'pass')
         },
         onResponseStart (_controller, status, _headers, _statusMessage) {
-          t.strictEqual(status, 200)
+          t.assert.strictEqual(status, 200)
           return true
         },
         onResponseData (_controller, chunk) {
@@ -1690,13 +1653,13 @@ test('Should throw RequestRetryError when Content-Range mismatch', async t => {
           return true
         },
         onResponseEnd () {
-          t.ifError('should not complete')
+          t.assert.ifError('should not complete')
         },
         onResponseError (_controller, err) {
-          t.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'abc')
-          t.strictEqual(err.code, 'UND_ERR_REQ_RETRY')
-          t.strictEqual(err.message, 'Content-Range mismatch')
-          t.deepEqual(err.data, { count: 2 })
+          t.assert.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'abc')
+          t.assert.strictEqual(err.code, 'UND_ERR_REQ_RETRY')
+          t.assert.strictEqual(err.message, 'Content-Range mismatch')
+          t.assert.deepEqual(err.data, { count: 2 })
         }
       }
     })
@@ -1719,12 +1682,10 @@ test('Should throw RequestRetryError when Content-Range mismatch', async t => {
       await once(server, 'close')
     })
   })
-
-  await t.completed
 })
 
 test('Should use retry-after header for retries (date) but date format is wrong', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   let counter = 0
   const chunks = []
@@ -1757,12 +1718,12 @@ test('Should use retry-after header for retries (date) but date format is wrong'
         res.writeHead(200)
         res.end('hello world!')
         const elapsedMs = Number(process.hrtime.bigint() - checkpoint) / 1e6
-        t.ok(elapsedMs >= minRetryDelay - 100)
+        t.assert.ok(elapsedMs >= minRetryDelay - 100)
         counter++
         return
       }
       default:
-        t.fail('unexpected request')
+        t.assert.fail('unexpected request')
     }
   })
 
@@ -1772,10 +1733,10 @@ test('Should use retry-after header for retries (date) but date format is wrong'
       dispatch: client.dispatch.bind(client),
       handler: {
         onRequestStart () {
-          t.ok(true, 'pass')
+          t.assert.ok(true, 'pass')
         },
         onResponseStart (_controller, status, _headers, _statusMessage) {
-          t.strictEqual(status, 200)
+          t.assert.strictEqual(status, 200)
           return true
         },
         onResponseData (_controller, chunk) {
@@ -1783,10 +1744,10 @@ test('Should use retry-after header for retries (date) but date format is wrong'
           return true
         },
         onResponseEnd () {
-          t.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'hello world!')
+          t.assert.strictEqual(Buffer.concat(chunks).toString('utf-8'), 'hello world!')
         },
         onResponseError (_controller, err) {
-          t.ifError(err)
+          t.assert.ifError(err)
         }
       }
     })
@@ -1809,12 +1770,10 @@ test('Should use retry-after header for retries (date) but date format is wrong'
       handler
     )
   })
-
-  await t.completed
 })
 
 test('Should abort immediately when aborted during the retry backoff', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   let hits = 0
   const ac = new AbortController()
@@ -1852,19 +1811,17 @@ test('Should abort immediately when aborted during the retry backoff', async t =
       path: '/',
       signal: ac.signal
     }).then(() => {
-      t.fail('request should have been aborted')
+      t.assert.fail('request should have been aborted')
     }, (err) => {
-      t.strictEqual(err.name, 'AbortError', 'rejects with the abort reason')
-      t.ok(Date.now() - startedAt < 5_000, 'rejects long before the 10s backoff elapses')
-      t.strictEqual(hits, 1, 'no retry is dispatched after the abort')
+      t.assert.strictEqual(err.name, 'AbortError', 'rejects with the abort reason')
+      t.assert.ok(Date.now() - startedAt < 5_000, 'rejects long before the 10s backoff elapses')
+      t.assert.strictEqual(hits, 1, 'no retry is dispatched after the abort')
     })
   })
-
-  await t.completed
 })
 
 test('Should ignore a late retry decision after an abort during the backoff', async t => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   let hits = 0
   let policyCalls = 0
@@ -1908,17 +1865,15 @@ test('Should ignore a late retry decision after an abort during the backoff', as
       path: '/',
       signal: ac.signal
     }).then(() => {
-      t.fail('request should have been aborted')
+      t.assert.fail('request should have been aborted')
     }, async (err) => {
-      t.strictEqual(err.name, 'AbortError', 'rejects with the abort reason')
-      t.ok(Date.now() - startedAt < 1_500, 'rejects long before the 3s custom backoff')
-      t.strictEqual(hits, 1, 'no retry is dispatched after the abort')
+      t.assert.strictEqual(err.name, 'AbortError', 'rejects with the abort reason')
+      t.assert.ok(Date.now() - startedAt < 1_500, 'rejects long before the 3s custom backoff')
+      t.assert.strictEqual(hits, 1, 'no retry is dispatched after the abort')
 
       // The custom policy's timer fires at 3s; its late decision is moot.
       await new Promise(resolve => setTimeout(resolve, 3_500))
-      t.strictEqual(hits, 1, 'late retry decision is ignored')
+      t.assert.strictEqual(hits, 1, 'late retry decision is ignored')
     })
   })
-
-  await t.completed
 })

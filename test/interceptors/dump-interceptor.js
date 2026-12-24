@@ -3,7 +3,6 @@ const { platform } = require('node:os')
 const { test, after } = require('node:test')
 const { createServer } = require('node:http')
 const { once } = require('node:events')
-const { tspl } = require('@matteo.collina/tspl')
 
 const { Client, Agent, interceptors } = require('../..')
 const { dump } = interceptors
@@ -12,7 +11,7 @@ const { dump } = interceptors
 const skip = platform() === 'win32'
 
 test('Should handle preemptive network error', { skip }, async t => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
   let offset = 0
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     const max = 1024 * 1024
@@ -57,7 +56,7 @@ test('Should handle preemptive network error', { skip }, async t => {
       ...requestOptions
     })
   } catch (error) {
-    t.equal(error.code, 'ECONNREFUSED')
+    t.assert.equal(error.code, 'ECONNREFUSED')
   }
 
   server.listen(0)
@@ -69,15 +68,13 @@ test('Should handle preemptive network error', { skip }, async t => {
   })
   const body = await response.body.text()
 
-  t.equal(response.headers['content-length'], `${1024 * 1024}`)
-  t.equal(response.statusCode, 200)
-  t.equal(body, '')
-
-  await t.completed
+  t.assert.equal(response.headers['content-length'], `${1024 * 1024}`)
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(body, '')
 })
 
 test('Should dump on abort', { skip }, async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
   let offset = 0
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     const max = 1024 * 1024
@@ -131,15 +128,13 @@ test('Should dump on abort', { skip }, async t => {
   try {
     await response.body.text()
   } catch (error) {
-    t.equal(response.statusCode, 200)
-    t.equal(error.name, 'AbortError')
+    t.assert.equal(response.statusCode, 200)
+    t.assert.equal(error.name, 'AbortError')
   }
-
-  await t.completed
 })
 
 test('Should dump when aborted before the response starts', { skip }, async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
   let offset = 0
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     // The request is in flight: the abort turns into dumping the response.
@@ -153,7 +148,7 @@ test('Should dump when aborted before the response starts', { skip }, async t =>
     })
 
     res.once('close', () => {
-      t.ok(offset >= 768 && offset <= 1024)
+      t.assert.ok(offset >= 768 && offset <= 1024)
     })
 
     const interval = setInterval(() => {
@@ -194,15 +189,13 @@ test('Should dump when aborted before the response starts', { skip }, async t =>
   })
 
   client.request(requestOptions).catch(err => {
-    t.equal(err.name, 'AbortError')
-    t.equal(err.message, 'This operation was aborted')
+    t.assert.equal(err.name, 'AbortError')
+    t.assert.equal(err.message, 'This operation was aborted')
   })
-
-  await t.completed
 })
 
 test('Should reject aborted request when response is smaller than maxSize', { skip }, async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     // The request is in flight: the abort turns into dumping the response.
     abc.abort()
@@ -237,15 +230,13 @@ test('Should reject aborted request when response is smaller than maxSize', { sk
   })
 
   client.request(requestOptions).catch(err => {
-    t.equal(err.name, 'AbortError')
-    t.equal(err.message, 'This operation was aborted')
+    t.assert.equal(err.name, 'AbortError')
+    t.assert.equal(err.message, 'This operation was aborted')
   })
-
-  await t.completed
 })
 
 test('Should not send an already aborted request', { skip }, async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
   let requests = 0
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     requests++
@@ -268,16 +259,14 @@ test('Should not send an already aborted request', { skip }, async t => {
   })
 
   await client.request({ method: 'GET', path: '/', signal: AbortSignal.abort() }).catch(err => {
-    t.equal(err.name, 'AbortError')
-    t.equal(err.message, 'This operation was aborted')
+    t.assert.equal(err.name, 'AbortError')
+    t.assert.equal(err.message, 'This operation was aborted')
   })
-  t.equal(requests, 0)
-
-  await t.completed
+  t.assert.equal(requests, 0)
 })
 
 test('Should dump response body up to limit (default)', { skip }, async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     const buffer = Buffer.alloc(1024 * 1024)
     res.writeHead(200, {
@@ -311,15 +300,13 @@ test('Should dump response body up to limit (default)', { skip }, async t => {
   const response = await client.request(requestOptions)
   const body = await response.body.text()
 
-  t.equal(response.statusCode, 200)
-  t.equal(response.headers['content-length'], `${1024 * 1024}`)
-  t.equal(body, '')
-
-  await t.completed
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(response.headers['content-length'], `${1024 * 1024}`)
+  t.assert.equal(body, '')
 })
 
 test('Should dump response body up to limit and ignore trailers', { skip }, async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.writeHead(200, {
       'Content-Type': 'text/plain',
@@ -355,15 +342,13 @@ test('Should dump response body up to limit and ignore trailers', { skip }, asyn
   const response = await client.request(requestOptions)
   const body = await response.body.text()
 
-  t.equal(response.statusCode, 200)
-  t.equal(body, '')
-  t.equal(response.trailers['x-foo'], undefined)
-
-  await t.completed
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(body, '')
+  t.assert.equal(response.trailers['x-foo'], undefined)
 })
 
 test('Should abort if chunked response is larger than max size', { skip }, async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.writeHead(200, {
       'Content-Type': 'application/octet-stream',
@@ -389,17 +374,15 @@ test('Should abort if chunked response is larger than max size', { skip }, async
 
   const response = await client.request({ method: 'GET', path: '/' })
 
-  t.equal(response.statusCode, 200)
-  await t.rejects(response.body.text(), {
+  t.assert.equal(response.statusCode, 200)
+  await t.assert.rejects(response.body.text(), {
     name: 'AbortError',
     message: /^Response size \(\d+\) larger than maxSize \(512\)$/
   })
-
-  await t.completed
 })
 
 test('Should forward common error', { skip }, async t => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.destroy()
   })
@@ -424,19 +407,17 @@ test('Should forward common error', { skip }, async t => {
     await once(server, 'close')
   })
 
-  await t.rejects(client.request.bind(client, requestOptions), {
+  await t.assert.rejects(client.request.bind(client, requestOptions), {
     name: 'SocketError',
     code: 'UND_ERR_SOCKET',
     message: 'other side closed'
   })
-
-  await t.completed
 })
 
 test('Should throw on bad opts', { skip }, async t => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6)
 
-  t.throws(
+  t.assert.throws(
     () => {
       new Client('http://localhost').compose(dump({ maxSize: {} })).dispatch(
         {
@@ -451,7 +432,7 @@ test('Should throw on bad opts', { skip }, async t => {
       message: 'maxSize must be a number greater than 0'
     }
   )
-  t.throws(
+  t.assert.throws(
     () => {
       new Client('http://localhost').compose(dump({ maxSize: '0' })).dispatch(
         {
@@ -466,7 +447,7 @@ test('Should throw on bad opts', { skip }, async t => {
       message: 'maxSize must be a number greater than 0'
     }
   )
-  t.throws(
+  t.assert.throws(
     () => {
       new Client('http://localhost').compose(dump({ maxSize: -1 })).dispatch(
         {
@@ -481,7 +462,7 @@ test('Should throw on bad opts', { skip }, async t => {
       message: 'maxSize must be a number greater than 0'
     }
   )
-  t.throws(
+  t.assert.throws(
     () => {
       new Client('http://localhost').compose(dump()).dispatch(
         {
@@ -497,7 +478,7 @@ test('Should throw on bad opts', { skip }, async t => {
       message: 'maxSize must be a number greater than 0'
     }
   )
-  t.throws(
+  t.assert.throws(
     () => {
       new Client('http://localhost').compose(dump()).dispatch(
         {
@@ -513,7 +494,7 @@ test('Should throw on bad opts', { skip }, async t => {
       message: 'maxSize must be a number greater than 0'
     }
   )
-  t.throws(
+  t.assert.throws(
     () => {
       new Client('http://localhost').compose(dump()).dispatch(
         {
@@ -532,7 +513,7 @@ test('Should throw on bad opts', { skip }, async t => {
 })
 
 test('Should dump response body up to limit (opts)', { skip }, async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     const buffer = Buffer.alloc(1 * 1024)
     res.writeHead(200, {
@@ -565,15 +546,13 @@ test('Should dump response body up to limit (opts)', { skip }, async t => {
   const response = await client.request(requestOptions)
   const body = await response.body.text()
 
-  t.equal(response.statusCode, 200)
-  t.equal(response.headers['content-length'], `${1 * 1024}`)
-  t.equal(body, '')
-
-  await t.completed
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(response.headers['content-length'], `${1 * 1024}`)
+  t.assert.equal(body, '')
 })
 
 test('Should abort if content length grater than max size', { skip }, async t => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     const buffer = Buffer.alloc(2 * 1024)
     res.writeHead(200, {
@@ -603,16 +582,14 @@ test('Should abort if content length grater than max size', { skip }, async t =>
     await once(server, 'close')
   })
 
-  t.rejects(client.request(requestOptions), {
+  t.assert.rejects(client.request(requestOptions), {
     name: 'AbortError',
     message: 'Response size (2048) larger than maxSize (1024)'
   })
-
-  await t.completed
 })
 
 test('Should dump response body up to limit (dispatch opts)', { skip }, async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     const buffer = Buffer.alloc(1 * 1024)
     res.writeHead(200, {
@@ -647,15 +624,13 @@ test('Should dump response body up to limit (dispatch opts)', { skip }, async t 
   const response = await client.request(requestOptions)
   const body = await response.body.text()
 
-  t.equal(response.statusCode, 200)
-  t.equal(response.headers['content-length'], `${1 * 1024}`)
-  t.equal(body, '')
-
-  await t.completed
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(response.headers['content-length'], `${1 * 1024}`)
+  t.assert.equal(body, '')
 })
 
 test('Should abort if content length grater than max size (dispatch opts)', { skip }, async t => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     const buffer = Buffer.alloc(2 * 1024)
     res.writeHead(200, {
@@ -686,7 +661,7 @@ test('Should abort if content length grater than max size (dispatch opts)', { sk
     await once(server, 'close')
   })
 
-  await t.rejects(
+  await t.assert.rejects(
     async () => {
       return await client.request(requestOptions).then(res => res.body.text())
     },
@@ -695,6 +670,4 @@ test('Should abort if content length grater than max size (dispatch opts)', { sk
       message: 'Response size (2048) larger than maxSize (100)'
     }
   )
-
-  await t.completed
 })

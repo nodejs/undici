@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { Client } = require('..')
 const { createServer } = require('node:http')
@@ -12,7 +11,7 @@ const { maybeWrapStream, consts } = require('./utils/async-iterators')
 
 test('20 times GET with pipelining 10', async (t) => {
   const num = 20
-  t = tspl(t, { plan: 3 * num + 1 })
+  t.plan(3 * num + 1, { wait: true })
 
   let count = 0
   let countGreaterThanOne = false
@@ -28,7 +27,7 @@ test('20 times GET with pipelining 10', async (t) => {
   // needed to check for a warning on the maxListeners on the socket
   function onWarning (warning) {
     if (warning.name === 'MaxListenersExceededWarning') {
-      t.fail()
+      t.assert.fail()
     }
   }
   process.on('warning', onWarning)
@@ -43,7 +42,7 @@ test('20 times GET with pipelining 10', async (t) => {
     after(() => client.close())
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -52,17 +51,15 @@ test('20 times GET with pipelining 10', async (t) => {
     }
 
     function makeRequest (i) {
-      makeRequestAndExpectUrl(client, i, t, () => {
+      makeRequestAndExpectUrl(client, i, t.assert, () => {
         count--
 
         if (i === num - 1) {
-          t.ok(countGreaterThanOne, 'seen more than one parallel request')
+          t.assert.ok(countGreaterThanOne, 'seen more than one parallel request')
         }
       })
     }
   })
-
-  await t.completed
 })
 
 function makeRequestAndExpectUrl (client, i, t, cb) {
@@ -84,13 +81,13 @@ test('A client should enqueue as much as twice its pipelining factor', async (t)
   const num = 10
   let sent = 0
   // x * 6 + 1 t.ok + 5 drain
-  t = tspl(t, { plan: num * 6 + 1 + 5 + 2 })
+  t.plan(num * 6 + 1 + 5 + 2, { wait: true })
 
   let count = 0
   let countGreaterThanOne = false
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     count++
-    t.ok(count <= 5)
+    t.assert.ok(count <= 5)
     setTimeout(function () {
       countGreaterThanOne = countGreaterThanOne || count > 1
       res.end(req.url)
@@ -105,33 +102,33 @@ test('A client should enqueue as much as twice its pipelining factor', async (t)
     after(() => client.close())
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
     for (; sent < 2;) {
-      t.ok(client[kSize] <= client.pipelining, 'client is not full')
+      t.assert.ok(client[kSize] <= client.pipelining, 'client is not full')
       makeRequest()
-      t.ok(client[kSize] <= client.pipelining, 'we can send more requests')
+      t.assert.ok(client[kSize] <= client.pipelining, 'we can send more requests')
     }
 
-    t.ok(client[kBusy], 'client is busy')
-    t.ok(client[kSize] <= client.pipelining, 'client is full')
+    t.assert.ok(client[kBusy], 'client is busy')
+    t.assert.ok(client[kSize] <= client.pipelining, 'client is full')
     makeRequest()
-    t.ok(client[kBusy], 'we must stop now')
-    t.ok(client[kBusy], 'client is busy')
-    t.ok(client[kSize] > client.pipelining, 'client is full')
+    t.assert.ok(client[kBusy], 'we must stop now')
+    t.assert.ok(client[kBusy], 'client is busy')
+    t.assert.ok(client[kSize] > client.pipelining, 'client is full')
 
     function makeRequest () {
-      makeRequestAndExpectUrl(client, sent++, t, () => {
+      makeRequestAndExpectUrl(client, sent++, t.assert, () => {
         count--
         setImmediate(() => {
           if (client[kSize] === 0) {
-            t.ok(countGreaterThanOne, 'seen more than one parallel request')
+            t.assert.ok(countGreaterThanOne, 'seen more than one parallel request')
             const start = sent
             for (; sent < start + 2 && sent < num;) {
-              t.ok(client[kSize] <= client.pipelining, 'client is not full')
-              t.ok(makeRequest())
+              t.assert.ok(client[kSize] <= client.pipelining, 'client is not full')
+              t.assert.ok(makeRequest())
             }
           }
         })
@@ -139,12 +136,10 @@ test('A client should enqueue as much as twice its pipelining factor', async (t)
       return client[kSize] <= client.pipelining
     }
   })
-
-  await t.completed
 })
 
 test('pipeline 1 is 1 active request', async (t) => {
-  t = tspl(t, { plan: 9 })
+  t.plan(9, { wait: true })
 
   let res2
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -160,24 +155,24 @@ test('pipeline 1 is 1 active request', async (t) => {
     after(() => client.destroy())
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
     client.request({
       path: '/',
       method: 'GET'
     }, (err, data) => {
-      t.strictEqual(client[kSize], 1)
-      t.ifError(err)
-      t.strictEqual(client.request({
+      t.assert.strictEqual(client[kSize], 1)
+      t.assert.ifError(err)
+      t.assert.strictEqual(client.request({
         path: '/',
         method: 'GET'
       }, (err, data) => {
-        t.ifError(err)
+        t.assert.ifError(err)
         finished(data.body, (err) => {
-          t.ok(err)
+          t.assert.ok(err)
           client.close((err) => {
-            t.ifError(err)
+            t.assert.ifError(err)
           })
         })
         data.body.destroy()
@@ -186,16 +181,14 @@ test('pipeline 1 is 1 active request', async (t) => {
       data.body.resume()
       res2.end()
     })
-    t.ok(client[kSize] <= client.pipelining)
-    t.ok(client[kBusy])
-    t.strictEqual(client[kSize], 1)
+    t.assert.ok(client[kSize] <= client.pipelining)
+    t.assert.ok(client[kBusy])
+    t.assert.strictEqual(client[kSize], 1)
   })
-
-  await t.completed
 })
 
 test('pipelined chunked POST stream', async (t) => {
-  t = tspl(t, { plan: 4 + 2 + 2 })
+  t.plan(4 + 2 + 2, { wait: true })
 
   let a = 0
   let b = 0
@@ -212,8 +205,8 @@ test('pipelined chunked POST stream', async (t) => {
       res.write(chunk)
     }).on('end', () => {
       if (req.method === 'POST') {
-        t.ok(body === 'aaaaaaaa' || body === 'bbbbbbbb', body)
-        t.ok(!interleaved)
+        t.assert.ok(body === 'aaaaaaaa' || body === 'bbbbbbbb', body)
+        t.assert.ok(!interleaved)
       }
       res.end()
     })
@@ -227,7 +220,7 @@ test('pipelined chunked POST stream', async (t) => {
     after(() => client.close())
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -236,7 +229,7 @@ test('pipelined chunked POST stream', async (t) => {
       method: 'GET'
     }, (err, { body }) => {
       body.resume()
-      t.ifError(err)
+      t.assert.ifError(err)
     })
 
     client.request({
@@ -249,7 +242,7 @@ test('pipelined chunked POST stream', async (t) => {
       })
     }, (err, { body }) => {
       body.resume()
-      t.ifError(err)
+      t.assert.ifError(err)
     })
 
     client.request({
@@ -257,7 +250,7 @@ test('pipelined chunked POST stream', async (t) => {
       method: 'GET'
     }, (err, { body }) => {
       body.resume()
-      t.ifError(err)
+      t.assert.ifError(err)
     })
 
     client.request({
@@ -270,15 +263,13 @@ test('pipelined chunked POST stream', async (t) => {
       })
     }, (err, { body }) => {
       body.resume()
-      t.ifError(err)
+      t.assert.ifError(err)
     })
   })
-
-  await t.completed
 })
 
 test('pipelined chunked POST iterator', async (t) => {
-  t = tspl(t, { plan: 4 + 2 + 2 })
+  t.plan(4 + 2 + 2, { wait: true })
 
   let a = 0
   let b = 0
@@ -295,8 +286,8 @@ test('pipelined chunked POST iterator', async (t) => {
       res.write(chunk)
     }).on('end', () => {
       if (req.method === 'POST') {
-        t.ok(body === 'aaaaaaaa' || body === 'bbbbbbbb', body)
-        t.ok(!interleaved)
+        t.assert.ok(body === 'aaaaaaaa' || body === 'bbbbbbbb', body)
+        t.assert.ok(!interleaved)
       }
       res.end()
     })
@@ -310,7 +301,7 @@ test('pipelined chunked POST iterator', async (t) => {
     after(() => client.close())
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -319,7 +310,7 @@ test('pipelined chunked POST iterator', async (t) => {
       method: 'GET'
     }, (err, { body }) => {
       body.resume()
-      t.ifError(err)
+      t.assert.ifError(err)
     })
 
     client.request({
@@ -332,7 +323,7 @@ test('pipelined chunked POST iterator', async (t) => {
       })()
     }, (err, { body }) => {
       body.resume()
-      t.ifError(err)
+      t.assert.ifError(err)
     })
 
     client.request({
@@ -340,7 +331,7 @@ test('pipelined chunked POST iterator', async (t) => {
       method: 'GET'
     }, (err, { body }) => {
       body.resume()
-      t.ifError(err)
+      t.assert.ifError(err)
     })
 
     client.request({
@@ -353,16 +344,14 @@ test('pipelined chunked POST iterator', async (t) => {
       })()
     }, (err, { body }) => {
       body.resume()
-      t.ifError(err)
+      t.assert.ifError(err)
     })
   })
-
-  await t.completed
 })
 
 function erroredInflightPost (bodyType) {
   test(`errored POST body lets inflight complete ${bodyType}`, async (t) => {
-    t = tspl(t, { plan: 6 })
+    t.plan(6, { wait: true })
 
     let serverRes
     const server = createServer({ joinDuplicateHeaders: true })
@@ -382,7 +371,7 @@ function erroredInflightPost (bodyType) {
         path: '/',
         method: 'GET'
       }, (err, data) => {
-        t.ifError(err)
+        t.assert.ifError(err)
         data.body
           .resume()
           .once('data', () => {
@@ -395,25 +384,24 @@ function erroredInflightPost (bodyType) {
                   this.destroy(new Error('kaboom'))
                 }
               }).once('error', (err) => {
-                t.ok(err)
+                t.assert.ok(err)
               }).on('error', () => {
                 // Readable emits error twice...
               }), bodyType)
             }, (err, data) => {
-              t.ok(err)
-              t.strictEqual(data.opaque, 'asd')
+              t.assert.ok(err)
+              t.assert.strictEqual(data.opaque, 'asd')
             })
             client.close((err) => {
-              t.ifError(err)
+              t.assert.ifError(err)
             })
             serverRes.end()
           })
           .on('end', () => {
-            t.ok(true, 'pass')
+            t.assert.ok(true, 'pass')
           })
       })
     })
-    await t.completed
   })
 }
 
@@ -421,7 +409,7 @@ erroredInflightPost(consts.STREAM)
 erroredInflightPost(consts.ASYNC_ITERATOR)
 
 test('pipelining non-idempotent', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true })
   server.on('request', (req, res) => {
@@ -438,7 +426,7 @@ test('pipelining non-idempotent', async (t) => {
     after(() => client.close())
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -447,11 +435,11 @@ test('pipelining non-idempotent', async (t) => {
       path: '/',
       method: 'GET'
     }, (err, data) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       data.body
         .resume()
         .on('end', () => {
-          t.ok(true, 'pass')
+          t.assert.ok(true, 'pass')
           ended = true
         })
     })
@@ -461,18 +449,16 @@ test('pipelining non-idempotent', async (t) => {
       method: 'GET',
       idempotent: false
     }, (err, data) => {
-      t.ifError(err)
-      t.strictEqual(ended, true)
+      t.assert.ifError(err)
+      t.assert.strictEqual(ended, true)
       data.body.resume()
     })
   })
-
-  await t.completed
 })
 
 function pipeliningNonIdempotentWithBody (bodyType) {
   test(`pipelining non-idempotent w body ${bodyType}`, async (t) => {
-    t = tspl(t, { plan: 4 })
+    t.plan(4, { wait: true })
 
     const server = createServer({ joinDuplicateHeaders: true })
     server.on('request', (req, res) => {
@@ -489,7 +475,7 @@ function pipeliningNonIdempotentWithBody (bodyType) {
       after(() => client.close())
       client.on('disconnect', () => {
         if (!client.closed && !client.destroyed) {
-          t.fail('unexpected disconnect')
+          t.assert.fail('unexpected disconnect')
         }
       })
 
@@ -512,11 +498,11 @@ function pipeliningNonIdempotentWithBody (bodyType) {
           }
         }), bodyType)
       }, (err, data) => {
-        t.ifError(err)
+        t.assert.ifError(err)
         data.body
           .resume()
           .on('end', () => {
-            t.ok(true, 'pass')
+            t.assert.ok(true, 'pass')
           })
       })
 
@@ -525,13 +511,11 @@ function pipeliningNonIdempotentWithBody (bodyType) {
         method: 'GET',
         idempotent: false
       }, (err, data) => {
-        t.ifError(err)
-        t.strictEqual(ended, true)
+        t.assert.ifError(err)
+        t.assert.strictEqual(ended, true)
         data.body.resume()
       })
     })
-
-    await t.completed
   })
 }
 
@@ -540,7 +524,7 @@ pipeliningNonIdempotentWithBody(consts.ASYNC_ITERATOR)
 
 function pipeliningHeadBusy (bodyType) {
   test(`pipelining HEAD busy ${bodyType}`, async (t) => {
-    t = tspl(t, { plan: 7 })
+    t.plan(7, { wait: true })
 
     const server = createServer({ joinDuplicateHeaders: true })
     server.on('request', (req, res) => {
@@ -557,7 +541,7 @@ function pipeliningHeadBusy (bodyType) {
       client[kConnect](() => {
         let ended = false
         client.once('disconnect', () => {
-          t.strictEqual(ended, true)
+          t.assert.strictEqual(ended, true)
         })
 
         {
@@ -569,15 +553,15 @@ function pipeliningHeadBusy (bodyType) {
             method: 'GET',
             body: maybeWrapStream(body, bodyType)
           }, (err, data) => {
-            t.ifError(err)
+            t.assert.ifError(err)
             data.body
               .resume()
               .on('end', () => {
-                t.ok(true, 'pass')
+                t.assert.ok(true, 'pass')
               })
           })
           body.push(null)
-          t.strictEqual(client[kBusy], true)
+          t.assert.strictEqual(client[kBusy], true)
         }
 
         {
@@ -589,21 +573,19 @@ function pipeliningHeadBusy (bodyType) {
             method: 'HEAD',
             body: maybeWrapStream(body, bodyType)
           }, (err, data) => {
-            t.ifError(err)
+            t.assert.ifError(err)
             data.body
               .resume()
               .on('end', () => {
                 ended = true
-                t.ok(true, 'pass')
+                t.assert.ok(true, 'pass')
               })
           })
           body.push(null)
-          t.strictEqual(client[kBusy], true)
+          t.assert.strictEqual(client[kBusy], true)
         }
       })
     })
-
-    await t.completed
   })
 }
 
@@ -611,7 +593,7 @@ pipeliningHeadBusy(consts.STREAM)
 pipeliningHeadBusy(consts.ASYNC_ITERATOR)
 
 test('pipelining empty pipeline before reset', async (t) => {
-  t = tspl(t, { plan: 8 })
+  t.plan(8, { wait: true })
 
   let c = 0
   const server = createServer({ joinDuplicateHeaders: true })
@@ -635,7 +617,7 @@ test('pipelining empty pipeline before reset', async (t) => {
     client[kConnect](() => {
       let ended = false
       client.once('disconnect', () => {
-        t.strictEqual(ended, true)
+        t.assert.strictEqual(ended, true)
       })
 
       client.request({
@@ -643,39 +625,37 @@ test('pipelining empty pipeline before reset', async (t) => {
         method: 'GET',
         blocking: false
       }, (err, data) => {
-        t.ifError(err)
+        t.assert.ifError(err)
         data.body
           .resume()
           .on('end', () => {
-            t.ok(true, 'pass')
+            t.assert.ok(true, 'pass')
           })
       })
-      t.strictEqual(client[kBusy], false)
+      t.assert.strictEqual(client[kBusy], false)
 
       client.request({
         path: '/',
         method: 'HEAD',
         body: 'asd'
       }, (err, data) => {
-        t.ifError(err)
+        t.assert.ifError(err)
         data.body
           .resume()
           .on('end', () => {
             ended = true
-            t.ok(true, 'pass')
+            t.assert.ok(true, 'pass')
           })
       })
-      t.strictEqual(client[kBusy], true)
-      t.strictEqual(client[kRunning], 2)
+      t.assert.strictEqual(client[kBusy], true)
+      t.assert.strictEqual(client[kRunning], 2)
     })
   })
-
-  await t.completed
 })
 
 function pipeliningIdempotentBusy (bodyType) {
   test(`pipelining idempotent busy ${bodyType}`, async (t) => {
-    t = tspl(t, { plan: 12 })
+    t.plan(12, { wait: true })
 
     const server = createServer({ joinDuplicateHeaders: true })
     server.on('request', (req, res) => {
@@ -698,15 +678,15 @@ function pipeliningIdempotentBusy (bodyType) {
           method: 'GET',
           body: maybeWrapStream(body, bodyType)
         }, (err, data) => {
-          t.ifError(err)
+          t.assert.ifError(err)
           data.body
             .resume()
             .on('end', () => {
-              t.ok(true, 'pass')
+              t.assert.ok(true, 'pass')
             })
         })
         body.push(null)
-        t.strictEqual(client[kBusy], true)
+        t.assert.strictEqual(client[kBusy], true)
       }
 
       client[kConnect](() => {
@@ -719,15 +699,15 @@ function pipeliningIdempotentBusy (bodyType) {
             method: 'GET',
             body: maybeWrapStream(body, bodyType)
           }, (err, data) => {
-            t.ifError(err)
+            t.assert.ifError(err)
             data.body
               .resume()
               .on('end', () => {
-                t.ok(true, 'pass')
+                t.assert.ok(true, 'pass')
               })
           })
           body.push(null)
-          t.strictEqual(client[kBusy], true)
+          t.assert.strictEqual(client[kBusy], true)
         }
 
         {
@@ -741,11 +721,11 @@ function pipeliningIdempotentBusy (bodyType) {
             body: maybeWrapStream(body, bodyType),
             signal
           }, (err, data) => {
-            t.ok(err)
+            t.assert.ok(err)
           })
-          t.strictEqual(client[kBusy], true)
+          t.assert.strictEqual(client[kBusy], true)
           signal.emit('abort')
-          t.strictEqual(client[kBusy], true)
+          t.assert.strictEqual(client[kBusy], true)
         }
 
         {
@@ -758,20 +738,18 @@ function pipeliningIdempotentBusy (bodyType) {
             idempotent: false,
             body: maybeWrapStream(body, bodyType)
           }, (err, data) => {
-            t.ifError(err)
+            t.assert.ifError(err)
             data.body
               .resume()
               .on('end', () => {
-                t.ok(true, 'pass')
+                t.assert.ok(true, 'pass')
               })
           })
           body.push(null)
-          t.strictEqual(client[kBusy], true)
+          t.assert.strictEqual(client[kBusy], true)
         }
       })
     })
-
-    await t.completed
   })
 }
 
@@ -779,7 +757,7 @@ pipeliningIdempotentBusy(consts.STREAM)
 pipeliningIdempotentBusy(consts.ASYNC_ITERATOR)
 
 test('pipelining blocked', async (t) => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true })
 
@@ -787,7 +765,7 @@ test('pipelining blocked', async (t) => {
   let count = 0
 
   server.on('request', (req, res) => {
-    t.ok(!count || !blocking)
+    t.assert.ok(!count || !blocking)
     count++
     setImmediate(() => {
       res.end('asd')
@@ -802,7 +780,7 @@ test('pipelining blocked', async (t) => {
     after(() => client.close())
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
     client.request({
@@ -810,26 +788,24 @@ test('pipelining blocked', async (t) => {
       method: 'GET',
       blocking: true
     }, (err, data) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       blocking = false
       data.body
         .resume()
         .on('end', () => {
-          t.ok(true, 'pass')
+          t.assert.ok(true, 'pass')
         })
     })
     client.request({
       path: '/',
       method: 'GET'
     }, (err, data) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       data.body
         .resume()
         .on('end', () => {
-          t.ok(true, 'pass')
+          t.assert.ok(true, 'pass')
         })
     })
   })
-
-  await t.completed
 })

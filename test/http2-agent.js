@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { createSecureServer } = require('node:http2')
 const { once } = require('node:events')
@@ -10,14 +9,14 @@ const pem = require('@metcoder95/https-pem')
 const { Agent } = require('..')
 
 test('Agent should support H2 connection', async t => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6, { wait: true })
 
   const body = []
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
 
   server.on('stream', (stream, headers) => {
-    t.strictEqual(headers['x-my-header'], 'foo')
-    t.strictEqual(headers[':method'], 'GET')
+    t.assert.strictEqual(headers['x-my-header'], 'foo')
+    t.assert.strictEqual(headers[':method'], 'GET')
     stream.respond({
       'content-type': 'text/plain; charset=utf-8',
       'x-custom-h2': 'hello',
@@ -39,7 +38,7 @@ test('Agent should support H2 connection', async t => {
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -58,10 +57,8 @@ test('Agent should support H2 connection', async t => {
 
   await once(response.body, 'end')
 
-  t.strictEqual(response.statusCode, 200)
-  t.strictEqual(response.headers['content-type'], 'text/plain; charset=utf-8')
-  t.strictEqual(response.headers['x-custom-h2'], 'hello')
-  t.strictEqual(Buffer.concat(body).toString('utf8'), 'hello h2!')
-
-  await t.completed
+  t.assert.strictEqual(response.statusCode, 200)
+  t.assert.strictEqual(response.headers['content-type'], 'text/plain; charset=utf-8')
+  t.assert.strictEqual(response.headers['x-custom-h2'], 'hello')
+  t.assert.strictEqual(Buffer.concat(body).toString('utf8'), 'hello h2!')
 })

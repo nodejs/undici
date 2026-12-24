@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { createServer } = require('node:http')
 const { once } = require('node:events')
@@ -15,7 +14,7 @@ const {
 // https://github.com/nodejs/undici/issues/1270
 
 test('Pool.request() throws if opts.dispatcher is provided', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('ok')
@@ -41,15 +40,15 @@ test('Pool.request() throws if opts.dispatcher is provided', async (t) => {
       method: 'GET',
       dispatcher: otherAgent
     })
-    t.fail('should have thrown')
+    t.assert.fail('should have thrown')
   } catch (err) {
-    t.ok(err instanceof errors.InvalidArgumentError)
-    t.ok(err.message.includes('opts.dispatcher is not supported'))
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.ok(err.message.includes('opts.dispatcher is not supported'))
   }
 })
 
 test('Client.request() throws if opts.dispatcher is provided', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('ok')
@@ -75,15 +74,15 @@ test('Client.request() throws if opts.dispatcher is provided', async (t) => {
       method: 'GET',
       dispatcher: otherPool
     })
-    t.fail('should have thrown')
+    t.assert.fail('should have thrown')
   } catch (err) {
-    t.ok(err instanceof errors.InvalidArgumentError)
-    t.ok(err.message.includes('opts.dispatcher is not supported'))
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.ok(err.message.includes('opts.dispatcher is not supported'))
   }
 })
 
 test('Top-level request() still works with opts.dispatcher', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('hello')
@@ -105,6 +104,6 @@ test('Top-level request() still works with opts.dispatcher', async (t) => {
     dispatcher: pool
   })
 
-  t.equal(statusCode, 200)
-  t.equal(await body.text(), 'hello')
+  t.assert.equal(statusCode, 200)
+  t.assert.equal(await body.text(), 'hello')
 })

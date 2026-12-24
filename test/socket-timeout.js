@@ -1,22 +1,21 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { Client, errors } = require('..')
 const { createServer } = require('node:http')
 const FakeTimers = require('@sinonjs/fake-timers')
 
 test('timeout with pipelining 1', async (t) => {
-  t = tspl(t, { plan: 9 })
+  t.plan(9, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true })
 
   server.once('request', (req, res) => {
-    t.ok(true, 'first request received, we are letting this timeout on the client')
+    t.assert.ok(true, 'first request received, we are letting this timeout on the client')
 
     server.once('request', (req, res) => {
-      t.strictEqual('/', req.url)
-      t.strictEqual('GET', req.method)
+      t.assert.strictEqual('/', req.url)
+      t.assert.strictEqual('GET', req.method)
       res.setHeader('content-type', 'text/plain')
       res.end('hello')
     })
@@ -36,32 +35,30 @@ test('timeout with pipelining 1', async (t) => {
       method: 'GET',
       opaque: 'asd'
     }, (err, data) => {
-      t.ok(err instanceof errors.HeadersTimeoutError) // we are expecting an error
-      t.strictEqual(data.opaque, 'asd')
+      t.assert.ok(err instanceof errors.HeadersTimeoutError) // we are expecting an error
+      t.assert.strictEqual(data.opaque, 'asd')
     })
 
     client.request({
       path: '/',
       method: 'GET'
     }, (err, { statusCode, headers, body }) => {
-      t.ifError(err)
-      t.strictEqual(statusCode, 200)
-      t.strictEqual(headers['content-type'], 'text/plain')
+      t.assert.ifError(err)
+      t.assert.strictEqual(statusCode, 200)
+      t.assert.strictEqual(headers['content-type'], 'text/plain')
       const bufs = []
       body.on('data', (buf) => {
         bufs.push(buf)
       })
       body.on('end', () => {
-        t.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+        t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
       })
     })
   })
-
-  await t.completed
 })
 
 test('Disable socket timeout', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true })
   const clock = FakeTimers.install()
@@ -83,16 +80,14 @@ test('Disable socket timeout', async (t) => {
     after(() => client.close())
 
     client.request({ path: '/', method: 'GET' }, (err, result) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       const bufs = []
       result.body.on('data', (buf) => {
         bufs.push(buf)
       })
       result.body.on('end', () => {
-        t.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+        t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
       })
     })
   })
-
-  await t.completed
 })

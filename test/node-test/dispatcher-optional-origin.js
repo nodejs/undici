@@ -4,7 +4,6 @@ const { describe, test } = require('node:test')
 const { once } = require('node:events')
 const http = require('node:http')
 const { Agent, Pool, Client } = require('../..')
-const { tspl } = require('@matteo.collina/tspl')
 const { closeServerAsPromise } = require('../utils/node-http')
 
 // Regression tests for the documented behaviour of the optional `origin` option
@@ -53,17 +52,17 @@ describe('optional origin option', () => {
     const origin = await startServer(t)
     const agent = new Agent()
     t.after(() => agent.close())
-    const p = tspl(t, { plan: 2 })
+    t.plan(2)
 
     // The error is thrown synchronously out of dispatch, so assert it escapes
     // as a rejection rather than resolving against a different origin.
-    await p.rejects(agent.request({ path: '/', method: 'GET' }), {
+    await t.assert.rejects(agent.request({ path: '/', method: 'GET' }), {
       code: 'UND_ERR_INVALID_ARG',
       message: 'opts.origin must be a non-empty string or URL.'
     })
 
     // Guard against silently "passing" if the error text ever changes shape.
-    p.strictEqual(typeof origin, 'string')
+    t.assert.strictEqual(typeof origin, 'string')
   })
 
   test('Agent accepts an explicit options.origin', async t => {

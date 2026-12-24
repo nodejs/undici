@@ -5,7 +5,6 @@ const assert = require('node:assert')
 const { createSecureServer, createServer } = require('node:http2')
 const { createServer: createHttpsServer } = require('node:https')
 const { once } = require('node:events')
-const { tspl } = require('@matteo.collina/tspl')
 const pem = require('@metcoder95/https-pem')
 
 const { Agent, Client, Pool, fetch } = require('..')
@@ -13,7 +12,7 @@ const { Agent, Client, Pool, fetch } = require('..')
 test('h2 client multiplexes concurrent requests by default (#4143)', async t => {
   const N = 5
   const DELAY = 200
-  t = tspl(t, { plan: N + 1 })
+  t.plan(N + 1, { wait: true })
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
 
@@ -40,7 +39,7 @@ test('h2 client multiplexes concurrent requests by default (#4143)', async t => 
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -55,15 +54,13 @@ test('h2 client multiplexes concurrent requests by default (#4143)', async t => 
   )
 
   for (const status of results) {
-    t.strictEqual(status, 200)
+    t.assert.strictEqual(status, 200)
   }
 
   // Without the fix, peakInFlight === 1 (the h1 pipelining gate of 1 was being
   // applied to the h2 dispatch path). With the fix, the h2 dispatch ceiling
   // is maxConcurrentStreams (default 100), so all N stream concurrently.
-  t.strictEqual(peakInFlight, N, `expected ${N} concurrent streams, got ${peakInFlight}`)
-
-  await t.completed
+  t.assert.strictEqual(peakInFlight, N, `expected ${N} concurrent streams, got ${peakInFlight}`)
 })
 
 test('Pool waits for ALPN instead of fanning out cold h2 bursts', async t => {
@@ -188,7 +185,7 @@ test('Pool restores connection fan-out when ALPN selects h1', async t => {
 test('Pool with connections=1 multiplexes h2 streams on the single session (#4143)', async t => {
   const N = 5
   const DELAY = 200
-  t = tspl(t, { plan: N + 2 })
+  t.plan(N + 2, { wait: true })
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
 
@@ -218,7 +215,7 @@ test('Pool with connections=1 multiplexes h2 streams on the single session (#414
 
   pool.on('disconnect', () => {
     if (!pool.closed && !pool.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -231,16 +228,14 @@ test('Pool with connections=1 multiplexes h2 streams on the single session (#414
         })
     )
   )
-  for (const status of results) t.strictEqual(status, 200)
+  for (const status of results) t.assert.strictEqual(status, 200)
 
-  t.strictEqual(sessions.size, 1, `expected 1 h2 session, got ${sessions.size}`)
-  t.strictEqual(sockets.size, 1, `expected 1 TCP socket, got ${sockets.size}`)
-
-  await t.completed
+  t.assert.strictEqual(sessions.size, 1, `expected 1 h2 session, got ${sessions.size}`)
+  t.assert.strictEqual(sockets.size, 1, `expected 1 TCP socket, got ${sockets.size}`)
 })
 
 test('fetch POST multiplexes while an SSE stream is open on the same h2 session (#5524)', async t => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const server = createServer()
   const paths = []
@@ -316,16 +311,14 @@ test('fetch POST multiplexes while an SSE stream is open on the same h2 session 
     signal: AbortSignal.timeout(5000)
   })
 
-  t.strictEqual(response.status, 200)
-  t.strictEqual(await response.text(), '{"ok":true}')
-  t.deepStrictEqual(paths, ['/warmup', '/events', '/rpc'])
-  t.strictEqual(sessions.size, 1)
-
-  await t.completed
+  t.assert.strictEqual(response.status, 200)
+  t.assert.strictEqual(await response.text(), '{"ok":true}')
+  t.assert.deepStrictEqual(paths, ['/warmup', '/events', '/rpc'])
+  t.assert.strictEqual(sessions.size, 1)
 })
 
 test('fetch POST bodies dispatch concurrently on the same h2 session instead of serializing (#5494)', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer()
   const sessions = new Set()
@@ -389,15 +382,13 @@ test('fetch POST bodies dispatch concurrently on the same h2 session instead of 
   }
 
   const [firstRes, secondRes] = await Promise.all([first, second])
-  t.strictEqual(firstRes.status, 200)
-  t.strictEqual(secondRes.status, 200)
-  t.strictEqual(sessions.size, 1)
-
-  await t.completed
+  t.assert.strictEqual(firstRes.status, 200)
+  t.assert.strictEqual(secondRes.status, 200)
+  t.assert.strictEqual(sessions.size, 1)
 })
 
 test('Client#pipelining keeps its h1 (RFC7230) semantic on an h2 client', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
   server.on('stream', stream => {
@@ -415,7 +406,7 @@ test('Client#pipelining keeps its h1 (RFC7230) semantic on an h2 client', async 
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -423,10 +414,8 @@ test('Client#pipelining keeps its h1 (RFC7230) semantic on an h2 client', async 
   // h1 pipelining factor — the h2 dispatch limit is maxConcurrentStreams.
   const r = await client.request({ path: '/', method: 'GET' })
   await r.body.text()
-  t.strictEqual(client.pipelining, 1)
+  t.assert.strictEqual(client.pipelining, 1)
 
   client.pipelining = 4
-  t.strictEqual(client.pipelining, 4)
-
-  await t.completed
+  t.assert.strictEqual(client.pipelining, 4)
 })

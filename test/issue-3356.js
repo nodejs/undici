@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { createServer } = require('node:http')
 const { once } = require('node:events')
@@ -8,7 +7,7 @@ const { tick: fastTimersTick } = require('../lib/util/timers')
 const { fetch, Agent, RetryAgent } = require('..')
 
 test('https://github.com/nodejs/undici/issues/3356', { skip: process.env.CITGM }, async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   let requestCount = 0
   const server = createServer({ joinDuplicateHeaders: true })
@@ -52,14 +51,12 @@ test('https://github.com/nodejs/undici/issues/3356', { skip: process.env.CITGM }
   fastTimersTick(2000)
 
   try {
-    t.equal(response.status, 200)
+    t.assert.equal(response.status, 200)
     // consume response - this should throw because the retry mechanism
     // cannot transparently retry after headers have already been forwarded
     await response.text()
   } catch (err) {
-    t.equal(err.name, 'TypeError')
-    t.equal(err.cause.code, 'UND_ERR_REQ_RETRY')
+    t.assert.equal(err.name, 'TypeError')
+    t.assert.equal(err.cause.code, 'UND_ERR_REQ_RETRY')
   }
-
-  await t.completed
 })

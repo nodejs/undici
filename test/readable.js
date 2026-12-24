@@ -1,13 +1,12 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, describe } = require('node:test')
 const { Readable } = require('../lib/api/readable')
 const { RequestAbortedError } = require('../lib/core/errors')
 
 describe('Readable', () => {
   test('consume a body whose end has already been emitted', async function (t) {
-    t = tspl(t, { plan: 1 })
+    t.plan(1)
 
     function resume () {
     }
@@ -23,11 +22,11 @@ describe('Readable', () => {
     r.resume()
     await new Promise(resolve => r.on('end', resolve))
 
-    t.strictEqual(await r.text(), '')
+    t.assert.strictEqual(await r.text(), '')
   })
 
   test('avoid body reordering', async function (t) {
-    t = tspl(t, { plan: 1 })
+    t.plan(1)
 
     function resume () {
     }
@@ -44,11 +43,11 @@ describe('Readable', () => {
 
     const text = await r.text()
 
-    t.strictEqual(text, 'helloworld')
+    t.assert.strictEqual(text, 'helloworld')
   })
 
   test('destroy timing text', async function (t) {
-    t = tspl(t, { plan: 1 })
+    t.plan(1)
 
     function resume () {
     }
@@ -58,11 +57,11 @@ describe('Readable', () => {
     const r = new Readable({ resume, abort })
     r.destroy(new Error('kaboom'))
 
-    await t.rejects(r.text(), new Error('kaboom'))
+    await t.assert.rejects(r.text(), new Error('kaboom'))
   })
 
   test('destroy timing promise', async function (t) {
-    t = tspl(t, { plan: 1 })
+    t.plan(1)
 
     function resume () {
     }
@@ -75,14 +74,14 @@ describe('Readable', () => {
     })
     await new Promise(resolve => {
       r.on('error', err => {
-        t.ok(err)
+        t.assert.ok(err)
         resolve(null)
       })
     })
   })
 
   test('.arrayBuffer()', async function (t) {
-    t = tspl(t, { plan: 1 })
+    t.plan(1)
 
     function resume () {
     }
@@ -101,11 +100,11 @@ describe('Readable', () => {
     const expected = new ArrayBuffer(11)
     const view = new Uint8Array(expected)
     view.set(Buffer.from('hello world'))
-    t.deepStrictEqual(arrayBuffer, expected)
+    t.assert.deepStrictEqual(arrayBuffer, expected)
   })
 
   test('.bytes()', async function (t) {
-    t = tspl(t, { plan: 1 })
+    t.plan(1)
 
     function resume () {
     }
@@ -122,11 +121,11 @@ describe('Readable', () => {
 
     const bytes = await r.bytes()
 
-    t.deepStrictEqual(bytes, new TextEncoder().encode('hello world'))
+    t.assert.deepStrictEqual(bytes, new TextEncoder().encode('hello world'))
   })
 
   test('.json()', async function (t) {
-    t = tspl(t, { plan: 1 })
+    t.plan(1)
 
     function resume () {
     }
@@ -142,11 +141,11 @@ describe('Readable', () => {
 
     const obj = await r.json()
 
-    t.deepStrictEqual(obj, { hello: 'world' })
+    t.assert.deepStrictEqual(obj, { hello: 'world' })
   })
 
   test('.json() ignores late chunks after close', async function (t) {
-    t = tspl(t, { plan: 2 })
+    t.plan(2)
 
     function resume () {
     }
@@ -158,13 +157,13 @@ describe('Readable', () => {
     await new Promise(resolve => queueMicrotask(resolve))
 
     r.emit('close')
-    t.strictEqual(r.push(Buffer.from('late chunk')), true)
+    t.assert.strictEqual(r.push(Buffer.from('late chunk')), true)
 
-    await t.rejects(jsonPromise, { name: 'AbortError' })
+    await t.assert.rejects(jsonPromise, { name: 'AbortError' })
   })
 
   test('.text()', async function (t) {
-    t = tspl(t, { plan: 1 })
+    t.plan(1)
 
     function resume () {
     }
@@ -180,11 +179,11 @@ describe('Readable', () => {
 
     const text = await r.text()
 
-    t.strictEqual(text, 'hello world')
+    t.assert.strictEqual(text, 'hello world')
   })
 
   test('ignore BOM', async function (t) {
-    t = tspl(t, { plan: 1 })
+    t.plan(1)
 
     function resume () {
     }
@@ -201,11 +200,11 @@ describe('Readable', () => {
 
     const text = await r.text()
 
-    t.strictEqual(text, 'hello world')
+    t.assert.strictEqual(text, 'hello world')
   })
 
   test('.bodyUsed', async function (t) {
-    t = tspl(t, { plan: 3 })
+    t.plan(3)
 
     function resume () {
     }
@@ -219,17 +218,17 @@ describe('Readable', () => {
       r.push(null)
     })
 
-    t.strictEqual(r.bodyUsed, false)
+    t.assert.strictEqual(r.bodyUsed, false)
 
     const text = await r.text()
 
-    t.strictEqual(r.bodyUsed, true)
+    t.assert.strictEqual(r.bodyUsed, true)
 
-    t.strictEqual(text, 'hello world')
+    t.assert.strictEqual(text, 'hello world')
   })
 
   test('setEncoding() then .text() keeps chunks pushed after setEncoding()', async function (t) {
-    t = tspl(t, { plan: 2 })
+    t.plan(2)
 
     function resume () {
     }
@@ -272,12 +271,12 @@ describe('Readable', () => {
 
     const text = await promise
 
-    t.strictEqual(text, expected)
-    t.strictEqual(Buffer.byteLength(text), buf.length)
+    t.assert.strictEqual(text, expected)
+    t.assert.strictEqual(Buffer.byteLength(text), buf.length)
   })
 
   test('setEncoding() with only a partial character buffered', async function (t) {
-    t = tspl(t, { plan: 1 })
+    t.plan(1)
 
     function resume () {
     }
@@ -299,12 +298,12 @@ describe('Readable', () => {
       r.push(null)
     })
 
-    t.strictEqual(await r.text(), '傳')
+    t.assert.strictEqual(await r.text(), '傳')
   })
 
   for (const encoding of ['utf8', 'hex', 'base64', 'latin1']) {
     test(`setEncoding('${encoding}') before any chunk arrives`, async function (t) {
-      t = tspl(t, { plan: 5 })
+      t.plan(5)
 
       function resume () {
       }
@@ -327,19 +326,19 @@ describe('Readable', () => {
         return r
       }
 
-      t.deepStrictEqual(await body().bytes(), new Uint8Array(buf))
-      t.deepStrictEqual(new Uint8Array(await body().arrayBuffer()), new Uint8Array(buf))
+      t.assert.deepStrictEqual(await body().bytes(), new Uint8Array(buf))
+      t.assert.deepStrictEqual(new Uint8Array(await body().arrayBuffer()), new Uint8Array(buf))
 
       const blob = await body().blob()
-      t.strictEqual(blob.size, buf.length)
-      t.deepStrictEqual(Buffer.from(await blob.arrayBuffer()), buf)
+      t.assert.strictEqual(blob.size, buf.length)
+      t.assert.deepStrictEqual(Buffer.from(await blob.arrayBuffer()), buf)
 
-      t.strictEqual(await body().text(), buf.toString(encoding))
+      t.assert.strictEqual(await body().text(), buf.toString(encoding))
     })
   }
 
   test('setEncoding() then .json()', async function (t) {
-    t = tspl(t, { plan: 1 })
+    t.plan(1)
 
     function resume () {
     }
@@ -357,11 +356,11 @@ describe('Readable', () => {
       r.push(null)
     })
 
-    t.deepStrictEqual(await r.json(), { hello: '傳' })
+    t.assert.deepStrictEqual(await r.json(), { hello: '傳' })
   })
 
   test('double .text() in the same tick: first resolves, second rejects with TypeError', async function (t) {
-    t = tspl(t, { plan: 2 })
+    t.plan(2)
 
     function resume () {
     }
@@ -376,14 +375,14 @@ describe('Readable', () => {
     const p2 = r.text()
 
     // The first consume wins and resolves with the full body...
-    t.strictEqual(await p1, 'hello world')
+    t.assert.strictEqual(await p1, 'hello world')
     // ...the second observes the locked body and rejects, per the fetch spec.
     // (Used to hang the first promise forever and resolve the second with ''.)
-    await t.rejects(p2, { name: 'TypeError', message: 'unusable' })
+    await t.assert.rejects(p2, { name: 'TypeError', message: 'unusable' })
   })
 
   test('second .text() after the first completed rejects instead of throwing synchronously', async function (t) {
-    t = tspl(t, { plan: 3 })
+    t.plan(3)
 
     function resume () {
     }
@@ -394,7 +393,7 @@ describe('Readable', () => {
     r.push('hello world')
     r.push(null)
 
-    t.strictEqual(await r.text(), 'hello world')
+    t.assert.strictEqual(await r.text(), 'hello world')
 
     // text() is a sync function returning a promise, so a second consume must
     // reject the returned promise rather than throw at the call site.
@@ -406,12 +405,12 @@ describe('Readable', () => {
     } catch {
       threwSync = true
     }
-    t.strictEqual(threwSync, false)
-    await t.rejects(p, { name: 'TypeError', message: 'unusable' })
+    t.assert.strictEqual(threwSync, false)
+    await t.assert.rejects(p, { name: 'TypeError', message: 'unusable' })
   })
 
   test('mixed .json() then .text() in the same tick: first resolves, second rejects', async function (t) {
-    t = tspl(t, { plan: 2 })
+    t.plan(2)
 
     function resume () {
     }
@@ -425,12 +424,12 @@ describe('Readable', () => {
     const pj = r.json()
     const pt = r.text()
 
-    t.deepStrictEqual(await pj, { hello: 'world' })
-    await t.rejects(pt, { name: 'TypeError', message: 'unusable' })
+    t.assert.deepStrictEqual(await pj, { hello: 'world' })
+    await t.assert.rejects(pt, { name: 'TypeError', message: 'unusable' })
   })
 
   test('destroy() without error before end does not cause unhandled error', async function (t) {
-    t = tspl(t, { plan: 7 })
+    t.plan(7)
 
     let aborted = 0
     let abortReason
@@ -447,11 +446,11 @@ describe('Readable', () => {
 
     await new Promise(resolve => r1.on('close', resolve))
 
-    t.strictEqual(aborted, 1)
-    t.ok(r1.errored instanceof RequestAbortedError)
-    t.strictEqual(abortReason, r1.errored)
-    t.strictEqual(r1.listenerCount('error'), 0)
-    await t.rejects(r1.text(), RequestAbortedError)
+    t.assert.strictEqual(aborted, 1)
+    t.assert.ok(r1.errored instanceof RequestAbortedError)
+    t.assert.strictEqual(abortReason, r1.errored)
+    t.assert.strictEqual(r1.listenerCount('error'), 0)
+    await t.assert.rejects(r1.text(), RequestAbortedError)
 
     const r2 = new Readable({
       resume () {},
@@ -460,12 +459,12 @@ describe('Readable', () => {
     const emitted = new Promise(resolve => r2.on('error', resolve))
     r2.push(Buffer.from('hello'))
     r2.destroy()
-    t.strictEqual(r2.listenerCount('error'), 1)
-    t.ok((await emitted) instanceof RequestAbortedError)
+    t.assert.strictEqual(r2.listenerCount('error'), 1)
+    t.assert.ok((await emitted) instanceof RequestAbortedError)
   })
 
   test('destroy() without error while reading does not cause unhandled error', async function (t) {
-    t = tspl(t, { plan: 3 })
+    t.plan(3)
 
     let aborted = 0
     const r = new Readable({
@@ -481,13 +480,13 @@ describe('Readable', () => {
 
     await new Promise(resolve => r.on('close', resolve))
 
-    t.strictEqual(aborted, 1)
-    t.ok(r.errored instanceof RequestAbortedError)
-    t.strictEqual(r.listenerCount('error'), 0)
+    t.assert.strictEqual(aborted, 1)
+    t.assert.ok(r.errored instanceof RequestAbortedError)
+    t.assert.strictEqual(r.listenerCount('error'), 0)
   })
 
   test('destroy(err) with explicit error does not attach internal error listener', async function (t) {
-    t = tspl(t, { plan: 2 })
+    t.plan(2)
 
     const r = new Readable({
       resume () {},
@@ -496,9 +495,9 @@ describe('Readable', () => {
 
     const boom = new Error('boom')
     r.destroy(boom)
-    t.strictEqual(r.listenerCount('error'), 0)
+    t.assert.strictEqual(r.listenerCount('error'), 0)
 
     const emitted = await new Promise(resolve => r.on('error', resolve))
-    t.strictEqual(emitted, boom)
+    t.assert.strictEqual(emitted, boom)
   })
 })

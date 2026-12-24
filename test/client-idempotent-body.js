@@ -1,12 +1,11 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { Client } = require('..')
 const { createServer } = require('node:http')
 
 test('idempotent retry', async (t) => {
-  t = tspl(t, { plan: 11 })
+  t.plan(11, { wait: true })
 
   const body = 'world'
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -14,7 +13,7 @@ test('idempotent retry', async (t) => {
     req.on('data', data => {
       buf += data
     }).on('end', () => {
-      t.strictEqual(buf, body)
+      t.assert.strictEqual(buf, body)
       res.end()
     })
   })
@@ -38,10 +37,8 @@ test('idempotent retry', async (t) => {
       }, () => {
         throw _err
       }, (err) => {
-        t.strictEqual(err, _err)
+        t.assert.strictEqual(err, _err)
       })
     }
   })
-
-  await t.completed
 })

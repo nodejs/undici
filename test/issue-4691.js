@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { createServer } = require('node:http')
 const { once } = require('node:events')
@@ -8,7 +7,7 @@ const { once } = require('node:events')
 const { RetryAgent, Client, FormData } = require('..')
 // https://github.com/nodejs/undici/issues/4691
 test('Should retry status code with FormData body', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   let counter = 0
   const server = createServer({ joinDuplicateHeaders: true })
@@ -32,7 +31,7 @@ test('Should retry status code with FormData body', async t => {
         res.end('hello world!')
         return
       default:
-        t.fail()
+        t.assert.fail()
     }
   })
 
@@ -57,15 +56,13 @@ test('Should retry status code with FormData body', async t => {
       },
       body: formData
     }).then((res) => {
-      t.equal(res.statusCode, 200)
+      t.assert.equal(res.statusCode, 200)
       res.body.setEncoding('utf8')
       let chunks = ''
       res.body.on('data', chunk => { chunks += chunk })
       res.body.on('end', () => {
-        t.equal(chunks, 'hello world!')
+        t.assert.equal(chunks, 'hello world!')
       })
     })
   })
-
-  await t.completed
 })

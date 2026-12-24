@@ -6,7 +6,6 @@ const { createServer } = require('node:http')
 const { createHook, executionAsyncId } = require('node:async_hooks')
 const { readFile } = require('node:fs')
 const { PassThrough } = require('node:stream')
-const { tspl } = require('@matteo.collina/tspl')
 const { closeServerAsPromise } = require('../utils/node-http')
 
 const transactions = new Map()
@@ -35,12 +34,12 @@ const hook = createHook({
 hook.enable()
 
 test('async hooks', async (t) => {
-  const p = tspl(t, { plan: 31 })
+  t.plan(31, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.setHeader('content-type', 'text/plain')
     readFile(__filename, (err, buf) => {
-      p.ifError(err)
+      t.assert.ifError(err)
       const buf1 = buf.slice(0, buf.length / 2)
       const buf2 = buf.slice(buf.length / 2)
       // we split the file so that it's received in 2 chunks
@@ -58,100 +57,98 @@ test('async hooks', async (t) => {
     t.after(() => client.destroy.bind(client)())
 
     client.request({ path: '/', method: 'GET' }, (err, { statusCode, headers, body }) => {
-      p.ifError(err)
+      t.assert.ifError(err)
       body.resume()
-      p.deepStrictEqual(getCurrentTransaction(), null)
+      t.assert.deepStrictEqual(getCurrentTransaction(), null)
 
       setCurrentTransaction({ hello: 'world2' })
 
       client.request({ path: '/', method: 'GET' }, (err, { statusCode, headers, body }) => {
-        p.ifError(err)
-        p.deepStrictEqual(getCurrentTransaction(), { hello: 'world2' })
+        t.assert.ifError(err)
+        t.assert.deepStrictEqual(getCurrentTransaction(), { hello: 'world2' })
 
         body.once('data', () => {
-          p.ok(1, 1)
+          t.assert.ok(1, 1)
           body.resume()
         })
 
         body.on('end', () => {
-          p.ok(1, 1)
+          t.assert.ok(1, 1)
         })
       })
     })
 
     client.request({ path: '/', method: 'GET' }, (err, { statusCode, headers, body }) => {
-      p.ifError(err)
+      t.assert.ifError(err)
       body.resume()
-      p.deepStrictEqual(getCurrentTransaction(), null)
+      t.assert.deepStrictEqual(getCurrentTransaction(), null)
 
       setCurrentTransaction({ hello: 'world' })
 
       client.request({ path: '/', method: 'GET' }, (err, { statusCode, headers, body }) => {
-        p.ifError(err)
-        p.deepStrictEqual(getCurrentTransaction(), { hello: 'world' })
+        t.assert.ifError(err)
+        t.assert.deepStrictEqual(getCurrentTransaction(), { hello: 'world' })
 
         body.once('data', () => {
-          p.ok(1)
+          t.assert.ok(1)
           body.resume()
         })
 
         body.on('end', () => {
-          p.ok(1)
+          t.assert.ok(1)
         })
       })
     })
 
     client.request({ path: '/', method: 'HEAD' }, (err, { statusCode, headers, body }) => {
-      p.ifError(err)
+      t.assert.ifError(err)
       body.resume()
-      p.deepStrictEqual(getCurrentTransaction(), null)
+      t.assert.deepStrictEqual(getCurrentTransaction(), null)
 
       setCurrentTransaction({ hello: 'world' })
 
       client.request({ path: '/', method: 'HEAD' }, (err, { statusCode, headers, body }) => {
-        p.ifError(err)
-        p.deepStrictEqual(getCurrentTransaction(), { hello: 'world' })
+        t.assert.ifError(err)
+        t.assert.deepStrictEqual(getCurrentTransaction(), { hello: 'world' })
 
         body.once('data', () => {
-          p.ok(1)
+          t.assert.ok(1)
           body.resume()
         })
 
         body.on('end', () => {
-          p.ok(1)
+          t.assert.ok(1)
         })
       })
     })
 
     client.stream({ path: '/', method: 'GET' }, () => {
-      p.strictEqual(getCurrentTransaction(), null)
+      t.assert.strictEqual(getCurrentTransaction(), null)
       return new PassThrough().resume()
     }, (err) => {
-      p.ifError(err)
-      p.deepStrictEqual(getCurrentTransaction(), null)
+      t.assert.ifError(err)
+      t.assert.deepStrictEqual(getCurrentTransaction(), null)
 
       setCurrentTransaction({ hello: 'world' })
 
       client.stream({ path: '/', method: 'GET' }, () => {
-        p.deepStrictEqual(getCurrentTransaction(), { hello: 'world' })
+        t.assert.deepStrictEqual(getCurrentTransaction(), { hello: 'world' })
         return new PassThrough().resume()
       }, (err) => {
-        p.ifError(err)
-        p.deepStrictEqual(getCurrentTransaction(), { hello: 'world' })
+        t.assert.ifError(err)
+        t.assert.deepStrictEqual(getCurrentTransaction(), { hello: 'world' })
       })
     })
   })
-
-  await p.completed
 })
 
 test('async hooks client is destroyed', async (t) => {
-  const p = tspl(t, { plan: 7 })
+  t.plan(7, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.setHeader('content-type', 'text/plain')
     readFile(__filename, (err, buf) => {
-      p.ifError(err)
+      t.assert.ifError(err)
       res.write('asd')
     })
   })
@@ -162,30 +159,28 @@ test('async hooks client is destroyed', async (t) => {
     t.after(client.destroy.bind(client))
 
     client.request({ path: '/', method: 'GET' }, (err, { body }) => {
-      p.ifError(err)
+      t.assert.ifError(err)
       body.resume()
       body.on('error', (err) => {
-        p.ok(err)
+        t.assert.ok(err)
       })
-      p.deepStrictEqual(getCurrentTransaction(), null)
+      t.assert.deepStrictEqual(getCurrentTransaction(), null)
 
       setCurrentTransaction({ hello: 'world2' })
 
       client.request({ path: '/', method: 'GET' }, (err) => {
-        p.strictEqual(err.message, 'The client is destroyed')
-        p.deepStrictEqual(getCurrentTransaction(), { hello: 'world2' })
+        t.assert.strictEqual(err.message, 'The client is destroyed')
+        t.assert.deepStrictEqual(getCurrentTransaction(), { hello: 'world2' })
       })
       client.destroy((err) => {
-        p.ifError(err)
+        t.assert.ifError(err)
       })
     })
   })
-
-  await p.completed
 })
 
 test('async hooks pipeline handler', async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('hello')
@@ -200,15 +195,13 @@ test('async hooks pipeline handler', async (t) => {
 
     client
       .pipeline({ path: '/', method: 'GET' }, ({ body }) => {
-        p.deepStrictEqual(getCurrentTransaction(), { hello: 'world2' })
+        t.assert.deepStrictEqual(getCurrentTransaction(), { hello: 'world2' })
         return body
       })
       .on('close', () => {
-        p.ok(1)
+        t.assert.ok(1)
       })
       .resume()
       .end()
   })
-
-  await p.completed
 })

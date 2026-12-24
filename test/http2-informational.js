@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { createSecureServer } = require('node:http2')
 const { once } = require('node:events')
@@ -14,7 +13,7 @@ const { Client } = require('..')
 // HTTP/1 already forwards 1xx responses (e.g. 103 Early Hints) to `onInfo`;
 // HTTP/2 must do the same via the http2 stream `headers` event.
 test('h2 forwards 1xx informational responses to onInfo', async t => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
 
@@ -43,7 +42,7 @@ test('h2 forwards 1xx informational responses to onInfo', async t => {
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -54,11 +53,10 @@ test('h2 forwards 1xx informational responses to onInfo', async t => {
     onInfo: (info) => infos.push(info)
   })
 
-  t.strictEqual(response.statusCode, 200)
-  t.strictEqual(infos.length, 1)
-  t.strictEqual(infos[0].statusCode, 103)
-  t.strictEqual(infos[0].headers.link, '</style.css>; rel=preload; as=style')
+  t.assert.strictEqual(response.statusCode, 200)
+  t.assert.strictEqual(infos.length, 1)
+  t.assert.strictEqual(infos[0].statusCode, 103)
+  t.assert.strictEqual(infos[0].headers.link, '</style.css>; rel=preload; as=style')
 
   await response.body.text()
-  await t.completed
 })

@@ -1,12 +1,11 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { Client } = require('..')
 const { createServer } = require('node:http')
 
 test('response trailers missing is OK', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.writeHead(200, {
@@ -21,7 +20,7 @@ test('response trailers missing is OK', async (t) => {
 
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -31,14 +30,12 @@ test('response trailers missing is OK', async (t) => {
       body: 'asd'
     })
 
-    t.strictEqual(await body.text(), 'response')
+    t.assert.strictEqual(await body.text(), 'response')
   })
-
-  await t.completed
 })
 
 test('response trailers missing w trailers is OK', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.writeHead(200, {
@@ -56,7 +53,7 @@ test('response trailers missing w trailers is OK', async (t) => {
 
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -66,9 +63,7 @@ test('response trailers missing w trailers is OK', async (t) => {
       body: 'asd'
     })
 
-    t.strictEqual(await body.text(), 'response')
-    t.deepStrictEqual(trailers, { asd: 'foo' })
+    t.assert.strictEqual(await body.text(), 'response')
+    t.assert.deepStrictEqual(trailers, { asd: 'foo' })
   })
-
-  await t.completed
 })

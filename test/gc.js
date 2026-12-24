@@ -1,7 +1,6 @@
 'use strict'
 /* global WeakRef, FinalizationRegistry */
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { createServer } = require('node:net')
 const { Client, Pool } = require('..')
@@ -18,7 +17,7 @@ test('gc should collect the client if, and only if, there are no active sockets'
   if (!hasGC) {
     throw new Error('gc is not available. Run with \'--expose-gc\'.')
   }
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const server = createServer((socket) => {
     socket.write('HTTP/1.1 200 OK\r\n')
@@ -33,9 +32,9 @@ test('gc should collect the client if, and only if, there are no active sockets'
   let disconnected = false
 
   const registry = new FinalizationRegistry((data) => {
-    t.strictEqual(data, 'test')
-    t.strictEqual(disconnected, true)
-    t.strictEqual(weakRef.deref(), undefined)
+    t.assert.strictEqual(data, 'test')
+    t.assert.strictEqual(disconnected, true)
+    t.assert.strictEqual(weakRef.deref(), undefined)
   })
 
   server.listen(0, () => {
@@ -53,19 +52,17 @@ test('gc should collect the client if, and only if, there are no active sockets'
       path: '/',
       method: 'GET'
     }, (err, { body }) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       body.resume()
     })
   })
-
-  await t.completed
 })
 
 test('gc should collect the pool if, and only if, there are no active sockets', async t => {
   if (!hasGC) {
     throw new Error('gc is not available. Run with \'--expose-gc\'.')
   }
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const server = createServer((socket) => {
     socket.write('HTTP/1.1 200 OK\r\n')
@@ -80,9 +77,9 @@ test('gc should collect the pool if, and only if, there are no active sockets', 
   let disconnected = false
 
   const registry = new FinalizationRegistry((data) => {
-    t.strictEqual(data, 'test')
-    t.strictEqual(disconnected, true)
-    t.strictEqual(weakRef.deref(), undefined)
+    t.assert.strictEqual(data, 'test')
+    t.assert.strictEqual(disconnected, true)
+    t.assert.strictEqual(weakRef.deref(), undefined)
   })
 
   server.listen(0, () => {
@@ -102,10 +99,8 @@ test('gc should collect the pool if, and only if, there are no active sockets', 
       path: '/',
       method: 'GET'
     }, (err, { body }) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       body.resume()
     })
   })
-
-  await t.completed
 })

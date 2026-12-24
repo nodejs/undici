@@ -5,7 +5,6 @@ const { once } = require('node:events')
 const { createServer } = require('node:http')
 const { createSecureServer } = require('node:http2')
 
-const { tspl } = require('@matteo.collina/tspl')
 const { WebSocketServer, WebSocket: WSWebsocket } = require('ws')
 const { key, cert } = require('@metcoder95/https-pem')
 const { WebSocket, Agent, EnvHttpProxyAgent } = require('../..')
@@ -60,14 +59,14 @@ test('Open event is emitted', (t) => {
 })
 
 test('WebSocket on H2', { skip: crypto == null }, async (t) => {
-  const planner = tspl(t, { plan: 6 })
+  t.plan(6, { wait: true })
   const server = createSecureServer({ cert, key, allowHTTP1: true, settings: { enableConnectProtocol: true } })
   const wsServer = new WebSocketServer({ noServer: true })
   server.on('stream', (stream, headers) => {
-    planner.equal(headers[':method'], 'CONNECT')
-    planner.equal(headers[':protocol'], 'websocket')
-    planner.equal(headers[':path'], '/')
-    planner.equal(headers[':scheme'], 'https')
+    t.assert.equal(headers[':method'], 'CONNECT')
+    t.assert.equal(headers[':protocol'], 'websocket')
+    t.assert.equal(headers[':path'], '/')
+    t.assert.equal(headers[':scheme'], 'https')
 
     stream.respond({
       ':status': 200,
@@ -111,17 +110,15 @@ test('WebSocket on H2', { skip: crypto == null }, async (t) => {
     })
   })
 
-  ws.onmessage = (evt) => planner.equal(evt.data, 'hello')
+  ws.onmessage = (evt) => t.assert.equal(evt.data, 'hello')
   ws.onerror = (err) => {
-    planner.fail(err)
+    t.assert.fail(err)
   }
-  ws.addEventListener('open', () => planner.ok(true))
-
-  await planner.completed
+  ws.addEventListener('open', () => t.assert.ok(true))
 })
 
 test('WebSocket connecting to server that isn\'t a Websocket server (h2 - supports extended CONNECT protocol)', async (t) => {
-  const planner = tspl(t, { plan: 6 })
+  t.plan(6, { wait: true })
   const sessions = new Set()
   const h2Server = createSecureServer({ cert, key, settings: { enableConnectProtocol: true } })
     .on('session', (session) => {
@@ -129,11 +126,11 @@ test('WebSocket connecting to server that isn\'t a Websocket server (h2 - suppor
       session.on('close', () => sessions.delete(session))
     })
     .on('stream', (stream, headers) => {
-      planner.equal(headers[':method'], 'CONNECT')
-      planner.equal(headers[':protocol'], 'websocket')
-      planner.ok(headers['sec-websocket-key'])
-      planner.equal(headers['sec-websocket-protocol'], 'chat')
-      planner.equal(headers['sec-websocket-version'], '13')
+      t.assert.equal(headers[':method'], 'CONNECT')
+      t.assert.equal(headers[':protocol'], 'websocket')
+      t.assert.ok(headers['sec-websocket-key'])
+      t.assert.equal(headers['sec-websocket-protocol'], 'chat')
+      t.assert.equal(headers['sec-websocket-version'], '13')
 
       stream.respond({ ':status': 200 })
       stream.close(8) // NGHTTP2_CANCEL
@@ -164,9 +161,7 @@ test('WebSocket connecting to server that isn\'t a Websocket server (h2 - suppor
     await dispatcher.close()
   })
 
-  ws.onmessage = ws.onopen = () => planner.fail('should not open')
-
-  await planner.completed
+  ws.onmessage = ws.onopen = () => t.assert.fail('should not open')
 
   function setupListener () {
     ws.addEventListener('error', listener)
@@ -174,14 +169,14 @@ test('WebSocket connecting to server that isn\'t a Websocket server (h2 - suppor
     return () => { ws.removeEventListener('error', listener) }
 
     function listener ({ error }) {
-      planner.ok(error)
+      t.assert.ok(error)
     }
   }
 })
 
 // A regression here hangs rather than fails, so bound the test.
 test('WebSocket over H2 fails the handshake when the extended CONNECT response is not 200', { timeout: 10000 }, async (t) => {
-  const planner = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
   const sessions = new Set()
   const h2Server = createSecureServer({ cert, key, settings: { enableConnectProtocol: true } })
     .on('session', (session) => {
@@ -213,22 +208,20 @@ test('WebSocket over H2 fails the handshake when the extended CONNECT response i
     await dispatcher.close()
   })
 
-  ws.onmessage = ws.onopen = () => planner.fail('should not open')
+  ws.onmessage = ws.onopen = () => t.assert.fail('should not open')
 
   ws.addEventListener('error', ({ error }) => {
-    planner.ok(error)
+    t.assert.ok(error)
   })
 
   ws.addEventListener('close', ({ code, wasClean }) => {
-    planner.equal(code, 1006)
-    planner.equal(wasClean, false)
+    t.assert.equal(code, 1006)
+    t.assert.equal(wasClean, false)
   })
-
-  await planner.completed
 })
 
 test('WebSocket on H2 with a server that does not support extended CONNECT protocol', async (t) => {
-  const planner = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
   const h2Server = createSecureServer({ cert, key, settings: { enableConnectProtocol: false } })
     .on('stream', (stream) => {
       stream.respond({ ':status': 200 })
@@ -250,28 +243,26 @@ test('WebSocket on H2 with a server that does not support extended CONNECT proto
 
   t.after(() => { return ws.close() || dispatcher.close() })
 
-  ws.onmessage = ws.onopen = () => planner.fail('should not open')
+  ws.onmessage = ws.onopen = () => t.assert.fail('should not open')
   ws.addEventListener('error', ({ error }) => {
-    planner.ok(error)
+    t.assert.ok(error)
     ws.close()
     h2Server.close()
   })
-
-  await planner.completed
 })
 
 test('WebSocket falls back to HTTP/1.1 upgrade when H2 extended CONNECT is unavailable', async (t) => {
-  const planner = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
   const server = createSecureServer({ cert, key, allowHTTP1: true, settings: { enableConnectProtocol: false } })
   const wsServer = new WebSocketServer({ server })
 
-  server.on('stream', () => planner.fail('should not attempt websocket over HTTP/2'))
+  server.on('stream', () => t.assert.fail('should not attempt websocket over HTTP/2'))
   server.on('upgrade', (req) => {
-    planner.equal(req.httpVersion, '1.1')
+    t.assert.equal(req.httpVersion, '1.1')
   })
 
   wsServer.on('connection', (ws, req) => {
-    planner.equal(req.httpVersion, '1.1')
+    t.assert.equal(req.httpVersion, '1.1')
     ws.send('hello')
   })
 
@@ -294,30 +285,28 @@ test('WebSocket falls back to HTTP/1.1 upgrade when H2 extended CONNECT is unava
     await new Promise((resolve) => wsServer.close(resolve))
   })
 
-  ws.onerror = ({ error }) => planner.fail(error)
+  ws.onerror = ({ error }) => t.assert.fail(error)
   ws.addEventListener('open', () => {
-    planner.ok(true)
+    t.assert.ok(true)
   })
   ws.addEventListener('message', (evt) => {
-    planner.equal(evt.data, 'hello')
+    t.assert.equal(evt.data, 'hello')
     ws.close()
   })
-
-  await planner.completed
 })
 
 test('WebSocket falls back to HTTP/1.1 upgrade when H2 CONNECT support is omitted', async (t) => {
-  const planner = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
   const server = createSecureServer({ cert, key, allowHTTP1: true })
   const wsServer = new WebSocketServer({ server })
 
-  server.on('stream', () => planner.fail('should not attempt websocket over HTTP/2'))
+  server.on('stream', () => t.assert.fail('should not attempt websocket over HTTP/2'))
   server.on('upgrade', (req) => {
-    planner.equal(req.httpVersion, '1.1')
+    t.assert.equal(req.httpVersion, '1.1')
   })
 
   wsServer.on('connection', (ws, req) => {
-    planner.equal(req.httpVersion, '1.1')
+    t.assert.equal(req.httpVersion, '1.1')
     ws.send('hello')
   })
 
@@ -340,16 +329,14 @@ test('WebSocket falls back to HTTP/1.1 upgrade when H2 CONNECT support is omitte
     await new Promise((resolve) => wsServer.close(resolve))
   })
 
-  ws.onerror = ({ error }) => planner.fail(error)
+  ws.onerror = ({ error }) => t.assert.fail(error)
   ws.addEventListener('open', () => {
-    planner.ok(true)
+    t.assert.ok(true)
   })
   ws.addEventListener('message', (evt) => {
-    planner.equal(evt.data, 'hello')
+    t.assert.equal(evt.data, 'hello')
     ws.close()
   })
-
-  await planner.completed
 })
 
 test('Multiple protocols are joined by a comma', (t) => {

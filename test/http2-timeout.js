@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { createSecureServer } = require('node:http2')
 const { createReadStream } = require('node:fs')
@@ -12,7 +11,7 @@ const { Client } = require('..')
 const { kHTTP2Session } = require('../lib/core/symbols')
 
 test('Should handle http2 stream timeout', async t => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
   const stream = createReadStream(__filename)
@@ -46,7 +45,7 @@ test('Should handle http2 stream timeout', async t => {
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -59,11 +58,9 @@ test('Should handle http2 stream timeout', async t => {
     body: stream
   })
 
-  await t.rejects(res.body.text(), {
+  await t.assert.rejects(res.body.text(), {
     message: 'HTTP/2: "stream timeout after 50"'
   })
-
-  await t.completed
 })
 
 // Regression for the double-decrement of kOpenStreams on stream timeout.
@@ -75,7 +72,7 @@ test('Should handle http2 stream timeout', async t => {
 // the counter stays accurate and a subsequent request on the same client
 // completes normally.
 test('http2 stream timeout keeps open-stream counter non-negative', async t => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5, { wait: true })
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
 
@@ -102,7 +99,7 @@ test('http2 stream timeout keeps open-stream counter non-negative', async t => {
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -110,7 +107,7 @@ test('http2 stream timeout keeps open-stream counter non-negative', async t => {
   // should leave the open-stream counter at 0, not at a negative value.
   for (let i = 0; i < 3; i++) {
     const req = await client.request({ path: `/timeout-${i}`, method: 'GET' })
-    await t.rejects(req.body.text(), {
+    await t.assert.rejects(req.body.text(), {
       message: 'HTTP/2: "stream timeout after 50"'
     })
     // Let the stream's 'close' event run before the next iteration so the
@@ -125,15 +122,13 @@ test('http2 stream timeout keeps open-stream counter non-negative', async t => {
   const openStreamsSymbol = Object.getOwnPropertySymbols(session)
     .find(sym => sym.description === 'open streams')
 
-  t.ok(openStreamsSymbol, 'open-streams symbol must exist on the h2 session')
+  t.assert.ok(openStreamsSymbol, 'open-streams symbol must exist on the h2 session')
   // Before the fix each timed-out stream ran both the 'timeout' and 'close'
   // decrement paths, so after three cycles the counter drifted to -3. With
   // only the 'close' handler decrementing, it returns to 0 after each
   // request completes.
-  t.equal(session[openStreamsSymbol], 0,
+  t.assert.equal(session[openStreamsSymbol], 0,
     `open-stream counter should be 0 after all streams close, got ${session[openStreamsSymbol]}`)
-
-  await t.completed
 })
 
 // bodyTimeout measures how long the peer takes to send the body. While the

@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, describe } = require('node:test')
 const { stream, Agent, Client, interceptors: { redirect } } = require('..')
 const {
@@ -14,7 +13,7 @@ const {
 const { createReadable, createWritable } = require('./utils/stream')
 
 test('should always have a history with the final URL even if no redirections were followed', async t => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4)
 
   const body = []
   const server = await startRedirectingServer()
@@ -23,9 +22,9 @@ test('should always have a history with the final URL even if no redirections we
     `http://${server}/200?key=value`,
     { opaque: body, dispatcher: new Client(`http://${server}/`).compose(redirect({ maxRedirections: 10 })) },
     ({ statusCode, headers, opaque, context: { history } }) => {
-      t.strictEqual(statusCode, 200)
-      t.strictEqual(headers.location, undefined)
-      t.deepStrictEqual(history.map(x => x.toString()), [
+      t.assert.strictEqual(statusCode, 200)
+      t.assert.strictEqual(headers.location, undefined)
+      t.assert.deepStrictEqual(history.map(x => x.toString()), [
         `http://${server}/200?key=value`
       ])
 
@@ -33,27 +32,27 @@ test('should always have a history with the final URL even if no redirections we
     }
   )
 
-  t.strictEqual(body.join(''), `GET /5 key=value :: host@${server} connection@keep-alive`)
+  t.assert.strictEqual(body.join(''), `GET /5 key=value :: host@${server} connection@keep-alive`)
 })
 
 test('should not follow redirection by default if max redirect = 0', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3)
 
   const body = []
   const server = await startRedirectingServer()
 
   await stream(`http://${server}`, { opaque: body, dispatcher: new Agent({}).compose(redirect({ maxRedirections: 0 })) }, ({ statusCode, headers, opaque }) => {
-    t.strictEqual(statusCode, 302)
-    t.strictEqual(headers.location, `http://${server}/302/1`)
+    t.assert.strictEqual(statusCode, 302)
+    t.assert.strictEqual(headers.location, `http://${server}/302/1`)
 
     return createWritable(opaque)
   })
 
-  t.strictEqual(body.length, 0)
+  t.assert.strictEqual(body.length, 0)
 })
 
 test('should follow redirection after a HTTP 300', async t => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4)
 
   const body = []
   const server = await startRedirectingServer()
@@ -62,9 +61,9 @@ test('should follow redirection after a HTTP 300', async t => {
     `http://${server}/300?key=value`,
     { opaque: body, dispatcher: new Client(`http://${server}/`).compose(redirect({ maxRedirections: 10 })) },
     ({ statusCode, headers, opaque, context: { history } }) => {
-      t.strictEqual(statusCode, 200)
-      t.strictEqual(headers.location, undefined)
-      t.deepStrictEqual(history.map(x => x.toString()), [
+      t.assert.strictEqual(statusCode, 200)
+      t.assert.strictEqual(headers.location, undefined)
+      t.assert.deepStrictEqual(history.map(x => x.toString()), [
         `http://${server}/300?key=value`,
         `http://${server}/300/1?key=value`,
         `http://${server}/300/2?key=value`,
@@ -77,11 +76,11 @@ test('should follow redirection after a HTTP 300', async t => {
     }
   )
 
-  t.strictEqual(body.join(''), `GET /5 key=value :: host@${server} connection@keep-alive`)
+  t.assert.strictEqual(body.join(''), `GET /5 key=value :: host@${server} connection@keep-alive`)
 })
 
 test('should follow redirection after a HTTP 301 changing method to GET', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3)
 
   const body = []
   const server = await startRedirectingServer()
@@ -90,18 +89,18 @@ test('should follow redirection after a HTTP 301 changing method to GET', async 
     `http://${server}/301`,
     { method: 'POST', body: 'REQUEST', opaque: body, dispatcher: new Client(`http://${server}/`).compose(redirect({ maxRedirections: 10 })) },
     ({ statusCode, headers, opaque }) => {
-      t.strictEqual(statusCode, 200)
-      t.strictEqual(headers.location, undefined)
+      t.assert.strictEqual(statusCode, 200)
+      t.assert.strictEqual(headers.location, undefined)
 
       return createWritable(opaque)
     }
   )
 
-  t.strictEqual(body.join(''), `GET /5 :: host@${server} connection@keep-alive`)
+  t.assert.strictEqual(body.join(''), `GET /5 :: host@${server} connection@keep-alive`)
 })
 
 test('should follow redirection after a HTTP 302', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3)
 
   const body = []
   const server = await startRedirectingServer()
@@ -110,34 +109,34 @@ test('should follow redirection after a HTTP 302', async t => {
     `http://${server}/302`,
     { method: 'PUT', body: Buffer.from('REQUEST'), opaque: body, dispatcher: new Client(`http://${server}/`).compose(redirect({ maxRedirections: 10 })) },
     ({ statusCode, headers, opaque }) => {
-      t.strictEqual(statusCode, 200)
-      t.strictEqual(headers.location, undefined)
+      t.assert.strictEqual(statusCode, 200)
+      t.assert.strictEqual(headers.location, undefined)
 
       return createWritable(opaque)
     }
   )
 
-  t.strictEqual(body.join(''), `PUT /5 :: host@${server} connection@keep-alive content-length@7 :: REQUEST`)
+  t.assert.strictEqual(body.join(''), `PUT /5 :: host@${server} connection@keep-alive content-length@7 :: REQUEST`)
 })
 
 test('should follow redirection after a HTTP 303 changing method to GET', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3)
 
   const body = []
   const server = await startRedirectingServer()
 
   await stream(`http://${server}/303`, { opaque: body, dispatcher: new Client(`http://${server}/`).compose(redirect({ maxRedirections: 10 })) }, ({ statusCode, headers, opaque }) => {
-    t.strictEqual(statusCode, 200)
-    t.strictEqual(headers.location, undefined)
+    t.assert.strictEqual(statusCode, 200)
+    t.assert.strictEqual(headers.location, undefined)
 
     return createWritable(opaque)
   })
 
-  t.strictEqual(body.join(''), `GET /5 :: host@${server} connection@keep-alive`)
+  t.assert.strictEqual(body.join(''), `GET /5 :: host@${server} connection@keep-alive`)
 })
 
 test('should remove Host and request body related headers when following HTTP 303 (array)', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3)
 
   const body = []
   const server = await startRedirectingServer()
@@ -166,18 +165,18 @@ test('should remove Host and request body related headers when following HTTP 30
       dispatcher: new Client(`http://${server}/`).compose(redirect({ maxRedirections: 10 }))
     },
     ({ statusCode, headers, opaque }) => {
-      t.strictEqual(statusCode, 200)
-      t.strictEqual(headers.location, undefined)
+      t.assert.strictEqual(statusCode, 200)
+      t.assert.strictEqual(headers.location, undefined)
 
       return createWritable(opaque)
     }
   )
 
-  t.strictEqual(body.join(''), `GET /5 :: host@${server} connection@keep-alive x-foo1@1 x-foo2@2 x-foo3@3 x-bar@4`)
+  t.assert.strictEqual(body.join(''), `GET /5 :: host@${server} connection@keep-alive x-foo1@1 x-foo2@2 x-foo3@3 x-bar@4`)
 })
 
 test('should remove Host and request body related headers when following HTTP 303 (object)', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3)
 
   const body = []
   const server = await startRedirectingServer()
@@ -199,18 +198,18 @@ test('should remove Host and request body related headers when following HTTP 30
       dispatcher: new Client(`http://${server}/`).compose(redirect({ maxRedirections: 10 }))
     },
     ({ statusCode, headers, opaque }) => {
-      t.strictEqual(statusCode, 200)
-      t.strictEqual(headers.location, undefined)
+      t.assert.strictEqual(statusCode, 200)
+      t.assert.strictEqual(headers.location, undefined)
 
       return createWritable(opaque)
     }
   )
 
-  t.strictEqual(body.join(''), `GET /5 :: host@${server} connection@keep-alive x-foo1@1 x-foo2@2 x-foo3@3 x-bar@4`)
+  t.assert.strictEqual(body.join(''), `GET /5 :: host@${server} connection@keep-alive x-foo1@1 x-foo2@2 x-foo3@3 x-bar@4`)
 })
 
 test('should follow redirection after a HTTP 307', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3)
 
   const body = []
   const server = await startRedirectingServer()
@@ -219,18 +218,18 @@ test('should follow redirection after a HTTP 307', async t => {
     `http://${server}/307`,
     { method: 'DELETE', opaque: body, dispatcher: new Client(`http://${server}/`).compose(redirect({ maxRedirections: 10 })) },
     ({ statusCode, headers, opaque }) => {
-      t.strictEqual(statusCode, 200)
-      t.strictEqual(headers.location, undefined)
+      t.assert.strictEqual(statusCode, 200)
+      t.assert.strictEqual(headers.location, undefined)
 
       return createWritable(opaque)
     }
   )
 
-  t.strictEqual(body.join(''), `DELETE /5 :: host@${server} connection@keep-alive`)
+  t.assert.strictEqual(body.join(''), `DELETE /5 :: host@${server} connection@keep-alive`)
 })
 
 test('should follow redirection after a HTTP 308', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3)
 
   const body = []
   const server = await startRedirectingServer()
@@ -239,18 +238,18 @@ test('should follow redirection after a HTTP 308', async t => {
     `http://${server}/308`,
     { method: 'OPTIONS', opaque: body, dispatcher: new Client(`http://${server}/`).compose(redirect({ maxRedirections: 10 })) },
     ({ statusCode, headers, opaque }) => {
-      t.strictEqual(statusCode, 200)
-      t.strictEqual(headers.location, undefined)
+      t.assert.strictEqual(statusCode, 200)
+      t.assert.strictEqual(headers.location, undefined)
 
       return createWritable(opaque)
     }
   )
 
-  t.strictEqual(body.join(''), `OPTIONS /5 :: host@${server} connection@keep-alive`)
+  t.assert.strictEqual(body.join(''), `OPTIONS /5 :: host@${server} connection@keep-alive`)
 })
 
 test('should ignore HTTP 3xx response bodies', async t => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4)
 
   const body = []
   const server = await startRedirectingWithBodyServer()
@@ -259,19 +258,19 @@ test('should ignore HTTP 3xx response bodies', async t => {
     `http://${server}/`,
     { opaque: body, dispatcher: new Client(`http://${server}/`).compose(redirect({ maxRedirections: 10 })) },
     ({ statusCode, headers, opaque, context: { history } }) => {
-      t.strictEqual(statusCode, 200)
-      t.strictEqual(headers.location, undefined)
-      t.deepStrictEqual(history.map(x => x.toString()), [`http://${server}/`, `http://${server}/end`])
+      t.assert.strictEqual(statusCode, 200)
+      t.assert.strictEqual(headers.location, undefined)
+      t.assert.deepStrictEqual(history.map(x => x.toString()), [`http://${server}/`, `http://${server}/end`])
 
       return createWritable(opaque)
     }
   )
 
-  t.strictEqual(body.join(''), 'FINAL')
+  t.assert.strictEqual(body.join(''), 'FINAL')
 })
 
 test('should follow a redirect chain up to the allowed number of times', async t => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4)
 
   const body = []
   const server = await startRedirectingServer()
@@ -280,19 +279,19 @@ test('should follow a redirect chain up to the allowed number of times', async t
     `http://${server}/300`,
     { opaque: body, dispatcher: new Client(`http://${server}/`).compose(redirect({ maxRedirections: 2 })) },
     ({ statusCode, headers, opaque, context: { history } }) => {
-      t.strictEqual(statusCode, 300)
-      t.strictEqual(headers.location, `http://${server}/300/3`)
-      t.deepStrictEqual(history.map(x => x.toString()), [`http://${server}/300`, `http://${server}/300/1`, `http://${server}/300/2`])
+      t.assert.strictEqual(statusCode, 300)
+      t.assert.strictEqual(headers.location, `http://${server}/300/3`)
+      t.assert.deepStrictEqual(history.map(x => x.toString()), [`http://${server}/300`, `http://${server}/300/1`, `http://${server}/300/2`])
 
       return createWritable(opaque)
     }
   )
 
-  t.strictEqual(body.length, 0)
+  t.assert.strictEqual(body.length, 0)
 })
 
 test('should follow redirections when going cross origin', async t => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4)
 
   const [server1, server2, server3] = await startRedirectingChainServers()
   const body = []
@@ -301,9 +300,9 @@ test('should follow redirections when going cross origin', async t => {
     `http://${server1}`,
     { method: 'POST', opaque: body, dispatcher: new Agent({}).compose(redirect({ maxRedirections: 10 })) },
     ({ statusCode, headers, opaque, context: { history } }) => {
-      t.strictEqual(statusCode, 200)
-      t.strictEqual(headers.location, undefined)
-      t.deepStrictEqual(history.map(x => x.toString()), [
+      t.assert.strictEqual(statusCode, 200)
+      t.assert.strictEqual(headers.location, undefined)
+      t.assert.deepStrictEqual(history.map(x => x.toString()), [
         `http://${server1}/`,
         `http://${server2}/`,
         `http://${server3}/`,
@@ -316,7 +315,7 @@ test('should follow redirections when going cross origin', async t => {
     }
   )
 
-  t.strictEqual(body.join(''), 'GET')
+  t.assert.strictEqual(body.join(''), 'GET')
 })
 
 describe('when a Location response header is NOT present', async () => {
@@ -325,7 +324,7 @@ describe('when a Location response header is NOT present', async () => {
 
   for (const code of redirectCodes) {
     test(`should return the original response after a HTTP ${code}`, async t => {
-      t = tspl(t, { plan: 3 })
+      t.plan(3, { wait: true })
 
       const body = []
 
@@ -333,21 +332,20 @@ describe('when a Location response header is NOT present', async () => {
         `http://${server}/${code}`,
         { opaque: body },
         ({ statusCode, headers, opaque }) => {
-          t.strictEqual(statusCode, code)
-          t.strictEqual(headers.location, undefined)
+          t.assert.strictEqual(statusCode, code)
+          t.assert.strictEqual(headers.location, undefined)
 
           return createWritable(opaque)
         }
       )
 
-      t.strictEqual(body.length, 0)
-      await t.completed
+      t.assert.strictEqual(body.length, 0)
     })
   }
 })
 
 test('should not follow redirects when using Readable request bodies', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3)
 
   const body = []
   const server = await startRedirectingServer()
@@ -360,18 +358,18 @@ test('should not follow redirects when using Readable request bodies', async t =
       opaque: body
     },
     ({ statusCode, headers, opaque }) => {
-      t.strictEqual(statusCode, 302)
-      t.strictEqual(headers.location, `http://${server}/302/1`)
+      t.assert.strictEqual(statusCode, 302)
+      t.assert.strictEqual(headers.location, `http://${server}/302/1`)
 
       return createWritable(opaque)
     }
   )
 
-  t.strictEqual(body.length, 0)
+  t.assert.strictEqual(body.length, 0)
 })
 
 test('should handle errors', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
 
   const body = []
 
@@ -382,13 +380,13 @@ test('should handle errors', async t => {
 
     throw new Error('Did not throw')
   } catch (error) {
-    t.match(error.code, /EADDRNOTAVAIL|ECONNREFUSED/)
-    t.strictEqual(body.length, 0)
+    t.assert.match(error.code, /EADDRNOTAVAIL|ECONNREFUSED/)
+    t.assert.strictEqual(body.length, 0)
   }
 })
 
 test('removes authorization header on third party origin', async t => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1)
 
   const body = []
 
@@ -400,11 +398,11 @@ test('removes authorization header on third party origin', async t => {
     }
   }, ({ statusCode, headers, opaque }) => createWritable(opaque))
 
-  t.strictEqual(body.length, 0)
+  t.assert.strictEqual(body.length, 0)
 })
 
 test('removes cookie header on third party origin', async t => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1)
 
   const body = []
 
@@ -416,5 +414,5 @@ test('removes cookie header on third party origin', async t => {
     }
   }, ({ statusCode, headers, opaque }) => createWritable(opaque))
 
-  t.strictEqual(body.length, 0)
+  t.assert.strictEqual(body.length, 0)
 })

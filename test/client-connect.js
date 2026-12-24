@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { once } = require('node:events')
 const { Client, errors } = require('..')
@@ -10,11 +9,11 @@ const { kBusy } = require('../lib/core/symbols')
 
 // TODO: move to test/node-test/client-connect.js
 test('connect aborted after connect', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const signal = new EE()
   const server = http.createServer({ joinDuplicateHeaders: true }, (req, res) => {
-    t.fail()
+    t.assert.fail()
   })
   server.on('connect', (req, c, firstBodyChunk) => {
     signal.emit('abort')
@@ -31,7 +30,7 @@ test('connect aborted after connect', async (t) => {
   after(() => client.close())
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -41,10 +40,8 @@ test('connect aborted after connect', async (t) => {
     opaque: 'asd',
     blocking: false
   }, (err, { opaque }) => {
-    t.strictEqual(opaque, 'asd')
-    t.ok(err instanceof errors.RequestAbortedError)
+    t.assert.strictEqual(opaque, 'asd')
+    t.assert.ok(err instanceof errors.RequestAbortedError)
   })
-  t.strictEqual(client[kBusy], true)
-
-  await t.completed
+  t.assert.strictEqual(client[kBusy], true)
 })

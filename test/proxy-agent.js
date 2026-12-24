@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const assert = require('node:assert')
 const { test, after } = require('node:test')
 const diagnosticsChannel = require('node:diagnostics_channel')
@@ -101,14 +100,14 @@ const certs = (() => {
 })()
 
 test('should throw error when no uri is provided', (t) => {
-  t = tspl(t, { plan: 2 })
-  t.throws(() => new ProxyAgent(), InvalidArgumentError)
-  t.throws(() => new ProxyAgent({}), InvalidArgumentError)
+  t.plan(2)
+  t.assert.throws(() => new ProxyAgent(), InvalidArgumentError)
+  t.assert.throws(() => new ProxyAgent({}), InvalidArgumentError)
 })
 
 test('using auth in combination with token should throw', (t) => {
-  t = tspl(t, { plan: 1 })
-  t.throws(() => new ProxyAgent({
+  t.plan(1)
+  t.assert.throws(() => new ProxyAgent({
     auth: 'foo',
     token: 'Bearer bar',
     uri: 'http://example.com'
@@ -118,14 +117,14 @@ test('using auth in combination with token should throw', (t) => {
 })
 
 test('should accept string, URL and object as options', (t) => {
-  t = tspl(t, { plan: 3 })
-  t.doesNotThrow(() => new ProxyAgent('http://example.com'))
-  t.doesNotThrow(() => new ProxyAgent(new URL('http://example.com')))
-  t.doesNotThrow(() => new ProxyAgent({ uri: 'http://example.com' }))
+  t.plan(3)
+  t.assert.doesNotThrow(() => new ProxyAgent('http://example.com'))
+  t.assert.doesNotThrow(() => new ProxyAgent(new URL('http://example.com')))
+  t.assert.doesNotThrow(() => new ProxyAgent({ uri: 'http://example.com' }))
 })
 
 test('ProxyAgent forwards connectTimeout to the proxy connector', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4)
 
   const originalConnect = net.connect
   let connect
@@ -153,21 +152,21 @@ test('ProxyAgent forwards connectTimeout to the proxy connector', async (t) => {
       return new net.Socket(options)
     }
 
-    t.ok(typeof connect === 'function')
+    t.assert.ok(typeof connect === 'function')
 
     const timeout = setTimeout(() => {
       if (socket && !socket.destroyed) {
         socket.destroy()
       }
-      t.fail('connectTimeout was not forwarded to the proxy connector')
+      t.assert.fail('connectTimeout was not forwarded to the proxy connector')
     }, 2e3)
 
     await new Promise((resolve, reject) => {
       socket = connect({ hostname: 'localhost', protocol: 'http:', port: 9000 }, (err) => {
         try {
-          t.ok(err instanceof ConnectTimeoutError)
-          t.strictEqual(err.code, 'UND_ERR_CONNECT_TIMEOUT')
-          t.strictEqual(err.message, 'Connect Timeout Error (attempted address: localhost:9000, timeout: 1000ms)')
+          t.assert.ok(err instanceof ConnectTimeoutError)
+          t.assert.strictEqual(err.code, 'UND_ERR_CONNECT_TIMEOUT')
+          t.assert.strictEqual(err.message, 'Connect Timeout Error (attempted address: localhost:9000, timeout: 1000ms)')
           clearTimeout(timeout)
           resolve()
         } catch (error) {
@@ -185,7 +184,7 @@ test('ProxyAgent forwards connectTimeout to the proxy connector', async (t) => {
 })
 
 test('use proxy-agent to connect through proxy (keep alive)', async (t) => {
-  t = tspl(t, { plan: 10 })
+  t.plan(10)
   const server = await buildServer()
   const proxy = await buildProxy()
   delete proxy.authenticate
@@ -205,12 +204,12 @@ test('use proxy-agent to connect through proxy (keep alive)', async (t) => {
   const parsedOrigin = new URL(serverUrl)
 
   proxy.on('connect', (msg) => {
-    t.strictEqual(msg.headers['proxy-connection'], 'keep-alive')
+    t.assert.strictEqual(msg.headers['proxy-connection'], 'keep-alive')
   })
 
   server.on('request', (req, res) => {
-    t.strictEqual(req.url, '/')
-    t.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
+    t.assert.strictEqual(req.url, '/')
+    t.assert.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
     res.setHeader('content-type', 'application/json')
     res.end(JSON.stringify({ hello: 'world' }))
   })
@@ -222,13 +221,13 @@ test('use proxy-agent to connect through proxy (keep alive)', async (t) => {
   } = await request(serverUrl, { dispatcher: proxyAgent })
   const json = await body.json()
 
-  t.strictEqual(statusCode, 200)
-  t.deepStrictEqual(json, { hello: 'world' })
-  t.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
-  t.ok(_socket instanceof Socket)
-  t.equal(_connectParams.origin, proxyUrl)
-  t.equal(_connectParams.path, serverUrl.replace('http://', ''))
-  t.equal(_connectParams.headers['proxy-connection'], 'keep-alive')
+  t.assert.strictEqual(statusCode, 200)
+  t.assert.deepStrictEqual(json, { hello: 'world' })
+  t.assert.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
+  t.assert.ok(_socket instanceof Socket)
+  t.assert.equal(_connectParams.origin, proxyUrl)
+  t.assert.equal(_connectParams.path, serverUrl.replace('http://', ''))
+  t.assert.equal(_connectParams.headers['proxy-connection'], 'keep-alive')
 
   server.close()
   proxy.close()
@@ -236,7 +235,7 @@ test('use proxy-agent to connect through proxy (keep alive)', async (t) => {
 })
 
 test('use proxy-agent to connect through proxy', async (t) => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6)
   const server = await buildServer()
   const proxy = await buildProxy()
   delete proxy.authenticate
@@ -247,12 +246,12 @@ test('use proxy-agent to connect through proxy', async (t) => {
   const parsedOrigin = new URL(serverUrl)
 
   proxy.on('connect', () => {
-    t.ok(true, 'should connect to proxy')
+    t.assert.ok(true, 'should connect to proxy')
   })
 
   server.on('request', (req, res) => {
-    t.strictEqual(req.url, '/')
-    t.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
+    t.assert.strictEqual(req.url, '/')
+    t.assert.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
     res.setHeader('content-type', 'application/json')
     res.end(JSON.stringify({ hello: 'world' }))
   })
@@ -264,9 +263,9 @@ test('use proxy-agent to connect through proxy', async (t) => {
   } = await request(serverUrl, { dispatcher: proxyAgent })
   const json = await body.json()
 
-  t.strictEqual(statusCode, 200)
-  t.deepStrictEqual(json, { hello: 'world' })
-  t.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
+  t.assert.strictEqual(statusCode, 200)
+  t.assert.deepStrictEqual(json, { hello: 'world' })
+  t.assert.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
 
   server.close()
   proxy.close()
@@ -274,7 +273,7 @@ test('use proxy-agent to connect through proxy', async (t) => {
 })
 
 test('use proxy agent to connect through proxy using Pool', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3)
   const server = await buildServer()
   const proxy = await buildProxy()
   let resolveFirstConnect
@@ -282,7 +281,7 @@ test('use proxy agent to connect through proxy using Pool', async (t) => {
 
   proxy.authenticate = async function (req) {
     if (++connectCount === 2) {
-      t.ok(true, 'second connect should arrive while first is still inflight')
+      t.assert.ok(true, 'second connect should arrive while first is still inflight')
       resolveFirstConnect()
       return true
     } else {
@@ -305,15 +304,15 @@ test('use proxy agent to connect through proxy using Pool', async (t) => {
   const proxyAgent = new ProxyAgent({ auth: Buffer.from('user:pass').toString('base64'), uri: proxyUrl, clientFactory })
   const firstRequest = request(`${serverUrl}`, { dispatcher: proxyAgent })
   const secondRequest = await request(`${serverUrl}`, { dispatcher: proxyAgent })
-  t.strictEqual((await firstRequest).statusCode, 200)
-  t.strictEqual(secondRequest.statusCode, 200)
+  t.assert.strictEqual((await firstRequest).statusCode, 200)
+  t.assert.strictEqual(secondRequest.statusCode, 200)
   server.close()
   proxy.close()
   proxyAgent.close()
 })
 
 test('use proxy-agent to connect through proxy using path with params', async (t) => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5)
   const server = await buildServer()
   const proxy = await buildProxy()
 
@@ -323,11 +322,11 @@ test('use proxy-agent to connect through proxy using path with params', async (t
   const parsedOrigin = new URL(serverUrl)
 
   proxy.on('connect', () => {
-    t.fail('proxy tunnel should not be established')
+    t.assert.fail('proxy tunnel should not be established')
   })
   server.on('request', (req, res) => {
-    t.strictEqual(req.url, '/hello?foo=bar')
-    t.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
+    t.assert.strictEqual(req.url, '/hello?foo=bar')
+    t.assert.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
     res.setHeader('content-type', 'application/json')
     res.end(JSON.stringify({ hello: 'world' }))
   })
@@ -339,9 +338,9 @@ test('use proxy-agent to connect through proxy using path with params', async (t
   } = await request(serverUrl + '/hello?foo=bar', { dispatcher: proxyAgent })
   const json = await body.json()
 
-  t.strictEqual(statusCode, 200)
-  t.deepStrictEqual(json, { hello: 'world' })
-  t.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
+  t.assert.strictEqual(statusCode, 200)
+  t.assert.deepStrictEqual(json, { hello: 'world' })
+  t.assert.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
 
   server.close()
   proxy.close()
@@ -349,7 +348,7 @@ test('use proxy-agent to connect through proxy using path with params', async (t
 })
 
 test('use proxy-agent to connect through proxy using path with params with tunneling enabled', async (t) => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6)
   const server = await buildServer()
   const proxy = await buildProxy()
 
@@ -359,11 +358,11 @@ test('use proxy-agent to connect through proxy using path with params with tunne
   const parsedOrigin = new URL(serverUrl)
 
   proxy.on('connect', () => {
-    t.ok(true, 'should call proxy')
+    t.assert.ok(true, 'should call proxy')
   })
   server.on('request', (req, res) => {
-    t.strictEqual(req.url, '/hello?foo=bar')
-    t.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
+    t.assert.strictEqual(req.url, '/hello?foo=bar')
+    t.assert.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
     res.setHeader('content-type', 'application/json')
     res.end(JSON.stringify({ hello: 'world' }))
   })
@@ -375,9 +374,9 @@ test('use proxy-agent to connect through proxy using path with params with tunne
   } = await request(serverUrl + '/hello?foo=bar', { dispatcher: proxyAgent })
   const json = await body.json()
 
-  t.strictEqual(statusCode, 200)
-  t.deepStrictEqual(json, { hello: 'world' })
-  t.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
+  t.assert.strictEqual(statusCode, 200)
+  t.assert.deepStrictEqual(json, { hello: 'world' })
+  t.assert.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
 
   server.close()
   proxy.close()
@@ -385,7 +384,7 @@ test('use proxy-agent to connect through proxy using path with params with tunne
 })
 
 test('use proxy-agent to connect through proxy with basic auth in URL', async (t) => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6)
   const server = await buildServer()
   const proxy = await buildProxy()
 
@@ -395,16 +394,16 @@ test('use proxy-agent to connect through proxy with basic auth in URL', async (t
   const parsedOrigin = new URL(serverUrl)
 
   proxy.authenticate = function (req, fn) {
-    t.ok(true, 'authentication should be called')
+    t.assert.ok(true, 'authentication should be called')
     return req.headers['proxy-authorization'] === `Basic ${Buffer.from('user:pass').toString('base64')}`
   }
   proxy.on('connect', () => {
-    t.fail('proxy tunnel should not be established')
+    t.assert.fail('proxy tunnel should not be established')
   })
 
   server.on('request', (req, res) => {
-    t.strictEqual(req.url, '/hello?foo=bar')
-    t.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
+    t.assert.strictEqual(req.url, '/hello?foo=bar')
+    t.assert.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
     res.setHeader('content-type', 'application/json')
     res.end(JSON.stringify({ hello: 'world' }))
   })
@@ -416,9 +415,9 @@ test('use proxy-agent to connect through proxy with basic auth in URL', async (t
   } = await request(serverUrl + '/hello?foo=bar', { dispatcher: proxyAgent })
   const json = await body.json()
 
-  t.strictEqual(statusCode, 200)
-  t.deepStrictEqual(json, { hello: 'world' })
-  t.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
+  t.assert.strictEqual(statusCode, 200)
+  t.assert.deepStrictEqual(json, { hello: 'world' })
+  t.assert.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
 
   server.close()
   proxy.close()
@@ -426,7 +425,7 @@ test('use proxy-agent to connect through proxy with basic auth in URL', async (t
 })
 
 test('use proxy-agent to connect through proxy with username-only auth in URL', async (t) => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6)
   const server = await buildServer()
   const proxy = await buildProxy()
 
@@ -436,16 +435,16 @@ test('use proxy-agent to connect through proxy with username-only auth in URL', 
   const parsedOrigin = new URL(serverUrl)
 
   proxy.authenticate = function (req) {
-    t.ok(true, 'authentication should be called')
+    t.assert.ok(true, 'authentication should be called')
     return req.headers['proxy-authorization'] === `Basic ${Buffer.from('user:').toString('base64')}`
   }
   proxy.on('connect', () => {
-    t.fail('proxy tunnel should not be established')
+    t.assert.fail('proxy tunnel should not be established')
   })
 
   server.on('request', (req, res) => {
-    t.strictEqual(req.url, '/hello?foo=bar')
-    t.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
+    t.assert.strictEqual(req.url, '/hello?foo=bar')
+    t.assert.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
     res.setHeader('content-type', 'application/json')
     res.end(JSON.stringify({ hello: 'world' }))
   })
@@ -457,9 +456,9 @@ test('use proxy-agent to connect through proxy with username-only auth in URL', 
   } = await request(serverUrl + '/hello?foo=bar', { dispatcher: proxyAgent })
   const json = await body.json()
 
-  t.strictEqual(statusCode, 200)
-  t.deepStrictEqual(json, { hello: 'world' })
-  t.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
+  t.assert.strictEqual(statusCode, 200)
+  t.assert.deepStrictEqual(json, { hello: 'world' })
+  t.assert.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
 
   server.close()
   proxy.close()
@@ -467,7 +466,7 @@ test('use proxy-agent to connect through proxy with username-only auth in URL', 
 })
 
 test('use proxy-agent to connect through proxy with username-only auth in URL without colon', async (t) => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6)
   const server = await buildServer()
   const proxy = await buildProxy()
 
@@ -477,16 +476,16 @@ test('use proxy-agent to connect through proxy with username-only auth in URL wi
   const parsedOrigin = new URL(serverUrl)
 
   proxy.authenticate = function (req) {
-    t.ok(true, 'authentication should be called')
+    t.assert.ok(true, 'authentication should be called')
     return req.headers['proxy-authorization'] === `Basic ${Buffer.from('user:').toString('base64')}`
   }
   proxy.on('connect', () => {
-    t.fail('proxy tunnel should not be established')
+    t.assert.fail('proxy tunnel should not be established')
   })
 
   server.on('request', (req, res) => {
-    t.strictEqual(req.url, '/hello?foo=bar')
-    t.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
+    t.assert.strictEqual(req.url, '/hello?foo=bar')
+    t.assert.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
     res.setHeader('content-type', 'application/json')
     res.end(JSON.stringify({ hello: 'world' }))
   })
@@ -498,9 +497,9 @@ test('use proxy-agent to connect through proxy with username-only auth in URL wi
   } = await request(serverUrl + '/hello?foo=bar', { dispatcher: proxyAgent })
   const json = await body.json()
 
-  t.strictEqual(statusCode, 200)
-  t.deepStrictEqual(json, { hello: 'world' })
-  t.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
+  t.assert.strictEqual(statusCode, 200)
+  t.assert.deepStrictEqual(json, { hello: 'world' })
+  t.assert.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
 
   server.close()
   proxy.close()
@@ -508,7 +507,7 @@ test('use proxy-agent to connect through proxy with username-only auth in URL wi
 })
 
 test('use proxy-agent to connect through proxy with basic auth in URL with tunneling enabled', async (t) => {
-  t = tspl(t, { plan: 7 })
+  t.plan(7)
   const server = await buildServer()
   const proxy = await buildProxy()
 
@@ -518,16 +517,16 @@ test('use proxy-agent to connect through proxy with basic auth in URL with tunne
   const parsedOrigin = new URL(serverUrl)
 
   proxy.authenticate = function (req, fn) {
-    t.ok(true, 'authentication should be called')
+    t.assert.ok(true, 'authentication should be called')
     return req.headers['proxy-authorization'] === `Basic ${Buffer.from('user:pass').toString('base64')}`
   }
   proxy.on('connect', () => {
-    t.ok(true, 'proxy should be called')
+    t.assert.ok(true, 'proxy should be called')
   })
 
   server.on('request', (req, res) => {
-    t.strictEqual(req.url, '/hello?foo=bar')
-    t.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
+    t.assert.strictEqual(req.url, '/hello?foo=bar')
+    t.assert.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
     res.setHeader('content-type', 'application/json')
     res.end(JSON.stringify({ hello: 'world' }))
   })
@@ -539,9 +538,9 @@ test('use proxy-agent to connect through proxy with basic auth in URL with tunne
   } = await request(serverUrl + '/hello?foo=bar', { dispatcher: proxyAgent })
   const json = await body.json()
 
-  t.strictEqual(statusCode, 200)
-  t.deepStrictEqual(json, { hello: 'world' })
-  t.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
+  t.assert.strictEqual(statusCode, 200)
+  t.assert.deepStrictEqual(json, { hello: 'world' })
+  t.assert.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
 
   server.close()
   proxy.close()
@@ -549,7 +548,7 @@ test('use proxy-agent to connect through proxy with basic auth in URL with tunne
 })
 
 test('use proxy-agent to connect through proxy with username-only auth in URL with tunneling enabled', async (t) => {
-  t = tspl(t, { plan: 7 })
+  t.plan(7)
   const server = await buildServer()
   const proxy = await buildProxy()
 
@@ -559,16 +558,16 @@ test('use proxy-agent to connect through proxy with username-only auth in URL wi
   const parsedOrigin = new URL(serverUrl)
 
   proxy.authenticate = function (req) {
-    t.ok(true, 'authentication should be called')
+    t.assert.ok(true, 'authentication should be called')
     return req.headers['proxy-authorization'] === `Basic ${Buffer.from('user:').toString('base64')}`
   }
   proxy.on('connect', () => {
-    t.ok(true, 'proxy should be called')
+    t.assert.ok(true, 'proxy should be called')
   })
 
   server.on('request', (req, res) => {
-    t.strictEqual(req.url, '/hello?foo=bar')
-    t.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
+    t.assert.strictEqual(req.url, '/hello?foo=bar')
+    t.assert.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
     res.setHeader('content-type', 'application/json')
     res.end(JSON.stringify({ hello: 'world' }))
   })
@@ -580,9 +579,9 @@ test('use proxy-agent to connect through proxy with username-only auth in URL wi
   } = await request(serverUrl + '/hello?foo=bar', { dispatcher: proxyAgent })
   const json = await body.json()
 
-  t.strictEqual(statusCode, 200)
-  t.deepStrictEqual(json, { hello: 'world' })
-  t.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
+  t.assert.strictEqual(statusCode, 200)
+  t.assert.deepStrictEqual(json, { hello: 'world' })
+  t.assert.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
 
   server.close()
   proxy.close()
@@ -590,7 +589,7 @@ test('use proxy-agent to connect through proxy with username-only auth in URL wi
 })
 
 test('use proxy-agent with auth', async (t) => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6)
   const server = await buildServer()
   const proxy = await buildProxy()
 
@@ -604,16 +603,16 @@ test('use proxy-agent with auth', async (t) => {
   const parsedOrigin = new URL(serverUrl)
 
   proxy.authenticate = function (req) {
-    t.ok(true, 'authentication should be called')
+    t.assert.ok(true, 'authentication should be called')
     return req.headers['proxy-authorization'] === `Basic ${Buffer.from('user:pass').toString('base64')}`
   }
   proxy.on('connect', () => {
-    t.fail('proxy tunnel should not be established')
+    t.assert.fail('proxy tunnel should not be established')
   })
 
   server.on('request', (req, res) => {
-    t.strictEqual(req.url, '/hello?foo=bar')
-    t.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
+    t.assert.strictEqual(req.url, '/hello?foo=bar')
+    t.assert.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
     res.setHeader('content-type', 'application/json')
     res.end(JSON.stringify({ hello: 'world' }))
   })
@@ -625,9 +624,9 @@ test('use proxy-agent with auth', async (t) => {
   } = await request(serverUrl + '/hello?foo=bar', { dispatcher: proxyAgent })
   const json = await body.json()
 
-  t.strictEqual(statusCode, 200)
-  t.deepStrictEqual(json, { hello: 'world' })
-  t.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
+  t.assert.strictEqual(statusCode, 200)
+  t.assert.deepStrictEqual(json, { hello: 'world' })
+  t.assert.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
 
   server.close()
   proxy.close()
@@ -635,7 +634,7 @@ test('use proxy-agent with auth', async (t) => {
 })
 
 test('use proxy-agent with auth with tunneling enabled', async (t) => {
-  t = tspl(t, { plan: 7 })
+  t.plan(7)
   const server = await buildServer()
   const proxy = await buildProxy()
 
@@ -649,16 +648,16 @@ test('use proxy-agent with auth with tunneling enabled', async (t) => {
   const parsedOrigin = new URL(serverUrl)
 
   proxy.authenticate = function (req) {
-    t.ok(true, 'authentication should be called')
+    t.assert.ok(true, 'authentication should be called')
     return req.headers['proxy-authorization'] === `Basic ${Buffer.from('user:pass').toString('base64')}`
   }
   proxy.on('connect', () => {
-    t.ok(true, 'proxy should be called')
+    t.assert.ok(true, 'proxy should be called')
   })
 
   server.on('request', (req, res) => {
-    t.strictEqual(req.url, '/hello?foo=bar')
-    t.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
+    t.assert.strictEqual(req.url, '/hello?foo=bar')
+    t.assert.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
     res.setHeader('content-type', 'application/json')
     res.end(JSON.stringify({ hello: 'world' }))
   })
@@ -670,9 +669,9 @@ test('use proxy-agent with auth with tunneling enabled', async (t) => {
   } = await request(serverUrl + '/hello?foo=bar', { dispatcher: proxyAgent })
   const json = await body.json()
 
-  t.strictEqual(statusCode, 200)
-  t.deepStrictEqual(json, { hello: 'world' })
-  t.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
+  t.assert.strictEqual(statusCode, 200)
+  t.assert.deepStrictEqual(json, { hello: 'world' })
+  t.assert.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
 
   server.close()
   proxy.close()
@@ -680,7 +679,7 @@ test('use proxy-agent with auth with tunneling enabled', async (t) => {
 })
 
 test('use proxy-agent with token', async (t) => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6)
   const server = await buildServer()
   const proxy = await buildProxy()
 
@@ -694,16 +693,16 @@ test('use proxy-agent with token', async (t) => {
   const parsedOrigin = new URL(serverUrl)
 
   proxy.authenticate = function (req) {
-    t.ok(true, 'authentication should be called')
+    t.assert.ok(true, 'authentication should be called')
     return req.headers['proxy-authorization'] === `Bearer ${Buffer.from('user:pass').toString('base64')}`
   }
   proxy.on('connect', () => {
-    t.fail('proxy tunnel should not be established')
+    t.assert.fail('proxy tunnel should not be established')
   })
 
   server.on('request', (req, res) => {
-    t.strictEqual(req.url, '/hello?foo=bar')
-    t.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
+    t.assert.strictEqual(req.url, '/hello?foo=bar')
+    t.assert.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
     res.setHeader('content-type', 'application/json')
     res.end(JSON.stringify({ hello: 'world' }))
   })
@@ -715,9 +714,9 @@ test('use proxy-agent with token', async (t) => {
   } = await request(serverUrl + '/hello?foo=bar', { dispatcher: proxyAgent })
   const json = await body.json()
 
-  t.strictEqual(statusCode, 200)
-  t.deepStrictEqual(json, { hello: 'world' })
-  t.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
+  t.assert.strictEqual(statusCode, 200)
+  t.assert.deepStrictEqual(json, { hello: 'world' })
+  t.assert.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
 
   server.close()
   proxy.close()
@@ -725,7 +724,7 @@ test('use proxy-agent with token', async (t) => {
 })
 
 test('use proxy-agent with token with tunneling enabled', async (t) => {
-  t = tspl(t, { plan: 7 })
+  t.plan(7)
   const server = await buildServer()
   const proxy = await buildProxy()
 
@@ -739,16 +738,16 @@ test('use proxy-agent with token with tunneling enabled', async (t) => {
   const parsedOrigin = new URL(serverUrl)
 
   proxy.authenticate = function (req) {
-    t.ok(true, 'authentication should be called')
+    t.assert.ok(true, 'authentication should be called')
     return req.headers['proxy-authorization'] === `Bearer ${Buffer.from('user:pass').toString('base64')}`
   }
   proxy.on('connect', () => {
-    t.ok(true, 'proxy should be called')
+    t.assert.ok(true, 'proxy should be called')
   })
 
   server.on('request', (req, res) => {
-    t.strictEqual(req.url, '/hello?foo=bar')
-    t.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
+    t.assert.strictEqual(req.url, '/hello?foo=bar')
+    t.assert.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
     res.setHeader('content-type', 'application/json')
     res.end(JSON.stringify({ hello: 'world' }))
   })
@@ -760,9 +759,9 @@ test('use proxy-agent with token with tunneling enabled', async (t) => {
   } = await request(serverUrl + '/hello?foo=bar', { dispatcher: proxyAgent })
   const json = await body.json()
 
-  t.strictEqual(statusCode, 200)
-  t.deepStrictEqual(json, { hello: 'world' })
-  t.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
+  t.assert.strictEqual(statusCode, 200)
+  t.assert.deepStrictEqual(json, { hello: 'world' })
+  t.assert.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
 
   server.close()
   proxy.close()
@@ -770,7 +769,7 @@ test('use proxy-agent with token with tunneling enabled', async (t) => {
 })
 
 test('use proxy-agent with custom headers', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1)
   const server = await buildServer()
   const proxy = await buildProxy()
 
@@ -785,11 +784,11 @@ test('use proxy-agent with custom headers', async (t) => {
   })
 
   proxy.on('connect', (req) => {
-    t.fail('proxy tunnel should not be established')
+    t.assert.fail('proxy tunnel should not be established')
   })
 
   server.on('request', (req, res) => {
-    t.strictEqual(req.headers['user-agent'], 'BarBaz/1.0.0')
+    t.assert.strictEqual(req.headers['user-agent'], 'BarBaz/1.0.0')
     res.end()
   })
 
@@ -804,7 +803,7 @@ test('use proxy-agent with custom headers', async (t) => {
 })
 
 test('use proxy-agent with custom headers with tunneling enabled', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
   const server = await buildServer()
   const proxy = await buildProxy()
 
@@ -819,11 +818,11 @@ test('use proxy-agent with custom headers with tunneling enabled', async (t) => 
   })
 
   proxy.on('connect', (req) => {
-    t.strictEqual(req.headers['user-agent'], 'Foobar/1.0.0')
+    t.assert.strictEqual(req.headers['user-agent'], 'Foobar/1.0.0')
   })
 
   server.on('request', (req, res) => {
-    t.strictEqual(req.headers['user-agent'], 'BarBaz/1.0.0')
+    t.assert.strictEqual(req.headers['user-agent'], 'BarBaz/1.0.0')
     res.end()
   })
 
@@ -896,7 +895,7 @@ for (const proxyTunnel of [false, true]) {
 }
 
 test('use proxy-agent with repeated iterable headers', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1)
   const server = await buildServer()
   const proxy = await buildProxy()
 
@@ -905,7 +904,7 @@ test('use proxy-agent with repeated iterable headers', async (t) => {
   const proxyAgent = new ProxyAgent(proxyUrl)
 
   server.on('request', (req, res) => {
-    t.strictEqual(req.headers['x-duplicate'], 'first, second')
+    t.assert.strictEqual(req.headers['x-duplicate'], 'first, second')
     res.end()
   })
 
@@ -924,7 +923,7 @@ test('use proxy-agent with repeated iterable headers', async (t) => {
 })
 
 test('sending proxy-authorization in request headers should throw', async (t) => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5)
   const server = await buildServer()
   const proxy = await buildProxy()
 
@@ -936,7 +935,7 @@ test('sending proxy-authorization in request headers should throw', async (t) =>
     res.end(JSON.stringify({ hello: 'world' }))
   })
 
-  await t.rejects(
+  await t.assert.rejects(
     request(
       serverUrl + '/hello?foo=bar',
       {
@@ -949,7 +948,7 @@ test('sending proxy-authorization in request headers should throw', async (t) =>
     'Proxy-Authorization should be sent in ProxyAgent'
   )
 
-  await t.rejects(
+  await t.assert.rejects(
     request(
       serverUrl + '/hello?foo=bar',
       {
@@ -962,7 +961,7 @@ test('sending proxy-authorization in request headers should throw', async (t) =>
     'Proxy-Authorization should be sent in ProxyAgent'
   )
 
-  await t.rejects(
+  await t.assert.rejects(
     request(
       serverUrl + '/hello?foo=bar',
       {
@@ -976,7 +975,7 @@ test('sending proxy-authorization in request headers should throw', async (t) =>
   )
 
   // Iterable containers (Map/Headers) must not bypass the guard (GHSA-6cv7-626c-qhqw)
-  await t.rejects(
+  await t.assert.rejects(
     request(
       serverUrl + '/hello?foo=bar',
       {
@@ -987,7 +986,7 @@ test('sending proxy-authorization in request headers should throw', async (t) =>
     'Proxy-Authorization should be sent in ProxyAgent'
   )
 
-  await t.rejects(
+  await t.assert.rejects(
     request(
       serverUrl + '/hello?foo=bar',
       {
@@ -1004,7 +1003,7 @@ test('sending proxy-authorization in request headers should throw', async (t) =>
 })
 
 test('use proxy-agent with setGlobalDispatcher', async (t) => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5)
   const defaultDispatcher = getGlobalDispatcher()
 
   const server = await buildServer()
@@ -1020,11 +1019,11 @@ test('use proxy-agent with setGlobalDispatcher', async (t) => {
 
   proxy.on('connect', () => {
     // proxyTunnel must be set to true in order to tunnel into the endpoint for HTTP->HTTP proxy connections
-    t.fail(true, 'connect to proxy should unreachable by default for HTTP->HTTP proxy connections')
+    t.assert.fail(true, 'connect to proxy should unreachable by default for HTTP->HTTP proxy connections')
   })
   server.on('request', (req, res) => {
-    t.strictEqual(req.url, '/hello?foo=bar')
-    t.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
+    t.assert.strictEqual(req.url, '/hello?foo=bar')
+    t.assert.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
     res.setHeader('content-type', 'application/json')
     res.end(JSON.stringify({ hello: 'world' }))
   })
@@ -1036,9 +1035,9 @@ test('use proxy-agent with setGlobalDispatcher', async (t) => {
   } = await request(serverUrl + '/hello?foo=bar')
   const json = await body.json()
 
-  t.strictEqual(statusCode, 200)
-  t.deepStrictEqual(json, { hello: 'world' })
-  t.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
+  t.assert.strictEqual(statusCode, 200)
+  t.assert.deepStrictEqual(json, { hello: 'world' })
+  t.assert.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
 
   server.close()
   proxy.close()
@@ -1046,7 +1045,7 @@ test('use proxy-agent with setGlobalDispatcher', async (t) => {
 })
 
 test('use proxy-agent with setGlobalDispatcher with tunneling enabled', async (t) => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6)
   const defaultDispatcher = getGlobalDispatcher()
 
   const server = await buildServer()
@@ -1061,11 +1060,11 @@ test('use proxy-agent with setGlobalDispatcher with tunneling enabled', async (t
   after(() => setGlobalDispatcher(defaultDispatcher))
 
   proxy.on('connect', () => {
-    t.ok(true, 'should call proxy')
+    t.assert.ok(true, 'should call proxy')
   })
   server.on('request', (req, res) => {
-    t.strictEqual(req.url, '/hello?foo=bar')
-    t.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
+    t.assert.strictEqual(req.url, '/hello?foo=bar')
+    t.assert.strictEqual(req.headers.host, parsedOrigin.host, 'should not use proxyUrl as host')
     res.setHeader('content-type', 'application/json')
     res.end(JSON.stringify({ hello: 'world' }))
   })
@@ -1077,9 +1076,9 @@ test('use proxy-agent with setGlobalDispatcher with tunneling enabled', async (t
   } = await request(serverUrl + '/hello?foo=bar')
   const json = await body.json()
 
-  t.strictEqual(statusCode, 200)
-  t.deepStrictEqual(json, { hello: 'world' })
-  t.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
+  t.assert.strictEqual(statusCode, 200)
+  t.assert.deepStrictEqual(json, { hello: 'world' })
+  t.assert.strictEqual(headers.connection, 'keep-alive', 'should remain the connection open')
 
   server.close()
   proxy.close()
@@ -1087,7 +1086,7 @@ test('use proxy-agent with setGlobalDispatcher with tunneling enabled', async (t
 })
 
 test('ProxyAgent correctly sends headers when using fetch - #1355, #1623', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1)
   const defaultDispatcher = getGlobalDispatcher()
 
   const server = await buildServer()
@@ -1114,7 +1113,7 @@ test('ProxyAgent correctly sends headers when using fetch - #1355, #1623', async
 
   proxy.on('connect', (req, res) => {
     // proxyTunnel must be set to true in order to tunnel into the endpoint for HTTP->HTTP proxy connections
-    t.fail(true, 'connect to proxy should unreachable by default for HTTP->HTTP proxy connections')
+    t.assert.fail(true, 'connect to proxy should unreachable by default for HTTP->HTTP proxy connections')
   })
 
   server.on('request', (req, res) => {
@@ -1122,7 +1121,7 @@ test('ProxyAgent correctly sends headers when using fetch - #1355, #1623', async
     for (const header of ['via', 'x-forwarded-for']) {
       delete req.headers[header]
     }
-    t.deepStrictEqual({ ...req.headers }, expectedHeaders)
+    t.assert.deepStrictEqual({ ...req.headers }, expectedHeaders)
     res.end('goodbye')
   })
 
@@ -1133,11 +1132,10 @@ test('ProxyAgent correctly sends headers when using fetch - #1355, #1623', async
   server.close()
   proxy.close()
   proxyAgent.close()
-  t.end()
 })
 
 test('ProxyAgent correctly sends headers when using fetch - #1355, #1623 (with proxy tunneling enabled)', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
   const defaultDispatcher = getGlobalDispatcher()
 
   const server = await buildServer()
@@ -1169,11 +1167,11 @@ test('ProxyAgent correctly sends headers when using fetch - #1355, #1623 (with p
   }
 
   proxy.on('connect', (req, res) => {
-    t.deepStrictEqual({ ...req.headers }, expectedProxyHeaders)
+    t.assert.deepStrictEqual({ ...req.headers }, expectedProxyHeaders)
   })
 
   server.on('request', (req, res) => {
-    t.deepStrictEqual({ ...req.headers }, expectedHeaders)
+    t.assert.deepStrictEqual({ ...req.headers }, expectedHeaders)
     res.end('goodbye')
   })
 
@@ -1184,11 +1182,10 @@ test('ProxyAgent correctly sends headers when using fetch - #1355, #1623 (with p
   server.close()
   proxy.close()
   proxyAgent.close()
-  t.end()
 })
 
 test('should throw when proxy does not return 200', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = await buildServer()
   const proxy = await buildProxy()
@@ -1198,31 +1195,30 @@ test('should throw when proxy does not return 200', async (t) => {
 
   proxy.on('connect', () => {
     // proxyTunnel must be set to true in order to tunnel into the endpoint for HTTP->HTTP proxy connections
-    t.fail(true, 'connect to proxy should unreachable by default for HTTP->HTTP proxy connections')
+    t.assert.fail(true, 'connect to proxy should unreachable by default for HTTP->HTTP proxy connections')
   })
 
   proxy.authenticate = function (_req) {
-    t.ok(true, 'should call authenticate')
+    t.assert.ok(true, 'should call authenticate')
     return false
   }
 
   const proxyAgent = new ProxyAgent({ uri: proxyUrl })
   try {
     await request(serverUrl, { dispatcher: proxyAgent })
-    t.fail()
+    t.assert.fail()
   } catch (e) {
-    t.ok(true, 'pass')
-    t.ok(e)
+    t.assert.ok(true, 'pass')
+    t.assert.ok(e)
   }
 
   server.close()
   proxy.close()
   proxyAgent.close()
-  await t.completed
 })
 
 test('should throw when proxy does not return 200 with tunneling enabled', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = await buildServer()
   const proxy = await buildProxy()
@@ -1231,27 +1227,26 @@ test('should throw when proxy does not return 200 with tunneling enabled', async
   const proxyUrl = `http://localhost:${proxy.address().port}`
 
   proxy.authenticate = function (_req) {
-    t.ok(true, 'should call authenticate')
+    t.assert.ok(true, 'should call authenticate')
     return false
   }
 
   const proxyAgent = new ProxyAgent({ uri: proxyUrl, proxyTunnel: true })
   try {
     await request(serverUrl, { dispatcher: proxyAgent })
-    t.fail()
+    t.assert.fail()
   } catch (e) {
-    t.ok(true, 'pass')
-    t.ok(e)
+    t.assert.ok(true, 'pass')
+    t.assert.ok(e)
   }
 
   server.close()
   proxy.close()
   proxyAgent.close()
-  await t.completed
 })
 
 test('pass ProxyAgent proxy status code error when using fetch - #2161', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
   const server = await buildServer()
   const proxy = await buildProxy()
 
@@ -1259,7 +1254,7 @@ test('pass ProxyAgent proxy status code error when using fetch - #2161', async (
   const proxyUrl = `http://localhost:${proxy.address().port}`
 
   proxy.authenticate = function (_req) {
-    t.ok(true, 'should call authenticate')
+    t.assert.ok(true, 'should call authenticate')
     return false
   }
 
@@ -1267,18 +1262,16 @@ test('pass ProxyAgent proxy status code error when using fetch - #2161', async (
   try {
     await fetch(serverUrl, { dispatcher: proxyAgent })
   } catch (e) {
-    t.ok('cause' in e)
+    t.assert.ok('cause' in e)
   }
 
   server.close()
   proxy.close()
   proxyAgent.close()
-
-  await t.completed
 })
 
 test('Proxy via HTTP to HTTPS endpoint', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4)
 
   const server = await buildSSLServer()
   const proxy = await buildProxy()
@@ -1296,29 +1289,29 @@ test('Proxy via HTTP to HTTPS endpoint', async (t) => {
   })
 
   server.on('request', function (req, res) {
-    t.ok(req.connection.encrypted)
+    t.assert.ok(req.connection.encrypted)
     res.end(JSON.stringify(req.headers))
   })
 
   server.on('secureConnection', () => {
-    t.ok(true, 'server should be connected secured')
+    t.assert.ok(true, 'server should be connected secured')
   })
 
   proxy.on('secureConnection', () => {
-    t.fail('proxy over http should not call secureConnection')
+    t.assert.fail('proxy over http should not call secureConnection')
   })
 
   proxy.on('connect', function () {
-    t.ok(true, 'proxy should be connected')
+    t.assert.ok(true, 'proxy should be connected')
   })
 
   proxy.on('request', function () {
-    t.fail('proxy should never receive requests')
+    t.assert.fail('proxy should never receive requests')
   })
 
   const data = await request(serverUrl, { dispatcher: proxyAgent })
   const json = await data.body.json()
-  t.deepStrictEqual(json, {
+  t.assert.deepStrictEqual(json, {
     host: `localhost:${server.address().port}`,
     connection: 'keep-alive'
   })
@@ -1329,7 +1322,7 @@ test('Proxy via HTTP to HTTPS endpoint', async (t) => {
 })
 
 test('Proxy via HTTPS to HTTPS endpoint', async (t) => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5)
   const server = await buildSSLServer()
   const proxy = await buildSSLProxy()
 
@@ -1352,29 +1345,29 @@ test('Proxy via HTTPS to HTTPS endpoint', async (t) => {
   })
 
   server.on('request', function (req, res) {
-    t.ok(req.connection.encrypted)
+    t.assert.ok(req.connection.encrypted)
     res.end(JSON.stringify(req.headers))
   })
 
   server.on('secureConnection', () => {
-    t.ok(true, 'server should be connected secured')
+    t.assert.ok(true, 'server should be connected secured')
   })
 
   proxy.on('secureConnection', () => {
-    t.ok(true, 'proxy over http should call secureConnection')
+    t.assert.ok(true, 'proxy over http should call secureConnection')
   })
 
   proxy.on('connect', function () {
-    t.ok(true, 'proxy should be connected')
+    t.assert.ok(true, 'proxy should be connected')
   })
 
   proxy.on('request', function () {
-    t.fail('proxy should never receive requests')
+    t.assert.fail('proxy should never receive requests')
   })
 
   const data = await request(serverUrl, { dispatcher: proxyAgent })
   const json = await data.body.json()
-  t.deepStrictEqual(json, {
+  t.assert.deepStrictEqual(json, {
     host: `localhost:${server.address().port}`,
     connection: 'keep-alive'
   })
@@ -1385,7 +1378,7 @@ test('Proxy via HTTPS to HTTPS endpoint', async (t) => {
 })
 
 test('Proxy via HTTPS to HTTP endpoint forwards without tunneling by default', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4)
   const server = await buildServer()
   const proxy = await buildSSLProxy()
 
@@ -1402,26 +1395,26 @@ test('Proxy via HTTPS to HTTP endpoint forwards without tunneling by default', a
   })
 
   server.on('request', function (req, res) {
-    t.ok(!req.connection.encrypted)
+    t.assert.ok(!req.connection.encrypted)
     const headers = { host: req.headers.host, connection: req.headers.connection }
     res.end(JSON.stringify(headers))
   })
 
   server.on('secureConnection', () => {
-    t.fail('server is http')
+    t.assert.fail('server is http')
   })
 
   proxy.on('secureConnection', () => {
-    t.ok(true, 'TLS handshake to the proxy must still happen')
+    t.assert.ok(true, 'TLS handshake to the proxy must still happen')
   })
 
   proxy.on('connect', () => {
-    t.fail('should not tunnel plain HTTP through an HTTPS proxy by default')
+    t.assert.fail('should not tunnel plain HTTP through an HTTPS proxy by default')
   })
 
   proxy.on('request', function (req) {
     const bits = { method: req.method, url: req.url }
-    t.deepStrictEqual(bits, {
+    t.assert.deepStrictEqual(bits, {
       method: 'GET',
       url: `${serverUrl}/`
     })
@@ -1429,7 +1422,7 @@ test('Proxy via HTTPS to HTTP endpoint forwards without tunneling by default', a
 
   const data = await request(serverUrl, { dispatcher: proxyAgent })
   const json = await data.body.json()
-  t.deepStrictEqual(json, {
+  t.assert.deepStrictEqual(json, {
     host: `localhost:${server.address().port}`,
     connection: 'keep-alive'
   })
@@ -1440,7 +1433,7 @@ test('Proxy via HTTPS to HTTP endpoint forwards without tunneling by default', a
 })
 
 test('Proxy via HTTPS to HTTP endpoint uses HTTP/1.1 when proxy also supports HTTP/2', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4)
   const proxy = await buildH2CapableSSLProxy()
 
   const serverUrl = 'http://example.com/'
@@ -1456,26 +1449,26 @@ test('Proxy via HTTPS to HTTP endpoint uses HTTP/1.1 when proxy also supports HT
   })
 
   proxy.on('stream', (stream) => {
-    t.fail('non-tunneled HTTP forwarding must not negotiate HTTP/2')
+    t.assert.fail('non-tunneled HTTP forwarding must not negotiate HTTP/2')
     stream.close()
   })
 
   proxy.on('request', function (req, res) {
-    t.strictEqual(req.httpVersion, '1.1')
-    t.strictEqual(req.method, 'GET')
-    t.strictEqual(req.url, serverUrl)
+    t.assert.strictEqual(req.httpVersion, '1.1')
+    t.assert.strictEqual(req.method, 'GET')
+    t.assert.strictEqual(req.url, serverUrl)
     res.end('ok')
   })
 
   const data = await request(serverUrl, { dispatcher: proxyAgent })
-  t.strictEqual(await data.body.text(), 'ok')
+  t.assert.strictEqual(await data.body.text(), 'ok')
 
   proxy.close()
   proxyAgent.close()
 })
 
 test('Proxy via HTTPS to HTTP endpoint with tunneling enabled', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3)
   const server = await buildServer()
   const proxy = await buildSSLProxy()
 
@@ -1493,25 +1486,25 @@ test('Proxy via HTTPS to HTTP endpoint with tunneling enabled', async (t) => {
   })
 
   server.on('request', function (req, res) {
-    t.ok(!req.connection.encrypted)
+    t.assert.ok(!req.connection.encrypted)
     res.end(JSON.stringify(req.headers))
   })
 
   server.on('secureConnection', () => {
-    t.fail('server is http')
+    t.assert.fail('server is http')
   })
 
   proxy.on('secureConnection', () => {
-    t.ok(true, 'proxy over http should call secureConnection')
+    t.assert.ok(true, 'proxy over http should call secureConnection')
   })
 
   proxy.on('request', function () {
-    t.fail('proxy should never receive requests')
+    t.assert.fail('proxy should never receive requests')
   })
 
   const data = await request(serverUrl, { dispatcher: proxyAgent })
   const json = await data.body.json()
-  t.deepStrictEqual(json, {
+  t.assert.deepStrictEqual(json, {
     host: `localhost:${server.address().port}`,
     connection: 'keep-alive'
   })
@@ -1522,7 +1515,7 @@ test('Proxy via HTTPS to HTTP endpoint with tunneling enabled', async (t) => {
 })
 
 test('Proxy via HTTP to HTTP endpoint with tunneling enabled', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3)
   const server = await buildServer()
   const proxy = await buildProxy()
 
@@ -1531,29 +1524,29 @@ test('Proxy via HTTP to HTTP endpoint with tunneling enabled', async (t) => {
   const proxyAgent = new ProxyAgent({ uri: proxyUrl, proxyTunnel: true })
 
   server.on('request', function (req, res) {
-    t.ok(!req.connection.encrypted)
+    t.assert.ok(!req.connection.encrypted)
     res.end(JSON.stringify(req.headers))
   })
 
   server.on('secureConnection', () => {
-    t.fail('server is http')
+    t.assert.fail('server is http')
   })
 
   proxy.on('secureConnection', () => {
-    t.fail('proxy is http')
+    t.assert.fail('proxy is http')
   })
 
   proxy.on('connect', () => {
-    t.ok(true, 'connect to proxy')
+    t.assert.ok(true, 'connect to proxy')
   })
 
   proxy.on('request', function () {
-    t.fail('proxy should never receive requests')
+    t.assert.fail('proxy should never receive requests')
   })
 
   const data = await request(serverUrl, { dispatcher: proxyAgent })
   const json = await data.body.json()
-  t.deepStrictEqual(json, {
+  t.assert.deepStrictEqual(json, {
     host: `localhost:${server.address().port}`,
     connection: 'keep-alive'
   })
@@ -1564,7 +1557,7 @@ test('Proxy via HTTP to HTTP endpoint with tunneling enabled', async (t) => {
 })
 
 test('Proxy via HTTP to HTTP endpoint with tunneling disabled', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3)
   const server = await buildServer()
   const proxy = await buildProxy()
 
@@ -1573,26 +1566,26 @@ test('Proxy via HTTP to HTTP endpoint with tunneling disabled', async (t) => {
   const proxyAgent = new ProxyAgent({ uri: proxyUrl, proxyTunnel: false })
 
   server.on('request', function (req, res) {
-    t.ok(!req.connection.encrypted)
+    t.assert.ok(!req.connection.encrypted)
     const headers = { host: req.headers.host, connection: req.headers.connection }
     res.end(JSON.stringify(headers))
   })
 
   server.on('secureConnection', () => {
-    t.fail('server is http')
+    t.assert.fail('server is http')
   })
 
   proxy.on('secureConnection', () => {
-    t.fail('proxy is http')
+    t.assert.fail('proxy is http')
   })
 
   proxy.on('connect', () => {
-    t.fail(true, 'connect to proxy should unreachable if proxyTunnel is false')
+    t.assert.fail(true, 'connect to proxy should unreachable if proxyTunnel is false')
   })
 
   proxy.on('request', function (req) {
     const bits = { method: req.method, url: req.url }
-    t.deepStrictEqual(bits, {
+    t.assert.deepStrictEqual(bits, {
       method: 'GET',
       url: `${serverUrl}/`
     })
@@ -1600,7 +1593,7 @@ test('Proxy via HTTP to HTTP endpoint with tunneling disabled', async (t) => {
 
   const data = await request(serverUrl, { dispatcher: proxyAgent })
   const json = await data.body.json()
-  t.deepStrictEqual(json, {
+  t.assert.deepStrictEqual(json, {
     host: `localhost:${server.address().port}`,
     connection: 'keep-alive'
   })
@@ -1611,7 +1604,7 @@ test('Proxy via HTTP to HTTP endpoint with tunneling disabled', async (t) => {
 })
 
 test('Proxy via HTTPS to HTTP fails on wrong SNI', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3)
   const server = await buildServer()
   const proxy = await buildSSLProxy()
 
@@ -1627,33 +1620,33 @@ test('Proxy via HTTPS to HTTP fails on wrong SNI', async (t) => {
   })
 
   server.on('request', function (req, res) {
-    t.ok(!req.connection.encrypted)
+    t.assert.ok(!req.connection.encrypted)
     res.end(JSON.stringify(req.headers))
   })
 
   server.on('secureConnection', () => {
-    t.fail('server is http')
+    t.assert.fail('server is http')
   })
 
   proxy.on('secureConnection', () => {
-    t.fail('proxy is http')
+    t.assert.fail('proxy is http')
   })
 
   proxy.on('connect', () => {
-    t.ok(true, 'connect to proxy')
+    t.assert.ok(true, 'connect to proxy')
   })
 
   proxy.on('request', function () {
-    t.fail('proxy should never receive requests')
+    t.assert.fail('proxy should never receive requests')
   })
 
   try {
     await request(serverUrl, { dispatcher: proxyAgent })
     throw new Error('should fail')
   } catch (e) {
-    t.ok(e instanceof SecureProxyConnectionError)
-    t.ok(e.cause instanceof Error)
-    t.ok(e.cause.code === 'ERR_TLS_CERT_ALTNAME_INVALID')
+    t.assert.ok(e instanceof SecureProxyConnectionError)
+    t.assert.ok(e.cause instanceof Error)
+    t.assert.ok(e.cause.code === 'ERR_TLS_CERT_ALTNAME_INVALID')
   }
 
   server.close()
@@ -1662,7 +1655,7 @@ test('Proxy via HTTPS to HTTP fails on wrong SNI', async (t) => {
 })
 
 test('ProxyAgent keeps customized host in request headers - #3019', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
   const server = await buildServer()
   const proxy = await buildProxy()
 
@@ -1672,11 +1665,11 @@ test('ProxyAgent keeps customized host in request headers - #3019', async (t) =>
   const customHost = 'example.com'
 
   proxy.on('connect', (req) => {
-    t.strictEqual(req.headers.host, `localhost:${server.address().port}`)
+    t.assert.strictEqual(req.headers.host, `localhost:${server.address().port}`)
   })
 
   server.on('request', (req, res) => {
-    t.strictEqual(req.headers.host, customHost)
+    t.assert.strictEqual(req.headers.host, customHost)
     res.end()
   })
 
@@ -1691,7 +1684,7 @@ test('ProxyAgent keeps customized host in request headers - #3019', async (t) =>
 })
 
 test('ProxyAgent handles multiple concurrent HTTP requests via HTTP proxy', async (t) => {
-  t = tspl(t, { plan: 20 })
+  t.plan(20)
   // Start target HTTP server
   const server = createServer((req, res) => {
     setTimeout(() => {
@@ -1716,16 +1709,16 @@ test('ProxyAgent handles multiple concurrent HTTP requests via HTTP proxy', asyn
     requests.push(
       request(`http://localhost:${targetPort}/test${i}`, { dispatcher: proxyAgent })
         .then(async res => {
-          t.strictEqual(res.statusCode, 200)
+          t.assert.strictEqual(res.statusCode, 200)
           const json = await res.body.json()
-          t.deepStrictEqual(json, { url: `/test${i}` })
+          t.assert.deepStrictEqual(json, { url: `/test${i}` })
         })
     )
   }
   try {
     await Promise.all(requests)
   } catch (err) {
-    t.fail(err)
+    t.assert.fail(err)
   }
   server.close()
   proxy.close()

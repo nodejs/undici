@@ -6,7 +6,6 @@ const { Client, errors } = require('../..')
 const { createServer } = require('node:http')
 const { createReadStream } = require('node:fs')
 const { wrapWithAsyncIterable } = require('../utils/async-iterators')
-const { tspl } = require('@matteo.collina/tspl')
 const { closeServerAsPromise } = require('../utils/node-http')
 
 const controllers = [{
@@ -22,10 +21,10 @@ if (global.AbortController) {
 }
 for (const { AbortControllerImpl, controllerName } of controllers) {
   test(`Abort ${controllerName} before creating request`, async (t) => {
-    const p = tspl(t, { plan: 1 })
+    t.plan(1, { wait: true })
 
     const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
-      p.fail()
+      t.assert.fail()
     })
     t.after(closeServerAsPromise(server))
 
@@ -37,20 +36,18 @@ for (const { AbortControllerImpl, controllerName } of controllers) {
       abortController.abort()
 
       client.request({ path: '/', method: 'GET', signal: abortController.signal }, (err, response) => {
-        p.ok(err instanceof errors.RequestAbortedError || err instanceof DOMException)
+        t.assert.ok(err instanceof errors.RequestAbortedError || err instanceof DOMException)
       })
     })
-
-    await p.completed
   })
 
   test(`Abort ${controllerName} before sending request (no body)`, async (t) => {
-    const p = tspl(t, { plan: 3 })
+    t.plan(3, { wait: true })
 
     let count = 0
     const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
       if (count === 1) {
-        p.fail('The second request should never be executed')
+        t.assert.fail('The second request should never be executed')
       }
       count += 1
       res.end('hello')
@@ -63,28 +60,26 @@ for (const { AbortControllerImpl, controllerName } of controllers) {
       t.after(client.destroy.bind(client))
 
       client.request({ path: '/', method: 'GET' }, (err, response) => {
-        p.ifError(err)
+        t.assert.ifError(err)
         const bufs = []
         response.body.on('data', (buf) => {
           bufs.push(buf)
         })
         response.body.on('end', () => {
-          p.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+          t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
         })
       })
 
       client.request({ path: '/', method: 'GET', signal: abortController.signal }, (err, response) => {
-        p.ok(err instanceof errors.RequestAbortedError || err instanceof DOMException)
+        t.assert.ok(err instanceof errors.RequestAbortedError || err instanceof DOMException)
       })
 
       abortController.abort()
     })
-
-    await p.completed
   })
 
   test(`Abort ${controllerName} while waiting response (no body)`, async (t) => {
-    const p = tspl(t, { plan: 1 })
+    t.plan(1, { wait: true })
 
     const abortController = new AbortControllerImpl()
     const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -99,15 +94,13 @@ for (const { AbortControllerImpl, controllerName } of controllers) {
       t.after(client.destroy.bind(client))
 
       client.request({ path: '/', method: 'GET', signal: abortController.signal }, (err, response) => {
-        p.ok(err instanceof errors.RequestAbortedError || err instanceof DOMException)
+        t.assert.ok(err instanceof errors.RequestAbortedError || err instanceof DOMException)
       })
     })
-
-    await p.completed
   })
 
   test(`Abort ${controllerName} while waiting response (write headers started) (no body)`, async (t) => {
-    const p = tspl(t, { plan: 1 })
+    t.plan(1, { wait: true })
 
     const abortController = new AbortControllerImpl()
     const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -123,15 +116,13 @@ for (const { AbortControllerImpl, controllerName } of controllers) {
       t.after(client.destroy.bind(client))
 
       client.request({ path: '/', method: 'GET', signal: abortController.signal }, (err, response) => {
-        p.ok(err instanceof errors.RequestAbortedError || err instanceof DOMException)
+        t.assert.ok(err instanceof errors.RequestAbortedError || err instanceof DOMException)
       })
     })
-
-    await p.completed
   })
 
   test(`Abort ${controllerName} while waiting response (write headers and write body started) (no body)`, async (t) => {
-    const p = tspl(t, { plan: 2 })
+    t.plan(2, { wait: true })
 
     const abortController = new AbortControllerImpl()
     const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -145,22 +136,20 @@ for (const { AbortControllerImpl, controllerName } of controllers) {
       t.after(client.destroy.bind(client))
 
       client.request({ path: '/', method: 'GET', signal: abortController.signal }, (err, response) => {
-        p.ifError(err)
+        t.assert.ifError(err)
         response.body.on('data', () => {
           abortController.abort()
         })
         response.body.on('error', err => {
-          p.ok(err instanceof errors.RequestAbortedError || err instanceof DOMException)
+          t.assert.ok(err instanceof errors.RequestAbortedError || err instanceof DOMException)
         })
       })
     })
-
-    await p.completed
   })
 
   function waitingWithBody (body, type) {
     test(`Abort ${controllerName} while waiting response (with body ${type})`, async (t) => {
-      const p = tspl(t, { plan: 1 })
+      t.plan(1, { wait: true })
 
       const abortController = new AbortControllerImpl()
       const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -175,10 +164,9 @@ for (const { AbortControllerImpl, controllerName } of controllers) {
         t.after(client.destroy.bind(client))
 
         client.request({ path: '/', method: 'POST', body, signal: abortController.signal }, (err, response) => {
-          p.ok(err instanceof errors.RequestAbortedError || err instanceof DOMException)
+          t.assert.ok(err instanceof errors.RequestAbortedError || err instanceof DOMException)
         })
       })
-      await p.completed
     })
   }
 
@@ -189,7 +177,7 @@ for (const { AbortControllerImpl, controllerName } of controllers) {
 
   function writeHeadersStartedWithBody (body, type) {
     test(`Abort ${controllerName} while waiting response (write headers started) (with body ${type})`, async (t) => {
-      const p = tspl(t, { plan: 1 })
+      t.plan(1, { wait: true })
 
       const abortController = new AbortControllerImpl()
       const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -205,10 +193,9 @@ for (const { AbortControllerImpl, controllerName } of controllers) {
         t.after(client.destroy.bind(client))
 
         client.request({ path: '/', method: 'POST', body, signal: abortController.signal }, (err, response) => {
-          p.ok(err instanceof errors.RequestAbortedError || err instanceof DOMException)
+          t.assert.ok(err instanceof errors.RequestAbortedError || err instanceof DOMException)
         })
       })
-      await p.completed
     })
   }
 
@@ -219,7 +206,7 @@ for (const { AbortControllerImpl, controllerName } of controllers) {
 
   function writeBodyStartedWithBody (body, type) {
     test(`Abort ${controllerName} while waiting response (write headers and write body started) (with body ${type})`, async (t) => {
-      const p = tspl(t, { plan: 2 })
+      t.plan(2, { wait: true })
 
       const abortController = new AbortControllerImpl()
       const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -233,16 +220,15 @@ for (const { AbortControllerImpl, controllerName } of controllers) {
         t.after(client.destroy.bind(client))
 
         client.request({ path: '/', method: 'POST', body, signal: abortController.signal }, (err, response) => {
-          p.ifError(err)
+          t.assert.ifError(err)
           response.body.on('data', () => {
             abortController.abort()
           })
           response.body.on('error', err => {
-            p.ok(err instanceof errors.RequestAbortedError || err instanceof DOMException)
+            t.assert.ok(err instanceof errors.RequestAbortedError || err instanceof DOMException)
           })
         })
       })
-      await p.completed
     })
   }
 

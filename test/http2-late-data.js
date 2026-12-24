@@ -2,7 +2,6 @@
 
 const { test, after } = require('node:test')
 const { EventEmitter } = require('node:events')
-const { tspl } = require('@matteo.collina/tspl')
 
 const connectH2 = require('../lib/dispatcher/client-h2')
 const Request = require('../lib/core/request')
@@ -78,7 +77,7 @@ class FakeSession extends EventEmitter {
 }
 
 test('Should ignore late http2 data after request completion', async (t) => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6, { wait: true })
 
   const http2 = require('node:http2')
   const originalConnect = http2.connect
@@ -112,7 +111,7 @@ test('Should ignore late http2 data after request completion', async (t) => {
     [kRunning]: 1,
     [kPingInterval]: 0,
     [kOnError] (err) {
-      t.ifError(err)
+      t.assert.ifError(err)
     },
     [kResume] () {
       resumeCalls++
@@ -143,21 +142,21 @@ test('Should ignore late http2 data after request completion', async (t) => {
     },
     onResponseEnd (_controller, trailers) {
       onCompleteCalls++
-      t.strictEqual(trailers['x-trailer'], 'hello')
+      t.assert.strictEqual(trailers['x-trailer'], 'hello')
     },
     onResponseError (_controller, err) {
-      t.ifError(err)
+      t.assert.ifError(err)
     }
   })
 
   client[kQueue].push(request)
 
-  t.ok(context.write(request))
+  t.assert.ok(context.write(request))
 
   stream.emit('response', { ':status': 200 })
   stream.emit('trailers', { 'x-trailer': 'hello' })
 
-  t.doesNotThrow(() => {
+  t.assert.doesNotThrow(() => {
     stream.emit('data', Buffer.from('late-data'))
   })
 
@@ -166,11 +165,9 @@ test('Should ignore late http2 data after request completion', async (t) => {
   // Completion is deferred to onRequestStreamClose (fires on 'close')
   stream.emit('close')
 
-  t.strictEqual(onCompleteCalls, 1)
-  t.strictEqual(onDataCalls, 0)
-  t.ok(resumeCalls >= 1)
-
-  await t.completed
+  t.assert.strictEqual(onCompleteCalls, 1)
+  t.assert.strictEqual(onDataCalls, 0)
+  t.assert.ok(resumeCalls >= 1)
 })
 
 test('Should complete the response and release the stream on end without a close event', async (t) => {
@@ -179,7 +176,7 @@ test('Should complete the response and release the stream on end without a close
   // listener removal, session stream-count decrement) is gated on 'close', so
   // completed-but-not-closed streams pin their request graph and buffers until
   // OOM. This drives a normal completion through 'end' and never emits 'close'.
-  t = tspl(t, { plan: 7 })
+  t.plan(7, { wait: true })
 
   const http2 = require('node:http2')
   const originalConnect = http2.connect
@@ -212,7 +209,7 @@ test('Should complete the response and release the stream on end without a close
     [kRunning]: 1,
     [kPingInterval]: 0,
     [kOnError] (err) {
-      t.ifError(err)
+      t.assert.ifError(err)
     },
     [kResume] () {},
     [kHTTP2Options]: {
@@ -242,14 +239,14 @@ test('Should complete the response and release the stream on end without a close
       endTrailers = trailers
     },
     onResponseError (_controller, err) {
-      t.ifError(err)
+      t.assert.ifError(err)
     }
   })
 
   client[kQueue].push(request)
 
-  t.ok(context.write(request))
-  t.equal(stream.listenerCount('trailers'), 1)
+  t.assert.ok(context.write(request))
+  t.assert.equal(stream.listenerCount('trailers'), 1)
 
   stream.emit('response', { ':status': 200 })
   stream.emit('trailers', { 'x-trailer': 'hello' })
@@ -257,20 +254,18 @@ test('Should complete the response and release the stream on end without a close
   stream.emit('end')
   // Intentionally no stream.emit('close').
 
-  t.strictEqual(onCompleteCalls, 1)
-  t.strictEqual(endTrailers?.['x-trailer'], 'hello')
-  t.equal(stream.listenerCount('trailers'), 0)
-  t.equal(stream.listenerCount('aborted'), 0)
-  t.equal(stream.listenerCount('timeout'), 0)
-
-  await t.completed
+  t.assert.strictEqual(onCompleteCalls, 1)
+  t.assert.strictEqual(endTrailers?.['x-trailer'], 'hello')
+  t.assert.equal(stream.listenerCount('trailers'), 0)
+  t.assert.equal(stream.listenerCount('aborted'), 0)
+  t.assert.equal(stream.listenerCount('timeout'), 0)
 })
 
 test('Should complete only once when both end and a late close fire', async (t) => {
   // Guards the idempotency of completing on 'end': when 'close' still arrives
   // afterwards, onRequestStreamClose must be a no-op -- no second onResponseEnd
   // and no double session open-stream decrement.
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const http2 = require('node:http2')
   const originalConnect = http2.connect
@@ -302,7 +297,7 @@ test('Should complete only once when both end and a late close fire', async (t) 
     [kRunning]: 1,
     [kPingInterval]: 0,
     [kOnError] (err) {
-      t.ifError(err)
+      t.assert.ifError(err)
     },
     [kResume] () {},
     [kHTTP2Options]: {
@@ -331,29 +326,27 @@ test('Should complete only once when both end and a late close fire', async (t) 
       onCompleteCalls++
     },
     onResponseError (_controller, err) {
-      t.ifError(err)
+      t.assert.ifError(err)
     }
   })
 
   client[kQueue].push(request)
 
-  t.ok(context.write(request))
+  t.assert.ok(context.write(request))
 
   stream.emit('response', { ':status': 200 })
   stream.emit('end')
-  t.strictEqual(onCompleteCalls, 1)
+  t.assert.strictEqual(onCompleteCalls, 1)
 
   // A late 'close' must not complete the request a second time.
-  t.doesNotThrow(() => {
+  t.assert.doesNotThrow(() => {
     stream.emit('close')
   })
-  t.strictEqual(onCompleteCalls, 1)
-
-  await t.completed
+  t.assert.strictEqual(onCompleteCalls, 1)
 })
 
 test('Should remove request-owned http2 stream listeners after completion', async (t) => {
-  t = tspl(t, { plan: 7 })
+  t.plan(7, { wait: true })
 
   const http2 = require('node:http2')
   const originalConnect = http2.connect
@@ -383,7 +376,7 @@ test('Should remove request-owned http2 stream listeners after completion', asyn
     [kRunning]: 1,
     [kPingInterval]: 0,
     [kOnError] (err) {
-      t.ifError(err)
+      t.assert.ifError(err)
     },
     [kHTTP2Options]: {
       pingInterval: 60e3,
@@ -410,16 +403,16 @@ test('Should remove request-owned http2 stream listeners after completion', asyn
     onResponseData () {},
     onResponseEnd () {},
     onResponseError (_controller, err) {
-      t.ifError(err)
+      t.assert.ifError(err)
     }
   })
 
   client[kQueue].push(request)
 
-  t.ok(context.write(request))
-  t.equal(stream.listenerCount('aborted'), 1)
-  t.equal(stream.listenerCount('timeout'), 1)
-  t.equal(stream.listenerCount('trailers'), 1)
+  t.assert.ok(context.write(request))
+  t.assert.equal(stream.listenerCount('aborted'), 1)
+  t.assert.equal(stream.listenerCount('timeout'), 1)
+  t.assert.equal(stream.listenerCount('trailers'), 1)
 
   stream.emit('response', { ':status': 200 })
   stream.emit('end')
@@ -428,15 +421,13 @@ test('Should remove request-owned http2 stream listeners after completion', asyn
   // onRequestStreamClose, which fires on the 'close' event.
   stream.emit('close')
 
-  t.equal(stream.listenerCount('aborted'), 0)
-  t.equal(stream.listenerCount('timeout'), 0)
-  t.equal(stream.listenerCount('trailers'), 0)
-
-  await t.completed
+  t.assert.equal(stream.listenerCount('aborted'), 0)
+  t.assert.equal(stream.listenerCount('timeout'), 0)
+  t.assert.equal(stream.listenerCount('trailers'), 0)
 })
 
 test('Should finalize an already-aborted request when its stream closes', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const http2 = require('node:http2')
   const originalConnect = http2.connect
@@ -466,7 +457,7 @@ test('Should finalize an already-aborted request when its stream closes', async 
     [kRunning]: 1,
     [kPingInterval]: 0,
     [kOnError] (err) {
-      t.ifError(err)
+      t.assert.ifError(err)
     },
     [kResume] () {},
     [kHTTP2Options]: {
@@ -497,19 +488,17 @@ test('Should finalize an already-aborted request when its stream closes', async 
       onCompleteCalls++
     },
     onResponseError (_controller, err) {
-      t.strictEqual(err, expectedError)
+      t.assert.strictEqual(err, expectedError)
     }
   })
 
   client[kQueue].push(request)
   client[kPendingIdx] = 1
 
-  t.ok(context.write(request))
+  t.assert.ok(context.write(request))
   request.onResponseError(expectedError)
   stream.emit('close')
 
-  t.strictEqual(onCompleteCalls, 0)
-  t.strictEqual(client[kQueue][0], null)
-
-  await t.completed
+  t.assert.strictEqual(onCompleteCalls, 0)
+  t.assert.strictEqual(client[kQueue][0], null)
 })

@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { EventEmitter } = require('node:events')
 const connectH2 = require('../lib/dispatcher/client-h2')
@@ -12,7 +11,7 @@ const {
 } = require('../lib/core/symbols')
 
 test('Should plumb initialWindowSize and connectionWindowSize into the HTTP/2 session creation path', async (t) => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6, { wait: true })
 
   const http2 = require('node:http2')
   const originalConnect = http2.connect
@@ -82,13 +81,13 @@ test('Should plumb initialWindowSize and connectionWindowSize into the HTTP/2 se
 
   connectH2(client, socket)
 
-  t.ok(seenConnectOptions && seenConnectOptions.settings)
-  t.strictEqual(seenConnectOptions.settings.enablePush, false)
-  t.strictEqual(
+  t.assert.ok(seenConnectOptions && seenConnectOptions.settings)
+  t.assert.strictEqual(seenConnectOptions.settings.enablePush, false)
+  t.assert.strictEqual(
     seenConnectOptions.settings.initialWindowSize,
     initialWindowSize
   )
-  t.strictEqual(client[kHTTP2Session], fakeSession)
+  t.assert.strictEqual(client[kHTTP2Session], fakeSession)
 
   // Emit 'connect' event
   process.nextTick(() => {
@@ -97,8 +96,6 @@ test('Should plumb initialWindowSize and connectionWindowSize into the HTTP/2 se
 
   await new Promise((resolve) => process.nextTick(resolve))
 
-  t.strictEqual(setLocalWindowSizeCalls.length, 1)
-  t.strictEqual(setLocalWindowSizeCalls[0], connectionWindowSize)
-
-  await t.completed
+  t.assert.strictEqual(setLocalWindowSizeCalls.length, 1)
+  t.assert.strictEqual(setLocalWindowSizeCalls[0], connectionWindowSize)
 })
