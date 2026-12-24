@@ -49,6 +49,8 @@ changes:
     {Client}; otherwise it creates a {Pool}. **Default:** `(origin, opts) => new Pool(origin, opts)`.
     * `origin` {URL|string} The origin to create a dispatcher for.
     * `opts` {Object} The resolved options for the new dispatcher.
+    * `dispatchOpts` {DispatchOptions} The dispatch options for the request that
+      caused the dispatcher to be created. The factory must not mutate this object.
     * Returns: {Dispatcher}
   * `maxOrigins` {number} Limits the total number of distinct origins that may
     receive requests at the same time. A {MaxOriginsReachedError} is thrown when
