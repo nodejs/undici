@@ -69,4 +69,40 @@ describe('parseMetadata', () => {
       { alg: 'sha512', val: hash512 }
     ])
   })
+
+  test('should ignore unknown algorithms sharing a valid algorithm prefix', { skip }, (t) => {
+    const metadata = `sha512_256-${hash512} SHA512_256-${hash512} sha3840-${hash384} sha256v2-${hash256} sha256-${hash256}`
+    const result = parseMetadata(metadata)
+
+    t.assert.deepEqual(result, [
+      { alg: 'sha256', val: hash256 }
+    ])
+  })
+
+  test('should ignore expressions without a hyphen delimiter after the algorithm', { skip }, (t) => {
+    const base64UrlHash256 = 'wFNeS-K3n_2TKRMFQ2v4iTFOSj-uwF7P_Lt98xrZ5Ro'
+    const metadata = `sha256_${hash256} sha256X${base64UrlHash256} sha256:${hash256} sha256foo sha512bar`
+    const result = parseMetadata(metadata)
+
+    t.assert.deepEqual(result, [])
+  })
+
+  test('should preserve hyphens inside base64url digests', { skip }, (t) => {
+    const base64UrlHash256 = 'wFNeS-K3n_2TKRMFQ2v4iTFOSj-uwF7P_Lt98xrZ5Ro'
+    const result = parseMetadata(`sha256-${base64UrlHash256} sha256--`)
+
+    t.assert.deepEqual(result, [
+      { alg: 'sha256', val: base64UrlHash256 },
+      { alg: 'sha256', val: '-' }
+    ])
+  })
+
+  test('should handle valid algorithm tokens with empty digests', { skip }, (t) => {
+    const result = parseMetadata('sha256- sha256')
+
+    t.assert.deepEqual(result, [
+      { alg: 'sha256', val: '' },
+      { alg: 'sha256', val: '' }
+    ])
+  })
 })
