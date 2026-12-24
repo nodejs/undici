@@ -698,3 +698,33 @@ test('Should abort if content length grater than max size (dispatch opts)', { sk
 
   await t.completed
 })
+
+test('Should not apply maxSize to the content-length of a response without a body', { skip }, async t => {
+  t = tspl(t, { plan: 4 })
+
+  const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
+    res.writeHead(req.url === '/304' ? 304 : 200, { 'Content-Length': 4096 })
+    res.end()
+  })
+
+  server.listen(0)
+  await once(server, 'listening')
+
+  const client = new Client(
+    `http://localhost:${server.address().port}`
+  ).compose(dump({ maxSize: 1024 }))
+
+  after(async () => {
+    await client.close()
+
+    server.close()
+    await once(server, 'close')
+  })
+
+  for (const [method, path, statusCode] of [['HEAD', '/', 200], ['GET', '/304', 304]]) {
+    const response = await client.request({ method, path })
+
+    t.equal(response.statusCode, statusCode)
+    t.equal(await response.body.text(), '')
+  }
+})
