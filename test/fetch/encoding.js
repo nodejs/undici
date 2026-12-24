@@ -4,9 +4,27 @@ const { once } = require('node:events')
 const { createServer } = require('node:http')
 const { createServer: createSecureServer } = require('node:https')
 const { createServer: createNetServer } = require('node:net')
+const { gzipSync } = require('node:zlib')
 const { test, before, after, describe } = require('node:test')
 const pem = require('@metcoder95/https-pem')
 const { fetch, Client } = require('../..')
+
+describe('empty content-encoding list elements', () => {
+  for (const encoding of ['gzip', 'gzip, ', ', gzip', 'gzip,,']) {
+    test(`fetch decodes ${JSON.stringify(encoding)}`, async (t) => {
+      const body = 'decoded response'
+      const server = createServer((req, res) => {
+        res.writeHead(200, { 'Content-Encoding': encoding })
+        res.end(gzipSync(body))
+      }).listen(0, '127.0.0.1')
+      t.after(() => server.close())
+      await once(server, 'listening')
+
+      const response = await fetch(`http://127.0.0.1:${server.address().port}`)
+      t.assert.strictEqual(await response.text(), body)
+    })
+  }
+})
 
 describe('content-encoding handling', () => {
   const gzipDeflateText = Buffer.from('H4sIAAAAAAAAA6uY89nj7MmT1wM5zuuf8gxkYZCfx5IFACQ8u/wVAAAA', 'base64')
