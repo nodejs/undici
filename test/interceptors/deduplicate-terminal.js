@@ -1,7 +1,10 @@
 'use strict'
 
 const { test } = require('node:test')
+const v8 = require('node:v8')
+const vm = require('node:vm')
 const DeduplicationHandler = require('../../lib/handler/deduplication-handler')
+const RetryHandler = require('../../lib/handler/retry-handler')
 const deduplicate = require('../../lib/interceptor/deduplicate')
 
 for (const errorCallbackThrows of [false, true]) {
@@ -11,7 +14,9 @@ for (const errorCallbackThrows of [false, true]) {
     const callbackError = new Error('error callback failed')
     const controller = { aborted: false }
     const trailers = { checksum: 'value' }
+    let primaryController
     const handler = new DeduplicationHandler({
+      onRequestStart (controller) { primaryController = controller },
       onResponseEnd (receivedController, receivedTrailers) {
         events.push(['primary end', receivedController, receivedTrailers])
         throw endError
@@ -58,8 +63,8 @@ for (const errorCallbackThrows of [false, true]) {
     t.assert.strictEqual(handler.addWaitingHandler({}), false)
     t.assert.deepStrictEqual(events, [
       ['cleanup'],
-      ['primary end', controller, trailers],
-      ['primary error', controller, endError],
+      ['primary end', primaryController, trailers],
+      ['primary error', primaryController, endError],
       ['waiting end', waitingController, trailers],
       ['waiting error', waitingController, endError, false],
       ['other end', trailers]
@@ -227,3 +232,139 @@ for (const terminalEvent of ['end', 'error', 'completion failure']) {
     dispatched[2].onResponseEnd({}, {})
   })
 }
+
+test('detaching the primary does not resume a pause owned by another interceptor', async t => {
+  let primary
+  let resumes = 0
+  const transport = {
+    paused: true,
+    resume () { resumes++; this.paused = false },
+    abort () {}
+  }
+  const handler = new DeduplicationHandler({ onRequestStart (controller) { primary = controller } }, () => {})
+  handler.addWaitingHandler({})
+  handler.onRequestStart(transport, null)
+  primary.abort(new Error('detached'))
+  await new Promise(resolve => queueMicrotask(resolve))
+  t.assert.strictEqual(resumes, 0)
+  t.assert.strictEqual(transport.paused, true)
+})
+
+test('primary detachment resumes only its own pause on the same controller', async t => {
+  let primary
+  let resumes = 0
+  const transport = {
+    paused: false,
+    pause () { this.paused = true },
+    resume () { resumes++; this.paused = false },
+    abort () {}
+  }
+  const handler = new DeduplicationHandler({ onRequestStart (controller) { primary = controller } }, () => {})
+  handler.addWaitingHandler({})
+  handler.onRequestStart(transport, null)
+  primary.pause()
+  primary.abort(new Error('detached'))
+  await new Promise(resolve => queueMicrotask(resolve))
+  t.assert.strictEqual(resumes, 1)
+})
+
+test('primary detachment does not resume a replacement controller', async t => {
+  let primary
+  let replacementResumes = 0
+  const original = { paused: false, pause () { this.paused = true }, resume () {}, abort () {} }
+  const replacement = { paused: true, resume () { replacementResumes++ }, abort () {} }
+  const handler = new DeduplicationHandler({ onRequestStart (controller) { primary = controller } }, () => {})
+  handler.addWaitingHandler({})
+  handler.onRequestStart(original, null)
+  primary.pause()
+  handler.onRequestStart(replacement, null)
+  primary.abort(new Error('detached'))
+  await new Promise(resolve => queueMicrotask(resolve))
+  t.assert.strictEqual(replacementResumes, 0)
+})
+
+test('retry proxy releases a primary pause after retargeting', async t => {
+  let primary
+  const makeTransport = () => ({
+    paused: false,
+    pause () { this.paused = true },
+    resume () { this.paused = false },
+    abort () {}
+  })
+  const first = makeTransport()
+  const second = makeTransport()
+  const handler = new DeduplicationHandler({ onRequestStart (controller) { primary = controller } }, () => {})
+  handler.addWaitingHandler({})
+  const retry = new RetryHandler({ method: 'GET' }, { dispatch () {}, handler })
+  retry.onRequestStart(first, {})
+  primary.pause()
+  t.assert.strictEqual(first.paused, true)
+  // Once headers have been delivered, a retry retargets the same proxy without
+  // forwarding another onRequestStart to the downstream handler.
+  retry.headersSent = true
+  retry.onRequestStart(second, {})
+  t.assert.strictEqual(second.paused, true)
+  primary.abort(new Error('detached'))
+  await new Promise(resolve => queueMicrotask(resolve))
+  t.assert.strictEqual(second.paused, false)
+})
+
+test('primary pause during a retry hold does not carry over to the next attempt', async t => {
+  let primary
+  const makeTransport = () => ({
+    paused: false,
+    pause () { this.paused = true },
+    resume () { this.paused = false },
+    abort () {}
+  })
+  const first = makeTransport()
+  const second = makeTransport()
+  const handler = new DeduplicationHandler({ onRequestStart (controller) { primary = controller } }, () => {})
+  handler.addWaitingHandler({})
+  const retry = new RetryHandler({ method: 'GET' }, { dispatch () {}, handler })
+  retry.onRequestStart(first, {})
+  // The retry policy holds the transport while it decides.
+  first.pause()
+  primary.pause()
+  primary.abort(new Error('detached'))
+  await new Promise(resolve => queueMicrotask(resolve))
+  retry.headersSent = true
+  retry.onRequestStart(second, {})
+  t.assert.strictEqual(second.paused, false)
+})
+
+for (const joined of ['before', 'after']) {
+  test(`a waiter that ends and then throws gets one terminal callback when it joins ${joined} the request starts`, t => {
+    const events = []
+    const handler = new DeduplicationHandler({}, () => {})
+    const waiter = {
+      onRequestStart () {
+        handler.onResponseStart({}, 200, {}, 'OK')
+        handler.onResponseEnd({}, {})
+        throw new Error('waiter failed')
+      },
+      onResponseEnd () { events.push('end') },
+      onResponseError () { events.push('error') }
+    }
+    if (joined === 'before') handler.addWaitingHandler(waiter)
+    handler.onRequestStart({ abort () {} }, {})
+    if (joined === 'after') handler.addWaitingHandler(waiter)
+    t.assert.deepStrictEqual(events, ['end'])
+  })
+}
+
+test('releases a waiter that aborts while the request is queued', async t => {
+  v8.setFlagsFromString('--expose-gc')
+  const gc = vm.runInNewContext('gc')
+  const handler = new DeduplicationHandler({}, () => {})
+  const ref = (() => {
+    let cancel
+    const waiter = {}
+    handler.addWaitingHandler(waiter, abort => { cancel = abort })
+    cancel(new Error('cancelled'))
+    return new WeakRef(waiter)
+  })()
+  await new Promise(resolve => setImmediate(resolve))
+  gc()
+  t.assert.strictEqual(ref.deref(), undefined)
+})
