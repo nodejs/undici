@@ -171,3 +171,37 @@ test('does not re-send a consumed ReadableStream request body as empty', async t
 
   assert.deepStrictEqual(received, [payload])
 })
+
+test('forwards close and destroy arguments to the wrapped dispatcher', async t => {
+  const server = createServer({ joinDuplicateHeaders: true }, () => {
+    // Never respond, so the request stays pending until destroy().
+  })
+  server.listen(0)
+  await once(server, 'listening')
+
+  t.after(() => {
+    server.closeAllConnections()
+    server.close()
+  })
+
+  const origin = `http://localhost:${server.address().port}`
+
+  const closingClient = new Client(origin)
+  let closeCallbackCalled = false
+  new RetryAgent(closingClient).close(() => { closeCallbackCalled = true })
+  await closingClient.close()
+  assert.strictEqual(closeCallbackCalled, true)
+
+  const client = new Client(origin)
+  const agent = new RetryAgent(client)
+  // POST is not retried by default, so the destroy reason reaches the caller.
+  const pending = agent.request({ method: 'POST', path: '/', body: 'hello' })
+  await once(server, 'request')
+
+  const reason = new Error('custom reason')
+  let destroyCallbackCalled = false
+  agent.destroy(reason, () => { destroyCallbackCalled = true })
+  await client.destroy()
+  assert.strictEqual(destroyCallbackCalled, true)
+  await assert.rejects(pending, reason)
+})
