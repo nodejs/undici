@@ -79,6 +79,7 @@ async function startServer (t, { h2 = false, delayFirst = null } = {}) {
   return {
     origin: `https://localhost:${front.address().port}`,
     accepted: () => accepted,
+    firstAccepted,
     // Resolves once the client closed the first connection.
     firstClosed: async () => {
       const socket = await firstAccepted
@@ -106,7 +107,7 @@ for (const h2 of [false, true]) {
 
       const ac = new AbortController()
       const first = pool.request({ path: '/', method: 'GET', signal: ac.signal })
-      await new Promise(resolve => setTimeout(resolve, 50))
+      await settlesWithin(server.firstAccepted)
       ac.abort()
       await assert.rejects(settlesWithin(first), { name: 'AbortError' })
 
@@ -136,7 +137,7 @@ test('a cancelled connection attempt is published as a connect error', async (t)
 
   const ac = new AbortController()
   const request = client.request({ path: '/', method: 'GET', signal: ac.signal })
-  await new Promise(resolve => setTimeout(resolve, 50))
+  await settlesWithin(server.firstAccepted)
   ac.abort()
   await assert.rejects(settlesWithin(request), { name: 'AbortError' })
   await settlesWithin(server.firstClosed())
@@ -216,7 +217,7 @@ test('a connection attempt from a custom connector that returns its socket is de
 
   const ac = new AbortController()
   const request = client.request({ path: '/', method: 'GET', signal: ac.signal })
-  await new Promise(resolve => setTimeout(resolve, 50))
+  await settlesWithin(server.firstAccepted)
   ac.abort()
   await assert.rejects(settlesWithin(request), { name: 'AbortError' })
   await settlesWithin(server.firstClosed())
