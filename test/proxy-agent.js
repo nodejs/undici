@@ -1795,3 +1795,12 @@ function buildH2CapableSSLProxy () {
     server.listen(0, () => resolve(server))
   })
 }
+
+test('ProxyAgent omits the SNI for an IP-literal HTTPS proxy', async (t) => {
+  const dispatcher = new ProxyAgent('https://127.0.0.1:9')
+  t.after(() => dispatcher.destroy())
+  await t.assert.rejects(request('http://example.test/', { dispatcher }), (err) => {
+    t.assert.notStrictEqual(err.code, 'ERR_INVALID_ARG_VALUE')
+    return true
+  })
+})
