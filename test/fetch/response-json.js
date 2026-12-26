@@ -96,3 +96,40 @@ test('invalid init', (t) => {
     Response.json(null, 3)
   }, TypeError)
 })
+
+test('Response.json encodes UTF-8 and Response#json decodes 0-chunk, 1-chunk, and multi-chunk streams', async (t) => {
+  const payload = { text: 'caf\u00e9 \ud83d\ude00 \u4e2d\u6587', n: 42 }
+  const res = Response.json(payload)
+  t.assert.deepStrictEqual(await res.json(), payload)
+
+  const encoded = Buffer.from(JSON.stringify(payload), 'utf8')
+
+  // Single Uint8Array chunk preceded by an empty chunk
+  const singleChunkStream = new ReadableStream({
+    start (controller) {
+      controller.enqueue(new Uint8Array(0))
+      controller.enqueue(new Uint8Array(encoded.buffer, encoded.byteOffset, encoded.byteLength))
+      controller.close()
+    }
+  })
+  t.assert.deepStrictEqual(await new Response(singleChunkStream).json(), payload)
+
+  // Multi-chunk stream split mid-character
+  const multiChunkStream = new ReadableStream({
+    start (controller) {
+      controller.enqueue(encoded.subarray(0, 12))
+      controller.enqueue(new Uint8Array(0))
+      controller.enqueue(encoded.subarray(12))
+      controller.close()
+    }
+  })
+  t.assert.deepStrictEqual(await new Response(multiChunkStream).json(), payload)
+
+  // Empty 0-chunk stream
+  const emptyStream = new ReadableStream({
+    start (controller) {
+      controller.close()
+    }
+  })
+  t.assert.strictEqual(await new Response(emptyStream).text(), '')
+})

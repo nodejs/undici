@@ -5,6 +5,7 @@ const { once } = require('node:events')
 const { createServer } = require('node:http')
 const { setTimeout: sleep } = require('node:timers/promises')
 const { Cache } = require('../../lib/web/cache/cache')
+const { getResponseState } = require('../../lib/web/fetch/response')
 const { caches, Request, Response } = require('../../')
 const { closeServerAsPromise } = require('../utils/node-http')
 
@@ -291,4 +292,32 @@ test('failed cache.addAll rollback restores entries after fragment and Vary dupl
     await caches.match(new Request(varyUrl, { headers: { 'accept-language': 'de' } }), { cacheName }),
     undefined
   )
+})
+
+test('cache.put copies single-chunk stream bytes into body.source so mutating the source chunk does not corrupt it', async (t) => {
+  const cacheName = 'test-single-chunk-isolation'
+  const cache = await caches.open(cacheName)
+  t.after(async () => {
+    await caches.delete(cacheName)
+  })
+
+  const chunk = new Uint8Array(Buffer.from('immutable-payload'))
+  const stream = new ReadableStream({
+    start (controller) {
+      controller.enqueue(chunk)
+      controller.close()
+    }
+  })
+
+  const url = 'https://example.com/single-chunk'
+  await cache.put(url, new Response(stream))
+
+  // Mutate the original enqueued Uint8Array after caching.
+  chunk.fill(0x58)
+
+  const cached = await cache.match(url)
+  t.assert.ok(cached)
+  const { source } = getResponseState(cached).body
+  t.assert.notStrictEqual(source.buffer, chunk.buffer)
+  t.assert.strictEqual(source.toString('utf8'), 'immutable-payload')
 })

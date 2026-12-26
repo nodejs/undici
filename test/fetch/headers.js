@@ -1,7 +1,7 @@
 'use strict'
 
 const { test } = require('node:test')
-const { Headers, fill, setHeadersGuard } = require('../../lib/web/fetch/headers')
+const { Headers, fill, setHeadersGuard, getHeadersList } = require('../../lib/web/fetch/headers')
 const { once } = require('node:events')
 const { fetch } = require('../..')
 const { createServer } = require('node:http')
@@ -777,4 +777,141 @@ test('Invalid key/value records passed to constructor (issue #3829)', (t) => {
     () => new Headers({ 'x-fake-header': Symbol('why is this here?') }),
     new TypeError('Headers constructor: init["x-fake-header"] is a symbol, which cannot be converted to a ByteString.')
   )
+})
+
+test('Headers.set and Headers.append preserve WebIDL ByteString conversion order', (t) => {
+  for (const method of ['set', 'append']) {
+    const h = new Headers()
+
+    // Non-ByteString name throws before value.toString() is invoked.
+    let valueEvaluated = false
+    t.assert.throws(() => {
+      h[method]('bad\u0100name', {
+        toString () {
+          valueEvaluated = true
+          return 'ok'
+        }
+      })
+    }, /ByteString/)
+    t.assert.strictEqual(valueEvaluated, false)
+
+    // Invalid HTTP token name (valid ByteString) still converts value as ByteString first.
+    t.assert.throws(() => {
+      h[method]('bad name', 'val\u0100ue')
+    }, /ByteString/)
+
+    t.assert.throws(() => {
+      h[method]('bad name', Symbol('sym'))
+    }, /ByteString/)
+
+    // Non-string name/value objects are converted properly.
+    h[method]({ toString: () => 'Content-Type' }, { toString: () => '  text/plain  ' })
+    t.assert.strictEqual(h.get('content-type'), 'text/plain')
+  }
+})
+
+test('HeadersList preserves original header casing lazily across append, set, delete, clear, and clone', (t) => {
+  const h = new Headers()
+  h.append('Content-Type', 'text/plain')
+  h.append('content-type', 'charset=utf-8')
+  h.set('x-lower', '1')
+  h.set('X-Custom', 'a')
+
+  const list = getHeadersList(h)
+  t.assert.deepStrictEqual(list.entries, {
+    'Content-Type': 'text/plain, charset=utf-8',
+    'x-lower': '1',
+    'X-Custom': 'a'
+  })
+  t.assert.deepStrictEqual(list.entriesList, [
+    ['Content-Type', 'text/plain, charset=utf-8'],
+    ['x-lower', '1'],
+    ['X-Custom', 'a']
+  ])
+  t.assert.deepStrictEqual([...list.rawValues()], [
+    { name: 'Content-Type', value: 'text/plain, charset=utf-8' },
+    { name: 'x-lower', value: '1' },
+    { name: 'X-Custom', value: 'a' }
+  ])
+
+  // Setting with lowercase replaces stored original casing.
+  h.set('content-type', 'application/json')
+  t.assert.deepStrictEqual(list.entries, {
+    'content-type': 'application/json',
+    'x-lower': '1',
+    'X-Custom': 'a'
+  })
+
+  // Cloning copies originalNames independently.
+  const cloned = new Headers(h)
+  cloned.set('x-custom', 'b')
+  cloned.set('X-Lower', '2')
+  h.delete('X-Custom')
+
+  t.assert.deepStrictEqual(getHeadersList(h).entries, {
+    'content-type': 'application/json',
+    'x-lower': '1'
+  })
+  t.assert.deepStrictEqual(getHeadersList(cloned).entries, {
+    'content-type': 'application/json',
+    'X-Lower': '2',
+    'x-custom': 'b'
+  })
+
+  getHeadersList(cloned).clear()
+  t.assert.deepStrictEqual(getHeadersList(cloned).entries, {})
+})
+
+test('new Headers(existing) respects overridden Symbol.iterator and Proxy traps', (t) => {
+  const source = new Headers([['Content-Type', 'text/plain'], ['Set-Cookie', 'a=1'], ['Set-Cookie', 'b=2']])
+
+  // Fast path clone preserves values, casing, and cookies independently.
+  const fastClone = new Headers(source)
+  fastClone.append('Set-Cookie', 'c=3')
+  t.assert.deepStrictEqual(source.getSetCookie(), ['a=1', 'b=2'])
+  t.assert.deepStrictEqual(fastClone.getSetCookie(), ['a=1', 'b=2', 'c=3'])
+  t.assert.deepStrictEqual(getHeadersList(fastClone).entriesList, [
+    ['Content-Type', 'text/plain'],
+    ['Set-Cookie', 'a=1'],
+    ['Set-Cookie', 'b=2'],
+    ['Set-Cookie', 'c=3']
+  ])
+
+  // Overridden Symbol.iterator on a Headers instance must be honored.
+  const customIter = new Headers([['x-a', '1']])
+  customIter[Symbol.iterator] = function * () {
+    yield ['x-override', '42']
+  }
+  const fromCustom = new Headers(customIter)
+  t.assert.strictEqual(fromCustom.get('x-a'), null)
+  t.assert.strictEqual(fromCustom.get('x-override'), '42')
+
+  // Proxy wrapping a Headers instance must not bypass Proxy traps.
+  let trapHits = 0
+  const proxied = new Proxy(new Headers([['x-proxied', '1']]), {
+    get (target, prop, receiver) {
+      trapHits++
+      const val = Reflect.get(target, prop, target)
+      return typeof val === 'function' ? val.bind(target) : val
+    }
+  })
+  const fromProxy = new Headers(proxied)
+  t.assert.ok(trapHits > 0)
+  t.assert.strictEqual(fromProxy.get('x-proxied'), '1')
+})
+
+test('Headers get, has, and delete handle ByteString errors, invalid names, and well-known/custom casing', (t) => {
+  const h = new Headers([['Content-Type', 'application/json'], ['X-Custom-Id', 'abc']])
+
+  for (const method of ['get', 'has', 'delete']) {
+    t.assert.throws(() => h[method]('bad\u0100name'), /ByteString/)
+    t.assert.throws(() => h[method]('bad name'), TypeError)
+    t.assert.throws(() => h[method](''), TypeError)
+  }
+
+  t.assert.strictEqual(h.get({ toString: () => 'Content-Type' }), 'application/json')
+  t.assert.strictEqual(h.has({ toString: () => 'x-custom-id' }), true)
+  t.assert.strictEqual(h.get('X-CUSTOM-ID'), 'abc')
+  h.delete({ toString: () => 'X-Custom-Id' })
+  t.assert.strictEqual(h.has('x-custom-id'), false)
 })
