@@ -437,6 +437,18 @@ test('recordConverter', () => {
     () => anyConverter(null, 'prefix', 'argument'),
     new TypeError('prefix: argument ("Null") is not an Object.')
   )
+
+  const visibleSymbol = Symbol('visible')
+  const hiddenSymbol = Symbol('hidden')
+
+  const input = { visible: 'value', [visibleSymbol]: 'symbol-value' }
+  Object.defineProperty(input, 'hidden', { enumerable: false, value: 'hidden-value' })
+  Object.defineProperty(input, hiddenSymbol, { enumerable: false, value: 'hidden-value' })
+
+  const expected = { visible: 'value', [visibleSymbol]: 'symbol-value' }
+
+  assert.deepStrictEqual(anyConverter(input, 'prefix', 'argument'), expected)
+  assert.deepStrictEqual(anyConverter(new Proxy(input, {}), 'prefix', 'argument'), expected)
 })
 
 test('webidl.converters.boolean', () => {
