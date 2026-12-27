@@ -200,6 +200,6 @@ client.dispatch(dispatchOptions, handler)
 ```
 
 [`Dispatcher`]: Dispatcher.md#class-dispatcher
-[`DispatchHandler`]: Dispatcher.md#parameter-dispatchhandler
+[`DispatchHandler`]: Dispatcher.md#dispatcherdispatchoptions-handler
 [`RetryAgent`]: RetryAgent.md#class-retryagent
 [`dispatcher.dispatch()`]: Dispatcher.md#dispatcherdispatchoptions-handler

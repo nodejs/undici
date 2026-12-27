@@ -274,6 +274,6 @@ The ordered list of URLs visited while following redirects. It is used to enforc
 [`Agent`]: Agent.md#class-agent
 [`Client`]: Client.md#class-client
 [`Dispatcher`]: Dispatcher.md#class-dispatcher
-[`DispatchHandler`]: Dispatcher.md#parameter-dispatchhandler
+[`DispatchHandler`]: Dispatcher.md#dispatcherdispatchoptions-handler
 [`InvalidArgumentError`]: Errors.md#class-invalidargumenterror
 [`Pool`]: Pool.md#class-pool
