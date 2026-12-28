@@ -2,7 +2,7 @@
 
 const { tspl } = require('@matteo.collina/tspl')
 const { test, describe } = require('node:test')
-const { Readable } = require('../lib/api/readable')
+const { Readable, chunksDecode } = require('../lib/api/readable')
 const { RequestAbortedError } = require('../lib/core/errors')
 
 describe('Readable', () => {
@@ -500,5 +500,69 @@ describe('Readable', () => {
 
     const emitted = await new Promise(resolve => r.on('error', resolve))
     t.strictEqual(emitted, boom)
+  })
+
+  test('multi-chunk .text() and .json() across UTF-8 and BOM boundaries', async function (t) {
+    t = tspl(t, { plan: 4 })
+
+    const makeReadable = (chunks) => {
+      const r = new Readable({ resume () {}, abort () {} })
+      for (const c of chunks) r.push(c)
+      process.nextTick(() => r.push(null))
+      return r
+    }
+
+    const utf8 = 'hello café 傳 🚀 world'
+    const utf8Buf = Buffer.from(utf8, 'utf8')
+    const split1 = Array.from({ length: utf8Buf.length }, (_, i) => utf8Buf.subarray(i, i + 1))
+    t.strictEqual(await makeReadable(split1).text(), utf8)
+
+    const bomChunks = [Buffer.from([0xef]), Buffer.from([0xbb]), Buffer.from([0xbf]), utf8Buf]
+    t.strictEqual(await makeReadable(bomChunks).text(), utf8)
+
+    const payload = { ok: true, utf8, items: [1, 2, 3] }
+    const jsonBuf = Buffer.from(JSON.stringify(payload), 'utf8')
+    t.deepStrictEqual(
+      await makeReadable([jsonBuf.subarray(0, 7), jsonBuf.subarray(7, 19), jsonBuf.subarray(19)]).json(),
+      payload
+    )
+    t.deepStrictEqual(
+      await makeReadable([Buffer.from([0xef]), Buffer.from([0xbb]), Buffer.from([0xbf]), jsonBuf]).json(),
+      payload
+    )
+  })
+})
+
+describe('chunksDecode', () => {
+  test('matches flat Buffer.concat across BOM, UTF-8, invalid bytes, and non-utf8', function (t) {
+    const cases = [
+      [Buffer.from('hello '), Buffer.from('world')],
+      [Buffer.from([0xef, 0xbb, 0xbf, 0x61]), Buffer.from('bc')],
+      [Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('hello')],
+      [Buffer.from([0xef]), Buffer.from([0xbb]), Buffer.from([0xbf])],
+      [Buffer.from([0xef, 0xbb]), Buffer.from([0xbf, 0x61])],
+      [Buffer.alloc(0), Buffer.from([0xef]), Buffer.alloc(0), Buffer.from([0xbb]), Buffer.from([0xbf]), Buffer.from('ok')],
+      [Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from([0xef, 0xbb, 0xbf, 0x61])],
+      [Buffer.from([0xef, 0x41]), Buffer.from([0xef, 0xbb, 0xbf])],
+      [Buffer.from([0xef]), Buffer.from([0x41]), Buffer.from([0xef, 0xbb, 0xbf])],
+      [Buffer.from([0xef, 0xbb]), Buffer.from([0x41]), Buffer.from([0xef, 0xbb, 0xbf])],
+      [Buffer.from([0xef, 0x80]), Buffer.from([0xbf]), Buffer.from([0xef, 0xbb, 0xbf])],
+      [Buffer.from([0xef]), Buffer.from([0xbb])],
+      [Buffer.from('hello '), Buffer.from('café')],
+      [Buffer.from([0xef, 0xbb, 0xbf, 0xf0, 0x9f]), Buffer.from([0x98, 0x80])],
+      [Buffer.from([0xed, 0xa0]), Buffer.from([0x80]), Buffer.from('x')],
+      [Buffer.from([0xe2, 0x82]), Buffer.from([0xac]), Buffer.from([0xf0, 0x9f]), Buffer.from([0x41])]
+    ]
+
+    t = tspl(t, { plan: cases.length + 3 })
+
+    for (const chunks of cases) {
+      const len = chunks.reduce((sum, c) => sum + c.length, 0)
+      t.strictEqual(chunksDecode(chunks, len, 'utf8', false), chunksDecode(chunks, len, 'utf8', true))
+    }
+
+    t.strictEqual(chunksDecode([], 0), '')
+    t.strictEqual(chunksDecode([Buffer.from('ab'), Buffer.from('cd')], 4, 'hex'), '61626364')
+    t.strictEqual(chunksDecode([Buffer.from('ab'), Buffer.from('cd')], 4, 'base64'), 'YWJjZA==')
   })
 })
