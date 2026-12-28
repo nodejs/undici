@@ -277,4 +277,26 @@ describe('EventSourceStream - parseLine', () => {
     t.assert.strictEqual(event.event, undefined)
     t.assert.strictEqual(event.retry, undefined)
   })
+
+  test('Should parse direct slices without reading past end', (t) => {
+    const stream = new EventSourceStream({
+      eventSourceSettings: {
+        ...defaultEventSourceSettings
+      }
+    })
+
+    const buf = Buffer.from('xxdata: hello\nid: abc\nevent: custom\nretry: 2500abc\ndata: extra', 'utf8')
+    const event = {}
+
+    stream.parseLine(buf, event, 2, 13) // 'data: hello'
+    stream.parseLine(buf, event, 14, 21) // 'id: abc'
+    stream.parseLine(buf, event, 22, 35) // 'event: custom'
+    stream.parseLine(buf, event, 36, 47) // 'retry: 2500' (followed by 'abc' in buf)
+    stream.parseLine(buf, event, 51, 56) // 'data:' (followed by ' extra' in buf)
+
+    t.assert.strictEqual(event.data, 'hello\n')
+    t.assert.strictEqual(event.id, 'abc')
+    t.assert.strictEqual(event.event, 'custom')
+    t.assert.strictEqual(event.retry, '2500')
+  })
 })

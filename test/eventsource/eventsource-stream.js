@@ -529,4 +529,98 @@ describe('EventSourceStream', () => {
     }
     stream.write(content)
   })
+
+  test('handles CRLF split across chunks with >= 16B prefix', async (t) => {
+    const stream = new EventSourceStream()
+    const messages = []
+    stream.on('data', message => messages.push(message))
+
+    stream.write(Buffer.from('data: 0123456789abcdef\r'))
+    stream.write(Buffer.from('\ndata: second-line-0123456789\r\n\r'))
+    stream.write(Buffer.from('\ndata: next-event-0123456789\r\n\r\n'))
+    stream.end()
+    await once(stream, 'end')
+
+    t.assert.strictEqual(messages.length, 2)
+    t.assert.strictEqual(messages[0].options.data, '0123456789abcdef\nsecond-line-0123456789')
+    t.assert.strictEqual(messages[1].options.data, 'next-event-0123456789')
+  })
+
+  test('handles >4KB single-chunk data lines and comments', async (t) => {
+    const stream = new EventSourceStream()
+    const messages = []
+    stream.on('data', message => messages.push(message))
+
+    const payload1 = 'a'.repeat(8192)
+    const payload2 = 'b'.repeat(4097)
+    const comment = 'c'.repeat(4097)
+    stream.end(Buffer.from(`:${comment}\ndata: ${payload1}\ndata: ${payload2}\n\n`))
+    await once(stream, 'end')
+
+    t.assert.strictEqual(messages.length, 1)
+    t.assert.strictEqual(messages[0].options.data, `${payload1}\n${payload2}`)
+  })
+
+  test('enforces maxEventSize boundaries on >= 16B fast-path chunks', async (t) => {
+    await t.test('accepts single-chunk data line exactly at maxEventSize', async (t) => {
+      const stream = new EventSourceStream({ maxEventSize: 32 })
+      const messages = []
+      stream.on('data', message => messages.push(message))
+
+      const payload = 'x'.repeat(32)
+      stream.end(Buffer.from(`data: ${payload}\n\n`))
+      await once(stream, 'end')
+
+      t.assert.strictEqual(messages.length, 1)
+      t.assert.strictEqual(messages[0].options.data, payload)
+    })
+
+    await t.test('rejects single-chunk data line 1 byte over maxEventSize', async (t) => {
+      const stream = new EventSourceStream({ maxEventSize: 32 })
+      t.after(() => stream.destroy())
+
+      stream.write(Buffer.from(`data: ${'x'.repeat(33)}\n\n`))
+      const [error] = await once(stream, 'error')
+      t.assert.strictEqual(error.message, 'EventSource message size exceeded')
+    })
+
+    await t.test('rejects terminated single-chunk comment exceeding maxEventSize + 7', async (t) => {
+      const stream = new EventSourceStream({ maxEventSize: 16 })
+      t.after(() => stream.destroy())
+
+      stream.write(Buffer.from(`:${'x'.repeat(23)}\n`))
+      const [error] = await once(stream, 'error')
+      t.assert.strictEqual(error.message, 'EventSource message size exceeded')
+    })
+  })
+
+  test('validates >= 16B id field within slice bounds without leaking past EOL', async (t) => {
+    const stream = new EventSourceStream()
+    const messages = []
+    stream.on('data', message => messages.push(message))
+
+    const validId = '0123456789abcdef-valid'
+    stream.end(Buffer.from(
+      `id: ${validId}\ndata: has\x00nul\n\n` +
+      'id: 0123456789abcdef\x00invalid\ndata: second\n\n'
+    ))
+    await once(stream, 'end')
+
+    t.assert.strictEqual(messages.length, 2)
+    t.assert.strictEqual(messages[0].options.lastEventId, validId)
+    t.assert.strictEqual(messages[0].options.data, 'has\x00nul')
+    t.assert.strictEqual(messages[1].options.lastEventId, validId)
+    t.assert.strictEqual(messages[1].options.data, 'second')
+  })
+
+  test('supports overridden 2-arg parseLine on >= 16B chunks', (t) => {
+    const stream = new EventSourceStream()
+    const seen = []
+    stream.parseLine = function (line) {
+      seen.push(line.toString('utf8'))
+    }
+
+    stream.write(Buffer.from('data: 0123456789abcdef\nid: 42\n\n'))
+    t.assert.deepStrictEqual(seen, ['data: 0123456789abcdef', 'id: 42'])
+  })
 })
