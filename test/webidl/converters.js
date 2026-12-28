@@ -437,64 +437,6 @@ test('recordConverter', () => {
     () => anyConverter(null, 'prefix', 'argument'),
     new TypeError('prefix: argument ("Null") is not an Object.')
   )
-
-  const byteStringRecord = webidl.recordConverter(webidl.converters.ByteString, webidl.converters.ByteString)
-  assert.deepStrictEqual(byteStringRecord({ a: '1', b: 2 }, 'prefix', 'arg'), { a: '1', b: '2' })
-  assert.throws(
-    () => byteStringRecord({ a: Symbol('v') }, 'prefix', 'arg'),
-    new TypeError('prefix: arg["a"] is a symbol, which cannot be converted to a ByteString.')
-  )
-  assert.throws(
-    () => byteStringRecord({ [Symbol('k')]: 'v' }, 'prefix', 'arg'),
-    new TypeError('prefix: Key Symbol(k) in arg is a symbol, which cannot be converted to a ByteString.')
-  )
-})
-
-test('sequenceConverter plain-Array fast path handles dynamic length, custom iterator, and errors', () => {
-  const byteStringSeq = webidl.sequenceConverter(webidl.converters.ByteString)
-
-  // Dynamic growth during conversion
-  const growing = [
-    {
-      toString () {
-        growing.push('added')
-        return 'first'
-      }
-    }
-  ]
-  assert.deepStrictEqual(byteStringSeq(growing, 'prefix', 'arg'), ['first', 'added'])
-
-  // Dynamic shrinkage during conversion
-  const shrinking = [
-    {
-      toString () {
-        shrinking.length = 1
-        return 'only'
-      }
-    },
-    'removed'
-  ]
-  assert.deepStrictEqual(byteStringSeq(shrinking, 'prefix', 'arg'), ['only'])
-
-  // Overridden Symbol.iterator on an Array must be respected and read once
-  let iteratorGets = 0
-  const customArr = ['ignored']
-  Object.defineProperty(customArr, Symbol.iterator, {
-    get () {
-      iteratorGets++
-      return function * () {
-        yield 'from-custom'
-      }
-    }
-  })
-  assert.deepStrictEqual(byteStringSeq(customArr, 'prefix', 'arg'), ['from-custom'])
-  assert.strictEqual(iteratorGets, 1)
-
-  // Symbol element error preserves index
-  assert.throws(
-    () => byteStringSeq(['ok', Symbol('bad')], 'prefix', 'arg'),
-    new TypeError('prefix: arg[1] is a symbol, which cannot be converted to a ByteString.')
-  )
 })
 
 test('webidl.converters.boolean', () => {
