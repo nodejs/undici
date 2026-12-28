@@ -20,8 +20,9 @@ const hasIPv6 = (() => {
   )
 })()
 
-test('basic get', async (t) => {
-  t = tspl(t, { plan: 24 })
+test('basic get', async (context) => {
+  const t = tspl(context, { plan: 24 })
+  let disconnected = false
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     t.strictEqual('/', req.url)
@@ -45,6 +46,9 @@ test('basic get', async (t) => {
       keepAliveTimeout: 300e3
     })
     after(() => client.close())
+    client.on('disconnect', () => {
+      disconnected = true
+    })
 
     t.strictEqual(client[kUrl].origin, `http://localhost:${server.address().port}`)
 
@@ -90,6 +94,7 @@ test('basic get', async (t) => {
   })
 
   await t.completed
+  context.assert.strictEqual(disconnected, false, 'unexpected disconnect')
 })
 
 test('passes socketPath to custom connect function', async (t) => {
