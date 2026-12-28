@@ -41,6 +41,24 @@ describe('Close', () => {
     })
   })
 
+  test('Close reason keeps every BOM but the first', (t) => {
+    return new Promise((resolve) => {
+      const server = new WebSocketServer({ port: 0 })
+
+      server.on('connection', (ws) => {
+        ws.close(1000, '\uFEFF\uFEFFGoodbye')
+      })
+
+      const ws = new WebSocket(`ws://localhost:${server.address().port}`)
+      ws.addEventListener('close', (event) => {
+        t.assert.strictEqual(event.code, 1000)
+        t.assert.strictEqual(event.reason, '\uFEFFGoodbye')
+        server.close()
+        resolve()
+      })
+    })
+  })
+
   test('Close with invalid code', (t) => {
     const server = new WebSocketServer({ port: 0 })
 
