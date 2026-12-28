@@ -8,7 +8,7 @@ const { setImmediate } = require('node:timers/promises')
 const { Client } = require('..')
 const { kKeepAliveTimeoutValue } = require('../lib/core/symbols')
 
-async function setup (t, chunks, options = {}) {
+async function setup (t, chunks, options = {}, { allowDisconnect = false } = {}) {
   const server = createServer(socket => {
     socket.on('error', () => {})
     let pending = ''
@@ -33,6 +33,13 @@ async function setup (t, chunks, options = {}) {
     ...options
   })
   t.after(() => client.destroy())
+  if (!allowDisconnect) {
+    client.on('disconnect', () => {
+      if (!client.closed && !client.destroyed) {
+        t.assert.fail('unexpected disconnect')
+      }
+    })
+  }
   return client
 }
 
@@ -87,7 +94,7 @@ for (const fields of [['2', '2'], ['2', '3'], ['2, 2']]) {
     const client = await setup(t, [
       'HTTP/1.1 200 OK\r\n', ...fields.map(value => `Content-Length: ${value}\r\n`),
       '\r\nok'
-    ])
+    ], {}, { allowDisconnect: true })
     await assert.rejects(client.request({ path: '/', method: 'GET' }), err => {
       assert.match(err.code, /^(?:HPE_|UND_ERR_RES_CONTENT_LENGTH_MISMATCH$)/)
       return true

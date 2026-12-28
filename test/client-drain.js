@@ -44,6 +44,11 @@ async function setupClient (t, clientOpts = {}) {
 
 test('no spurious queued drain while busy, while valid drain still fires', async (t) => {
   const { client, releaseAll } = await setupClient(t, { pipelining: 2 })
+  client.on('disconnect', () => {
+    if (!client.closed && !client.destroyed) {
+      t.assert.fail('unexpected disconnect')
+    }
+  })
   const drainBusyStates = []
   client.on('drain', () => drainBusyStates.push(client[kBusy]))
 
@@ -113,6 +118,11 @@ test('queued drain re-checks kBusy when socket resets before microtask runs', as
 for (const method of ['close', 'destroy']) {
   test(`no spurious queued drain emitted after ${method}()`, async (t) => {
     const { client, releaseAll } = await setupClient(t, { pipelining: 1 })
+    client.on('disconnect', () => {
+      if (!client.closed && !client.destroyed) {
+        t.assert.fail('unexpected disconnect')
+      }
+    })
     let drains = 0
     client.on('drain', () => { drains++ })
 
