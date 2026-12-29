@@ -33,6 +33,9 @@ expectAssignable<MockAgent>(new MockAgent({}))
   // activate
   expectAssignable<void>(mockAgent.activate())
 
+  // isMockActive
+  expectType<boolean>(mockAgent.isMockActive)
+
   // enableNetConnect
   expectAssignable<void>(mockAgent.enableNetConnect())
   expectAssignable<void>(mockAgent.enableNetConnect(''))

@@ -1,9 +1,10 @@
 const { test, describe } = require('node:test')
 const assert = require('node:assert')
 const { createServer } = require('node:http')
-const { once } = require('node:events')
-const { request, Agent, Pool, ProxyAgent } = require('..')
-const { kClients } = require('../lib/core/symbols')
+const { EventEmitter, once } = require('node:events')
+const { request, Agent, Pool, ProxyAgent, errors } = require('..')
+const { kBusy, kClients, kConnected, kHasConnectedClient, kPending } = require('../lib/core/symbols')
+const { kClients: kPoolClients } = require('../lib/dispatcher/pool-base')
 
 // https://github.com/nodejs/undici/issues/4424
 describe('Agent should close inactive clients', () => {
@@ -198,5 +199,81 @@ describe('Agent teardown of factory dispatchers without an internal url', () => 
     wrapper.emit('disconnect', 'http://target.example', [wrapper], new Error('closed'))
 
     assert.equal(innerAgent[kClients].size, 0, 'expected the unused wrapper to be removed')
+  })
+})
+
+// https://github.com/nodejs/undici/issues/6279
+describe('Pool answers whether a client is connected', () => {
+  test('stops at the first connected client instead of counting all of them', () => {
+    const pool = new Pool('http://localhost')
+    const reads = []
+
+    for (let i = 0; i < 100; i++) {
+      pool[kPoolClients].push({
+        get [kConnected] () {
+          reads.push(i)
+          return i === 0
+        }
+      })
+    }
+
+    assert.equal(pool[kConnected], 1)
+    assert.equal(reads.length, 100)
+
+    reads.length = 0
+    assert.equal(pool[kHasConnectedClient], true)
+    assert.deepEqual(reads, [0])
+  })
+})
+
+describe('Agent origin cleanup on client teardown', () => {
+  test('removes origin in O(1) only after both default and http1-only clients disconnect', (t) => {
+    for (const disconnectH1First of [false, true]) {
+      const dispatchers = []
+      const agent = new Agent({
+        maxOrigins: 2,
+        factory: () => {
+          const d = Object.assign(new EventEmitter(), {
+            [kHasConnectedClient]: false,
+            [kBusy]: false,
+            [kPending]: 0,
+            destroyed: false,
+            dispatch () { return true },
+            close () { this.destroyed = true; return Promise.resolve() },
+            destroy () { this.destroyed = true; return Promise.resolve() }
+          })
+          dispatchers.push(d)
+          return d
+        }
+      })
+      t.after(() => agent.close())
+
+      agent.dispatch({ origin: 'https://a.example', path: '/', method: 'GET' }, {})
+      agent.dispatch({ origin: 'https://a.example', path: '/', method: 'GET', allowH2: false }, {})
+      agent.dispatch({ origin: 'https://keep.example', path: '/', method: 'GET' }, {})
+      assert.equal(agent[kClients].size, 3)
+
+      agent[kClients].keys = () => {
+        throw new Error('should not iterate kClients.keys() during origin cleanup')
+      }
+
+      const [first, second] = disconnectH1First
+        ? [dispatchers[1], dispatchers[0]]
+        : [dispatchers[0], dispatchers[1]]
+
+      first.emit('disconnect', 'https://a.example', [first], new Error('closed'))
+      assert.equal(agent[kClients].size, 2)
+      assert.throws(
+        () => agent.dispatch({ origin: 'https://b.example', path: '/', method: 'GET' }, {}),
+        errors.MaxOriginsReachedError
+      )
+
+      second.emit('disconnect', 'https://a.example', [second], new Error('closed'))
+      assert.equal(agent[kClients].size, 1)
+      assert.doesNotThrow(() => {
+        agent.dispatch({ origin: 'https://b.example', path: '/', method: 'GET' }, {})
+      })
+      assert.equal(agent[kClients].size, 2)
+    }
   })
 })

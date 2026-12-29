@@ -9,6 +9,8 @@ expectAssignable<BalancedPool>(new BalancedPool(new URL('http://localhost'), {})
 expectAssignable<BalancedPool>(new BalancedPool('', { factory: () => new Dispatcher() }))
 expectAssignable<BalancedPool>(new BalancedPool('', { factory: (origin, opts) => new Client(origin, opts) }))
 expectAssignable<BalancedPool>(new BalancedPool('', { connections: 1 }))
+expectAssignable<BalancedPool>(new BalancedPool('', { maxWeightPerServer: 50, errorPenalty: 10 }))
+expectAssignable<BalancedPool.Options>({ maxWeightPerServer: 50, errorPenalty: 10 })
 expectAssignable<BalancedPool>(new BalancedPool(['http://localhost:4242', 'http://www.nodejs.org']))
 expectAssignable<BalancedPool>(new BalancedPool([new URL('http://localhost:4242'), new URL('http://www.nodejs.org')], {}))
 

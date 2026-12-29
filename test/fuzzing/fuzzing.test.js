@@ -15,9 +15,9 @@ const {
 const isCI = process.env.CI === 'true'
 
 fc.configureGlobal({
-  interruptAfterTimeLimit: isCI ? 60_000 /* 1 minute */ : 10_000 /* 10 seconds */,
   numRuns: Number.MAX_SAFE_INTEGER
 })
+fc.installGlobalPlugin(fc.interruptAfterTimeLimit(isCI ? 60_000 /* 1 minute */ : 10_000 /* 10 seconds */))
 
 describe('fuzzing', { timeout: 600_000 /* 10 minutes */ }, () => {
   before(async () => {
@@ -32,7 +32,7 @@ describe('fuzzing', { timeout: 600_000 /* 10 minutes */ }, () => {
   test('body', async () => {
     const address = `http://localhost:${netServer.address().port}`
     await fc.assert(
-      fc.asyncProperty(fc.uint8Array(), async (body) => {
+      fc.property(fc.uint8Array(), async (body) => {
         body = Buffer.from(body)
         const results = {}
         await clientFuzzBody(address, results, body)
@@ -43,7 +43,7 @@ describe('fuzzing', { timeout: 600_000 /* 10 minutes */ }, () => {
   test('headers', async () => {
     const address = `http://localhost:${netServer.address().port}`
     await fc.assert(
-      fc.asyncProperty(fc.uint8Array(), async (body) => {
+      fc.property(fc.uint8Array(), async (body) => {
         body = Buffer.from(body)
         const results = {}
         await clientFuzzHeaders(address, results, body)
@@ -54,7 +54,7 @@ describe('fuzzing', { timeout: 600_000 /* 10 minutes */ }, () => {
   test('options', async () => {
     const address = `http://localhost:${netServer.address().port}`
     await fc.assert(
-      fc.asyncProperty(fc.uint8Array(), async (body) => {
+      fc.property(fc.uint8Array(), async (body) => {
         body = Buffer.from(body)
         const results = {}
         await clientFuzzOptions(address, results, body)

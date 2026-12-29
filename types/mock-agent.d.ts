@@ -21,6 +21,8 @@ declare class MockAgent<TMockAgentOptions extends MockAgent.Options = MockAgent.
   deactivate (): void
   /** Enables mocking in a MockAgent instance. When instantiated, a MockAgent is automatically activated. Therefore, this method is only effective after `MockAgent.deactivate` has been called. */
   activate (): void
+  /** `true` while mocking is active, `false` after `MockAgent.deactivate` has been called. */
+  readonly isMockActive: boolean
   /** Define host matchers so only matching requests that aren't intercepted by the mock dispatchers will be attempted. */
   enableNetConnect (): void
   enableNetConnect (host: string): void

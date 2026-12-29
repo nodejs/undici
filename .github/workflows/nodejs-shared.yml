@@ -37,8 +37,10 @@ jobs:
         working-directory: ./undici
         run: npm ci
 
-      - name: Install wasi-libc
-        run: sudo apt-get install -y wasi-libc binaryen
+      - name: Install WASM build dependencies
+        run: |
+          sudo apt-get install -y wasi-libc binaryen
+          rustup target add wasm32-unknown-unknown
 
       - name: Rebuild llhttp WASM from vendored sources
         working-directory: ./undici
@@ -55,6 +57,8 @@ jobs:
         run: |
           # Removing bundled artifacts ensures this job cannot reuse prebuilt Milo.
           rm -rf lib/milo
+          export RUSTC="$(rustup which rustc)"
+          export WASM_OPT="$(command -v wasm-opt)"
           node build/milo.js
 
       - name: Determine latest release for Node.js ${{ inputs.node-version }}

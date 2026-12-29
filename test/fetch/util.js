@@ -1,6 +1,7 @@
 'use strict'
 
 const { describe, test } = require('node:test')
+const zlib = require('node:zlib')
 const util = require('../../lib/web/fetch/util')
 const { HeadersList } = require('../../lib/web/fetch/headers')
 
@@ -309,4 +310,23 @@ describe('isOriginIPPotentiallyTrustworthy()', () => {
       t.assert.strictEqual(util.isOriginIPPotentiallyTrustworthy(ip), expected)
     })
   })
+})
+
+describe('createInflate', () => {
+  for (const [name, deflate] of [['zlib', zlib.deflateSync], ['raw', zlib.deflateRawSync]]) {
+    test(`buffers a bounded amount when not read (${name} deflate)`, async (t) => {
+      const size = 16 * 1024 * 1024
+      const inflate = util.createInflate()
+      inflate.end(deflate(Buffer.alloc(size)))
+
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      t.assert.ok(inflate.readableLength < 1024 * 1024, `buffered ${inflate.readableLength} bytes`)
+
+      let total = 0
+      for await (const chunk of inflate) {
+        total += chunk.length
+      }
+      t.assert.strictEqual(total, size)
+    })
+  }
 })

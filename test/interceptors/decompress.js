@@ -4,7 +4,7 @@ const { test, after } = require('node:test')
 const assert = require('node:assert/strict')
 const { createServer } = require('node:http')
 const { once } = require('node:events')
-const { createGzip, createDeflate, createBrotliCompress, createZstdCompress, deflateSync, gzipSync } = require('node:zlib')
+const { createGzip, createDeflate, createBrotliCompress, createZstdCompress, deflateRawSync, deflateSync, gzipSync } = require('node:zlib')
 const { tspl } = require('@matteo.collina/tspl')
 
 const { Client, DecoratorHandler, errors, getGlobalDispatcher, setGlobalDispatcher, request, interceptors } = require('../..')
@@ -343,6 +343,37 @@ test('should decompress deflate response', async t => {
   t.equal(body, 'This message is compressed with deflate algorithm!')
 
   await t.completed
+})
+
+function decompressDeflate (...chunks) {
+  const output = []
+  const { promise, resolve, reject } = Promise.withResolvers()
+  const { controller, sourceHandler } = createControlledDispatch({
+    onResponseStart () {},
+    onResponseData (controller, chunk) { output.push(chunk) },
+    onResponseEnd () { resolve(Buffer.concat(output)) },
+    onResponseError (controller, err) { reject(err) }
+  })
+  sourceHandler.onResponseStart(controller, 200, { 'content-encoding': 'deflate' }, 'OK')
+  for (const chunk of chunks) {
+    sourceHandler.onResponseData(controller, chunk)
+  }
+  sourceHandler.onResponseEnd(controller, {})
+  return promise
+}
+
+for (const [format, compress] of [['zlib-wrapped', deflateSync], ['raw', deflateRawSync]]) {
+  test(`should detect ${format} deflate from the first non-empty chunk`, async () => {
+    const data = Buffer.from('This response is compressed with deflate.')
+    const compressed = compress(data)
+    const body = await decompressDeflate(Buffer.alloc(0), compressed.subarray(0, 1), compressed.subarray(1))
+    assert.deepEqual(body, data)
+  })
+}
+
+test('should reject a truncated zlib trailer after the compressed input ends', async () => {
+  const compressed = deflateSync('truncated').subarray(0, -2)
+  await assert.rejects(decompressDeflate(compressed), { code: 'Z_BUF_ERROR' })
 })
 
 test('should decompress brotli response', async t => {
@@ -1122,6 +1153,11 @@ for (const { name, contentEncoding, compress } of [
     name: 'chained decoders',
     contentEncoding: 'gzip, deflate',
     compress: payload => deflateSync(gzipSync(payload))
+  },
+  {
+    name: 'raw deflate inside gzip',
+    contentEncoding: 'deflate, gzip',
+    compress: payload => gzipSync(deflateRawSync(payload))
   }
 ]) {
   test(`decompress backpressure delays ${name} completion after the final chunk`, { timeout: 5000 }, async () => {
