@@ -51,8 +51,8 @@ added: v1.0.0
     `0` to disable it entirely. **Default:** `300e3`.
     HTTP/1.1 headers/body parser timeouts are not guaranteed to fire with exact
     millisecond precision: every delay uses undici's lower-overhead fast
-    timers, which tick about every 500ms, so a timeout can fire up to about one
-    second late. This includes delays below 1000ms.
+    timers, which tick about every 500ms, so a timeout can fire up to about half
+    a second early or one second late. This includes delays below 1000ms.
   * `connectTimeout` {number|null} The timeout, in milliseconds, for
     establishing a socket connection. Use `0` to disable it entirely.
     **Default:** `10e3`.
