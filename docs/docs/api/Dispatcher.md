@@ -833,8 +833,8 @@ can make progress.
 ## Pre-built interceptors
 
 For the full reference of built-in interceptors (`dump`, `retry`, `redirect`,
-`decompress`, `responseError`, `dns`, `cache`, `deduplicate`) and their options,
-see [Interceptors](Interceptors.md).
+`decompress`, `responseError`, `dns`, `cache`, `deduplicate`, `signal`) and
+their options, see [Interceptors](Interceptors.md).
 
 [Fastify]: https://fastify.dev
 [GOAWAY frame]: https://www.rfc-editor.org/rfc/rfc9113.html#section-6.8
