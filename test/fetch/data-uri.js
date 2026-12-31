@@ -77,6 +77,21 @@ test('https://url.spec.whatwg.org/#string-percent-decode', async (t) => {
 
     t.assert.deepStrictEqual(percentDecoded, Uint8Array.from(expected))
   })
+
+  await t.test('handles trailing, truncated, doubled, and utf-8 percent sequences', (t) => {
+    t.assert.deepStrictEqual(stringPercentDecode('abc%'), new TextEncoder().encode('abc%'))
+    t.assert.deepStrictEqual(stringPercentDecode('abc%2'), new TextEncoder().encode('abc%2'))
+    t.assert.deepStrictEqual(stringPercentDecode('%%20%2f%00'), new Uint8Array([0x25, 0x20, 0x2f, 0x00]))
+    t.assert.deepStrictEqual(stringPercentDecode('héllo'), new TextEncoder().encode('héllo'))
+    t.assert.deepStrictEqual(
+      stringPercentDecode('héllo%20world'),
+      new TextEncoder().encode('héllo world')
+    )
+    t.assert.deepStrictEqual(
+      stringPercentDecode('%20%21%22'),
+      new Uint8Array([0x20, 0x21, 0x22])
+    )
+  })
 })
 
 test('https://mimesniff.spec.whatwg.org/#parse-a-mime-type', (t) => {
