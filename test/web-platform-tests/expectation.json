@@ -27385,8 +27385,7 @@
           },
           {
             "name": "CORS fetch after a redirect with a same origin URL containing credentials",
-            "success": false,
-            "message": "promise_test: Unhandled rejection with value: object \"TypeError: fetch failed\""
+            "success": true
           },
           {
             "name": "Frame loading after a redirect with an URL containing credentials",
