@@ -515,7 +515,7 @@ function dispatchPaused (client) {
 }
 
 for (const statusCode of [204, 304]) {
-  test(`response ${statusCode} with content-length is not a mismatch but closes the connection`, async (t) => {
+  test(`response ${statusCode} with content-length is not a mismatch`, async (t) => {
     let connections = 0
     const server = createRawServer(t, (socket) => {
       connections++
@@ -541,11 +541,20 @@ for (const statusCode of [204, 304]) {
       assert.strictEqual(await body.text(), '')
     }
 
-    // The server may have sent content that would be parsed as the next
-    // response, so the connection must not be reused.
-    assert.strictEqual(connections, 2)
-    assert.ok(disconnects.length >= 1)
-    assert.ok(disconnects.every((code) => code === 'UND_ERR_INFO'))
+    if (statusCode === 204) {
+      // Content-Length is forbidden on a 204 (RFC 9110 section 8.6), so the
+      // server may have sent content that would be parsed as the next
+      // response. The connection must not be reused.
+      assert.strictEqual(connections, 2)
+      assert.ok(disconnects.length >= 1)
+      assert.ok(disconnects.every((code) => code === 'UND_ERR_INFO'))
+    } else {
+      // A Content-Length on a 304 is expressly permitted to describe the
+      // representation size of what would have been sent in a 200 response
+      // (RFC 9110 section 8.6), so the connection stays reusable.
+      assert.strictEqual(connections, 1)
+      assert.strictEqual(disconnects.length, 0)
+    }
   })
 
   test(`response ${statusCode} with content-length: 0 keeps the connection`, async (t) => {
@@ -576,6 +585,11 @@ for (const statusCode of [204, 304]) {
   })
 
   for (const framing of ['content-length', 'transfer-encoding']) {
+    // A Content-Length on a 304 is permitted framing that describes no
+    // bytes on the wire, so a compliant server sends nothing further and
+    // the connection is reused. The forged-content scenario only applies
+    // to framing that closes the connection (204, or Transfer-Encoding).
+    if (statusCode === 304 && framing === 'content-length') continue
     for (const blocking of [true, false]) {
       test(`response ${statusCode} with ${framing} does not let its content become a pipelined response (blocking: ${blocking})`, async (t) => {
         const forged = 'HTTP/1.1 200 OK\r\ncontent-length: 6\r\n\r\nFORGED'
