@@ -110,7 +110,7 @@ test('webidl.util.ConvertToInt(V)', () => {
   for (const signedness of ['signed', 'unsigned']) {
     assert.equal(
       ConvertToInt(63.49, 64, signedness, webidl.attributes.Clamp),
-      64
+      63
     )
 
     assert.equal(
