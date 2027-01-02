@@ -2,8 +2,9 @@
 
 const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
-const { EventEmitter } = require('node:events')
+const { EventEmitter, once } = require('node:events')
 const { createServer } = require('node:http')
+const { createServer: createHttpsServer } = require('node:https')
 const net = require('node:net')
 const {
   finished,
@@ -11,6 +12,7 @@ const {
   Readable
 } = require('node:stream')
 const { promisify } = require('node:util')
+const pem = require('@metcoder95/https-pem')
 const {
   kBusy,
   kPending,
@@ -20,6 +22,7 @@ const {
 } = require('../lib/core/symbols')
 const {
   Client,
+  Headers,
   Pool,
   errors
 } = require('..')
@@ -1361,6 +1364,109 @@ test('pool destroyed', async (t) => {
       t.ok(err instanceof errors.ClientDestroyedError)
     })
   })
+
+  await t.completed
+})
+
+test('requests that wait for ALPN keep the headers they were submitted with', async (t) => {
+  t = tspl(t, { plan: 1 })
+
+  const server = createHttpsServer(await pem.generate({ opts: { keySize: 2048 } }), (req, res) => {
+    res.end(req.headers['x-user'])
+  })
+  after(() => server.close())
+  await once(server.listen(0), 'listening')
+
+  const pool = new Pool(`https://localhost:${server.address().port}`, {
+    connect: { rejectUnauthorized: false }
+  })
+  after(() => pool.destroy())
+
+  // One headers object, reused for every request.
+  const headers = {}
+  const users = ['a', 'b', 'c']
+  const bodies = await Promise.all(users.map(async (user) => {
+    headers['x-user'] = user
+    const { body } = await pool.request({ path: '/', method: 'GET', headers })
+    return body.text()
+  }))
+  t.deepStrictEqual(bodies, users)
+
+  await t.completed
+})
+
+test('queued requests keep the options they were submitted with', async (t) => {
+  t = tspl(t, { plan: 12 })
+
+  const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
+    res.end(`${req.method} ${req.url} ${req.headers['x-user']}`)
+  })
+  after(() => server.close())
+  await once(server.listen(0), 'listening')
+
+  const pool = new Pool(`http://localhost:${server.address().port}`, {
+    connections: 1,
+    pipelining: 1
+  })
+  after(() => pool.destroy())
+
+  const requests = []
+  const submit = (opts, expected) => {
+    requests.push(pool.request(opts).then(async ({ body }) => {
+      t.strictEqual(await body.text(), expected)
+    }))
+  }
+
+  // Takes the only connection, so that all others are queued.
+  submit({ path: '/', method: 'GET' }, 'GET / undefined')
+
+  const opts = { path: '/a', method: 'POST' }
+  submit(opts, 'POST /a undefined')
+  opts.path = '/b'
+  opts.method = 'PUT'
+
+  const query = { id: 1, tag: ['a'] }
+  submit({ path: '/', method: 'GET', query }, 'GET /?id=1&tag=a undefined')
+  query.id = 2
+  query.tag.push('b')
+
+  const headers = { 'x-user': 'a' }
+  submit({ path: '/object', method: 'GET', headers }, 'GET /object a')
+  headers['x-user'] = 'b'
+
+  const values = { 'x-user': ['a'] }
+  submit({ path: '/values', method: 'GET', headers: values }, 'GET /values a')
+  values['x-user'].push('b')
+
+  const flat = ['x-user', 'a']
+  submit({ path: '/flat', method: 'GET', headers: flat }, 'GET /flat a')
+  flat[1] = 'b'
+
+  const map = new Map([['x-user', 'a']])
+  submit({ path: '/map', method: 'GET', headers: map }, 'GET /map a')
+  map.set('x-user', 'b')
+
+  const list = new Headers([['x-user', 'a']])
+  submit({ path: '/headers', method: 'GET', headers: list }, 'GET /headers a')
+  list.set('x-user', 'b')
+
+  // Two headers with the same name must both be sent.
+  submit({
+    path: '/generator',
+    method: 'GET',
+    headers: (function * () {
+      yield ['x-user', 'a']
+      yield ['x-user', 'a']
+    })()
+  }, 'GET /generator a, a')
+
+  // Inherited options work the same as for a request that is not queued.
+  submit(Object.create({ path: '/inherited', method: 'GET', headers: { 'x-user': 'a' } }), 'GET /inherited a')
+
+  submit({ path: '/last', method: 'GET', headers: null }, 'GET /last undefined')
+
+  t.strictEqual(pool.stats.queued, 10)
+  await Promise.all(requests)
 
   await t.completed
 })
