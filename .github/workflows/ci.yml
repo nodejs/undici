@@ -132,7 +132,7 @@ jobs:
       - name: ccache
         uses: hendrikmuhs/ccache-action@d13549f86cd58e3d99fb3f66158fef93990948af #v1.2.28
         with:
-          key: node${{ matrix.node-version }}
+          key: node${{ matrix.node-version }}-without-intl
 
       - name: Build node
         working-directory: ./node-${{ steps.release.outputs.result }}
@@ -223,7 +223,7 @@ jobs:
       - name: ccache
         uses: hendrikmuhs/ccache-action@d13549f86cd58e3d99fb3f66158fef93990948af #v1.2.28
         with:
-          key: node${{ matrix.node-version }}
+          key: node${{ matrix.node-version }}-without-ssl
 
       - name: Build node
         working-directory: ./node-${{ steps.release.outputs.result }}
