@@ -42,7 +42,9 @@ added: v4.8.2
 
 * `options` {ProxyAgentOptions|string|URL} The proxy URI, or an options object.
   Required. When a `string` or {URL} is passed it is used as the proxy `uri`.
-  The options object extends {AgentOptions} (omitting `connect`).
+  The options object extends {AgentOptions}. A `connect` object applies to the
+  connection to the request endpoint, as described under `requestTls`; a
+  `connect` function is not used.
   * `uri` {string} The URI of the proxy server. Required when `options` is an
     object. Parsed into a {URL} according to the
     [WHATWG URL Specification][].
@@ -54,9 +56,13 @@ added: v4.8.2
     `CONNECT` request (or on every request for an untunneled HTTP proxy).
     **Default:** `{}`.
   * `requestTls` {BuildOptions} TLS options for the connection to the request
-    endpoint, passed to the connector builder.
+    endpoint, passed to the connector builder. TLS options given as a `connect`
+    object, or through the deprecated top-level `tls` option, apply to this
+    connection too. They are merged key by key: keys set in `connect` take
+    precedence over `requestTls`, which takes precedence over `tls`.
   * `proxyTls` {BuildOptions} TLS options for the connection to the proxy
-    server, passed to the connector builder.
+    server, passed to the connector builder. The request endpoint TLS options
+    are never applied to it.
   * `clientFactory` {Function} Builds the {Dispatcher} used to talk to the proxy
     server itself. **Default:** `(origin, opts) => new Pool(origin, opts)`.
     * `origin` {URL} The proxy origin.
