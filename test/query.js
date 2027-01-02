@@ -20,6 +20,12 @@ test('QUERY with string body sends correctly', async (t) => {
   const client = new Client(`http://localhost:${server.address().port}`)
   t.after(() => { client.destroy(); server.close() })
 
+  client.on('disconnect', () => {
+    if (!client.closed && !client.destroyed) {
+      t.fail('unexpected disconnect')
+    }
+  })
+
   const response = await client.request({
     method: 'QUERY',
     path: '/',
@@ -42,6 +48,12 @@ test('QUERY with Buffer body sends correctly', async (t) => {
   const client = new Client(`http://localhost:${server.address().port}`)
   t.after(() => { client.destroy(); server.close() })
 
+  client.on('disconnect', () => {
+    if (!client.closed && !client.destroyed) {
+      t.fail('unexpected disconnect')
+    }
+  })
+
   const response = await client.request({
     method: 'QUERY',
     path: '/',
@@ -62,6 +74,12 @@ test('QUERY with stream body sends correctly', async (t) => {
 
   const client = new Client(`http://localhost:${server.address().port}`)
   t.after(() => { client.destroy(); server.close() })
+
+  client.on('disconnect', () => {
+    if (!client.closed && !client.destroyed) {
+      t.fail('unexpected disconnect')
+    }
+  })
 
   const response = await client.request({
     method: 'QUERY',
@@ -87,6 +105,12 @@ test('QUERY without body works', async (t) => {
   const client = new Client(`http://localhost:${server.address().port}`)
   t.after(() => { client.destroy(); server.close() })
 
+  client.on('disconnect', () => {
+    if (!client.closed && !client.destroyed) {
+      t.fail('unexpected disconnect')
+    }
+  })
+
   const response = await client.request({
     method: 'QUERY',
     path: '/',
@@ -106,6 +130,12 @@ test('QUERY with null body works', async (t) => {
   const client = new Client(`http://localhost:${server.address().port}`)
   t.after(() => { client.destroy(); server.close() })
 
+  client.on('disconnect', () => {
+    if (!client.closed && !client.destroyed) {
+      t.fail('unexpected disconnect')
+    }
+  })
+
   const response = await client.request({
     method: 'QUERY',
     path: '/',
@@ -124,6 +154,12 @@ test('QUERY sends Content-Type header', async (t) => {
 
   const client = new Client(`http://localhost:${server.address().port}`)
   t.after(() => { client.destroy(); server.close() })
+
+  client.on('disconnect', () => {
+    if (!client.closed && !client.destroyed) {
+      t.fail('unexpected disconnect')
+    }
+  })
 
   const response = await client.request({
     method: 'QUERY',
@@ -145,6 +181,12 @@ test('QUERY can send Accept-Query header', async (t) => {
   const client = new Client(`http://localhost:${server.address().port}`)
   t.after(() => { client.destroy(); server.close() })
 
+  client.on('disconnect', () => {
+    if (!client.closed && !client.destroyed) {
+      t.fail('unexpected disconnect')
+    }
+  })
+
   const response = await client.request({
     method: 'QUERY',
     path: '/',
@@ -165,6 +207,12 @@ test('QUERY sends content-length header', async (t) => {
   const client = new Client(`http://localhost:${server.address().port}`)
   t.after(() => { client.destroy(); server.close() })
 
+  client.on('disconnect', () => {
+    if (!client.closed && !client.destroyed) {
+      t.fail('unexpected disconnect')
+    }
+  })
+
   const response = await client.request({
     path: '/',
     method: 'QUERY',
@@ -182,6 +230,12 @@ test('QUERY with content-length mismatch should error', async (t) => {
 
   const client = new Client(`http://localhost:${server.address().port}`)
   t.after(() => { client.destroy(); server.close() })
+
+  client.on('disconnect', () => {
+    if (!client.closed && !client.destroyed) {
+      t.fail('unexpected disconnect')
+    }
+  })
 
   try {
     await client.request({
@@ -228,6 +282,12 @@ test('QUERY with FormData body works', async (t) => {
   const client = new Client(`http://localhost:${server.address().port}`)
   t.after(() => { client.destroy(); server.close() })
 
+  client.on('disconnect', () => {
+    if (!client.closed && !client.destroyed) {
+      t.fail('unexpected disconnect')
+    }
+  })
+
   const fd = new FormData()
   fd.append('field', 'value')
 
@@ -259,6 +319,12 @@ test('QUERY redirect 301 should NOT change method (QUERY is safe)', async (t) =>
   })
   t.after(() => { client.destroy(); server.close() })
 
+  client.on('disconnect', () => {
+    if (!client.closed && !client.destroyed) {
+      t.fail('unexpected disconnect')
+    }
+  })
+
   const response = await client.request({
     method: 'QUERY',
     path: '/',
@@ -287,6 +353,12 @@ test('QUERY redirect 303 should change method to GET', async (t) => {
     maxRedirections: 1
   })
   t.after(() => { client.destroy(); server.close() })
+
+  client.on('disconnect', () => {
+    if (!client.closed && !client.destroyed) {
+      t.fail('unexpected disconnect')
+    }
+  })
 
   const response = await client.request({
     method: 'QUERY',
