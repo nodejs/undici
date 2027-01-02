@@ -167,15 +167,15 @@ test('overridden body timeout', async (t) => {
     after(() => client.destroy())
 
     tickOnConnect(client, () => {
-      fastTimersTick()
-      fastTimersTick()
+      clock.tick(50)
+      fastTimersTick(50)
     })
 
     client.request({ path: '/', method: 'GET', bodyTimeout: 50 }, (err, { body }) => {
       t.ifError(err)
       body.on('data', () => {
-        fastTimersTick()
-        fastTimersTick()
+        clock.tick(100)
+        fastTimersTick(100)
       }).on('error', (err) => {
         t.ok(err instanceof errors.BodyTimeoutError)
       })

@@ -255,4 +255,31 @@ describe('timers', () => {
 
     await t.completed
   })
+
+  test('setIOTimeout is on time for delays up to 1e3 ms', (t) => {
+    const calls = []
+    timers.setIOTimeout((arg) => calls.push(arg), 100, 'arg')
+
+    tick(99)
+    t.assert.deepStrictEqual(calls, [])
+    tick(2)
+    t.assert.deepStrictEqual(calls, ['arg'])
+  })
+
+  test('an overdue setIOTimeout can still be refreshed or cleared', (t) => {
+    let calls = 0
+    const refreshed = timers.setIOTimeout(() => calls++, 100)
+    const cleared = timers.setIOTimeout(() => t.assert.fail('must not be called'), 100)
+
+    // Runs after both native timers expired, but before their callbacks
+    clock.setTimeout(() => {
+      refreshed.refresh()
+      timers.clearTimeout(cleared)
+    }, 100)
+
+    tick(150)
+    t.assert.strictEqual(calls, 0)
+    tick(60)
+    t.assert.strictEqual(calls, 1)
+  })
 })
