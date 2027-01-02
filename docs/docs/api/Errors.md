@@ -587,6 +587,17 @@ The maximum number of redirects has been reached.
 * `name` {string} Always `'MaxRedirectsError'`.
 * `code` {string} Always `'UND_ERR_REDIRECT_MAX'`.
 
+## Class: `SSRFError`
+
+* Extends: {UndiciError}
+
+The request was blocked by the [`interceptors.ssrf()`][] SSRF protection layer
+(destination rejected by its policy, or a redirect hop resolved to a blocked
+address).
+
+* `name` {string} Always `'SSRFError'`.
+* `code` {string} Always `'UND_ERR_SSRF'`.
+
 ## Class: `Socks5ProxyError`
 
 <!-- YAML

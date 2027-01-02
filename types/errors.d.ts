@@ -184,6 +184,12 @@ declare namespace Errors {
     code: 'UND_ERR_REDIRECT_MAX'
   }
 
+  /** The request was blocked by the SSRF protection interceptor. */
+  export class SSRFError extends UndiciError {
+    name: 'SSRFError'
+    code: 'UND_ERR_SSRF'
+  }
+
   /** SOCKS5 proxy related error. */
   export class Socks5ProxyError extends UndiciError {
     constructor (

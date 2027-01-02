@@ -436,6 +436,84 @@ const agent = new Agent().compose(
 
 ---
 
+## `interceptors.ssrf([opts])`
+
+Protects server-side requests against [SSRF](https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/)
+when the destination URL is user-controllable. The interceptor validates every
+destination before a connection is made — the initial request and each redirect
+hop — and fails blocked requests with an [`SSRFError`][Errors.md#class-ssrferror]
+(`code: 'UND_ERR_SSRF'`).
+
+What it checks:
+
+* **Protocol**: only `http:` and `https:` are allowed by default. Other
+  schemes (`file:`, `ftp:`, `gopher:`, …) are rejected unless explicitly
+  listed in `allowProtocols`.
+* **Literal IP addresses in the URL**: `http://169.254.169.254/…`,
+  `http://[::1]/…` and friends are classified without any DNS lookup
+  (private, loopback, link-local/metadata, CGNAT, unique-local, multicast,
+  reserved and documentation ranges for IPv4 and IPv6, including
+  IPv4-mapped IPv6 such as `::ffff:127.0.0.1`).
+* **DNS answers**: hostname origins are resolved once at dispatch time and
+  *every* returned address is classified. Only policy-accepted addresses are
+  kept, and the connection is pinned to the validated address while the
+  request keeps the original hostname for the `Host` header and TLS SNI.
+  Because there is no second resolution between the check and the connect, a
+  DNS-rebinding (TOCTOU) answer cannot be swapped in.
+* **Host allow/deny lists**: `allowHosts`/`denyHosts` for exact hostnames or
+  `.suffix` patterns.
+
+Blocked requests are rejected before any bytes are written to the socket, so
+an SSRF attempt never reaches the internal target.
+
+**Parameters**
+
+* `opts` {Object} (optional)
+  * `allowProtocols` {string[]} Protocols allowed for a request (e.g.
+    `['http:', 'https:']`). When omitted, only `http:` and `https:` are
+    allowed. Entries must be protocol strings including the colon.
+    **Default:** `null` (built-in http/https-only default).
+  * `denyProtocols` {string[]} Protocols to reject. Evaluated before
+    `allowProtocols` for `http:`/`https:` requests. **Default:** `null`.
+  * `allowHosts` {string[]} Hostname allowlist. A leading `.` matches
+    subdomains (`.example.com` also matches `api.example.com`). When present,
+    any host that does not match is rejected. **Default:** `null` (no
+    allowlist).
+  * `denyHosts` {string[]} Hostname denylist, same `.`-suffix semantics.
+    Evaluated before `allowHosts`. **Default:** `[]`.
+  * `allowAddresses` {string[]} Literal IP addresses to accept even when they
+    fall in a blocked range (to deliberately reach one specific internal
+    service). Must be IPv4/IPv6 addresses without a zone id.
+    **Default:** `[]`.
+  * `lookup` {Function} (optional) Custom DNS resolution function with the
+    same signature as `node:dns`'s `lookup` callback form:
+    `(hostname, options, callback) => void`. Resolved addresses are still
+    filtered by the policy. **Default:** `dns.lookup`.
+
+**Returns:** {Dispatcher.DispatcherComposeInterceptor}
+
+**Example**
+
+```js
+import { Agent, interceptors } from 'undici'
+
+const { ssrf, redirect } = interceptors
+
+// Compose ssrf BEFORE redirect so every redirect hop is re-validated.
+const agent = new Agent().compose([
+  ssrf({ denyHosts: ['.internal'] }),
+  redirect({ maxRedirections: 5 })
+])
+
+// This rejects with SSRFError (UND_ERR_SSRF): link-local metadata address.
+await agent.request({ origin: 'http://169.254.169.254', path: '/latest/meta-data/' })
+```
+
+Composing `ssrf` after `redirect` throws an `InvalidArgumentError`: redirect
+hops would then bypass the destination checks.
+
+---
+
 ## Composing multiple interceptors
 
 Each interceptor passed to `compose()` wraps the dispatcher built from the
