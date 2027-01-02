@@ -18,6 +18,7 @@ const {
   kSize,
   kUrl
 } = require('../lib/core/symbols')
+const { kNeedDrain } = require('../lib/dispatcher/pool-base')
 const {
   Client,
   Pool,
@@ -1516,4 +1517,130 @@ test('pool does not dispatch to clientTtl-evicted client when stale drain fires'
   // throwing ClientClosedError. With the fix it returns early for closed clients.
   c1.emit('drain', new URL('http://notahost'), [c1])
   t.ok(true, 'no ClientClosedError when evicted client emits drain')
+})
+
+test('pool dispatch does not scan busy clients when clientTtl is unset', async (t) => {
+  t = tspl(t, { plan: 2 })
+
+  let busyReads = 0
+  let countReads = false
+  let created = 0
+  const clients = []
+
+  class FakeClient extends EventEmitter {
+    constructor () {
+      super()
+      this.id = created++
+      this.closed = false
+      this.destroyed = false
+      let needDrain = false
+      Object.defineProperty(this, kNeedDrain, {
+        get () {
+          if (countReads && this.id < 100) {
+            busyReads++
+          }
+          return needDrain
+        },
+        set (val) {
+          needDrain = val
+        }
+      })
+      clients.push(this)
+    }
+
+    dispatch () {
+      return false
+    }
+
+    close (cb) {
+      this.closed = true
+      if (cb) cb()
+    }
+
+    destroy () {
+      this.destroyed = true
+    }
+  }
+
+  const pool = new Pool('http://notahost', {
+    factory: () => new FakeClient()
+  })
+  after(() => pool.destroy().catch(() => {}))
+
+  const handler = { onResponseError (_controller, err) { throw err } }
+
+  for (let i = 0; i < 100; i++) {
+    pool.dispatch({ path: '/stream', method: 'GET' }, handler)
+  }
+
+  // Client 100 was pre-created as the spare available client.
+  countReads = true
+  for (let i = 0; i < 10; i++) {
+    pool.dispatch({ path: '/short', method: 'GET' }, handler)
+    clients[100].emit('drain', new URL('http://notahost'), [clients[100]])
+  }
+
+  t.strictEqual(busyReads, 0)
+  t.strictEqual(clients.length, 102)
+})
+
+test('pool preserves lowest-index client order across out-of-order drains and retirements', async (t) => {
+  t = tspl(t, { plan: 2 })
+
+  let created = 0
+  const clients = []
+  const dispatched = []
+
+  class FakeClient extends EventEmitter {
+    constructor () {
+      super()
+      this.id = created++
+      this.closed = false
+      this.destroyed = false
+      clients.push(this)
+    }
+
+    dispatch () {
+      dispatched.push(this.id)
+      return false
+    }
+
+    close (cb) {
+      this.closed = true
+      if (cb) cb()
+    }
+
+    destroy () {
+      this.destroyed = true
+    }
+  }
+
+  const pool = new Pool('http://notahost', {
+    connections: 5,
+    factory: () => new FakeClient()
+  })
+  after(() => pool.destroy().catch(() => {}))
+
+  const handler = { onResponseError (_controller, err) { throw err } }
+
+  for (let i = 0; i < 5; i++) {
+    pool.dispatch({ path: '/', method: 'GET' }, handler)
+  }
+  dispatched.length = 0
+
+  // Drain in scrambled order so the min-heap exercises both sift-up and sift-down.
+  for (const id of [3, 1, 4, 0, 2]) {
+    clients[id].emit('drain', new URL('http://notahost'), [clients[id]])
+  }
+
+  // Retire client 0 via connectionError and ensure a late drain cannot re-add it.
+  clients[0].emit('connectionError', new URL('http://notahost'), [clients[0]], new Error('boom'))
+  clients[0].emit('drain', new URL('http://notahost'), [clients[0]])
+
+  for (let i = 0; i < 4; i++) {
+    pool.dispatch({ path: '/', method: 'GET' }, handler)
+  }
+
+  t.deepStrictEqual(dispatched, [1, 2, 3, 4])
+  t.strictEqual(clients[0].closed, true)
 })
