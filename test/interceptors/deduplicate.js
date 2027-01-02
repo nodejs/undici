@@ -3,10 +3,11 @@
 const { createServer } = require('node:http')
 const { describe, test, after } = require('node:test')
 const { once } = require('node:events')
-const { strictEqual, notStrictEqual } = require('node:assert')
+const { strictEqual, notStrictEqual, deepStrictEqual } = require('node:assert')
 const { setTimeout: sleep } = require('node:timers/promises')
+const { gzipSync } = require('node:zlib')
 const diagnosticsChannel = require('node:diagnostics_channel')
-const { Client, interceptors } = require('../../index')
+const { Agent, Client, fetch, interceptors, request } = require('../../index')
 const { makeDeduplicationKey } = require('../../lib/util/cache')
 
 describe('Deduplicate Interceptor', () => {
@@ -1513,5 +1514,463 @@ describe('Deduplicate Interceptor', () => {
     // The primary request is unaffected
     const res = await primary
     strictEqual(await res.body.text(), 'response-body')
+  })
+
+  test('preserves response headers and decompression for deduplicated fetch() requests', async () => {
+    let requestsToOrigin = 0
+    const body = JSON.stringify({ hello: 'world' })
+    const compressed = gzipSync(Buffer.from(body))
+
+    const server = createServer((req, res) => {
+      requestsToOrigin++
+      res.writeHead(200, {
+        'content-type': 'application/json',
+        'content-encoding': 'gzip',
+        'x-custom': 'value'
+      })
+      res.end(compressed)
+    }).listen(0)
+
+    const agent = new Agent().compose(interceptors.deduplicate())
+
+    after(async () => {
+      server.close()
+      await agent.close()
+    })
+
+    await once(server, 'listening')
+
+    const url = `http://localhost:${server.address().port}/`
+    const [res1, res2] = await Promise.all([
+      fetch(url, { dispatcher: agent }),
+      fetch(url, { dispatcher: agent })
+    ])
+
+    strictEqual(requestsToOrigin, 1)
+    strictEqual(res1.headers.get('content-type'), 'application/json')
+    strictEqual(res2.headers.get('content-type'), 'application/json')
+    strictEqual(res2.headers.get('x-custom'), 'value')
+    strictEqual(res2.headers.get('content-encoding'), 'gzip')
+    deepStrictEqual(await res1.json(), { hello: 'world' })
+    deepStrictEqual(await res2.json(), { hello: 'world' })
+  })
+
+  test('preserves rawHeaders for deduplicated requests with responseHeaders: raw', async () => {
+    let requestsToOrigin = 0
+    const server = createServer((req, res) => {
+      requestsToOrigin++
+      res.writeHead(200, {
+        'X-Foo': 'Bar'
+      })
+      res.end('ok')
+    }).listen(0)
+
+    const agent = new Agent().compose(interceptors.deduplicate())
+
+    after(async () => {
+      server.close()
+      await agent.close()
+    })
+
+    await once(server, 'listening')
+
+    const url = `http://localhost:${server.address().port}/`
+    const [res1, res2] = await Promise.all([
+      request(url, { dispatcher: agent, responseHeaders: 'raw' }),
+      request(url, { dispatcher: agent, responseHeaders: 'raw' })
+    ])
+
+    strictEqual(requestsToOrigin, 1)
+    deepStrictEqual(res2.headers, res1.headers)
+    strictEqual(res2.headers.includes('X-Foo'), true)
+    strictEqual(res2.headers[res2.headers.indexOf('X-Foo') + 1], 'Bar')
+    strictEqual(await res1.body.text(), 'ok')
+    strictEqual(await res2.body.text(), 'ok')
+  })
+
+  test('preserves controller.rawTrailers for deduplicated waiting handlers including paused waiters', async () => {
+    let requestsToOrigin = 0
+    const server = createServer((req, res) => {
+      requestsToOrigin++
+      res.writeHead(200, {
+        'X-Foo': 'Bar',
+        Trailer: 'X-Trailer-Case'
+      })
+      res.write('chunk')
+      res.addTrailers({ 'X-Trailer-Case': 'DoneValue' })
+      res.end()
+    }).listen(0)
+
+    const agent = new Agent().compose(interceptors.deduplicate())
+
+    after(async () => {
+      server.close()
+      await agent.close()
+    })
+
+    await once(server, 'listening')
+
+    const origin = `http://localhost:${server.address().port}`
+    let primaryRawTrailers
+    let waiterRawTrailers
+    let waiterController
+
+    const primaryDone = new Promise((resolve, reject) => {
+      agent.dispatch({ origin, path: '/', method: 'GET' }, {
+        onRequestStart () {},
+        onResponseStart () {},
+        onResponseData () {},
+        onResponseEnd (controller) {
+          primaryRawTrailers = controller.rawTrailers?.map((b) => b.toString())
+          resolve()
+        },
+        onResponseError (_controller, err) { reject(err) }
+      })
+    })
+
+    const waiterDone = new Promise((resolve, reject) => {
+      agent.dispatch({ origin, path: '/', method: 'GET' }, {
+        onRequestStart () {},
+        onResponseStart (controller) {
+          waiterController = controller
+          controller.pause()
+        },
+        onResponseData () {},
+        onResponseEnd (controller) {
+          waiterRawTrailers = controller.rawTrailers?.map((b) => b.toString())
+          resolve()
+        },
+        onResponseError (_controller, err) { reject(err) }
+      })
+    })
+
+    await primaryDone
+    waiterController.resume()
+    await waiterDone
+
+    strictEqual(requestsToOrigin, 1)
+    deepStrictEqual(primaryRawTrailers, ['X-Trailer-Case', 'DoneValue'])
+    deepStrictEqual(waiterRawTrailers, ['X-Trailer-Case', 'DoneValue'])
+  })
+
+  test('isolates mutable rawHeaders/rawTrailers and allows assignment on waiting controllers', () => {
+    let capturedHandler
+    const mockController = {
+      resume () {},
+      pause () {},
+      abort () {},
+      paused: false,
+      aborted: false,
+      reason: null,
+      rawHeaders: [Buffer.from('Content-Encoding'), Buffer.from('gzip'), Buffer.from('X-Keep'), Buffer.from('1')],
+      rawTrailers: [Buffer.from('X-Trailer'), Buffer.from('orig')]
+    }
+
+    const baseDispatcher = {
+      dispatch (_opts, handler) {
+        capturedHandler = handler
+        return true
+      }
+    }
+
+    const dispatcher = interceptors.deduplicate()(baseDispatcher.dispatch.bind(baseDispatcher))
+    const reqOpts = { origin: 'http://example.com', path: '/iso', method: 'GET' }
+
+    const observed = {}
+
+    dispatcher(reqOpts, {
+      onRequestStart () {},
+      onResponseStart (controller) {
+        controller.rawHeaders[3][0] = 0x41 // 'A' (in-place Buffer mutation)
+        controller.rawHeaders.splice(0, 2)
+        observed.primaryHeaders = controller.rawHeaders.map((b) => b.toString())
+      },
+      onResponseData () {},
+      onResponseEnd (controller) {
+        controller.rawTrailers[1][0] = 0x42 // 'B' (in-place Buffer mutation)
+        controller.rawTrailers.splice(0, 2)
+        observed.primaryTrailers = controller.rawTrailers.map((b) => b.toString())
+      },
+      onResponseError () {}
+    })
+
+    dispatcher(reqOpts, {
+      onRequestStart () {},
+      onResponseStart (controller) {
+        controller.rawHeaders[3][0] = 0x57 // 'W' (in-place Buffer mutation before override)
+        controller.rawHeaders = [Buffer.from('X-Override'), Buffer.from('custom')]
+        observed.waiter1Headers = controller.rawHeaders.map((b) => b.toString())
+      },
+      onResponseData () {},
+      onResponseEnd (controller) {
+        controller.rawTrailers[1][0] = 0x54 // 'T' (in-place Buffer mutation)
+        observed.waiter1MutatedTrailer = controller.rawTrailers[1].toString()
+        controller.rawTrailers = [Buffer.from('X-Trailer-Override'), Buffer.from('replaced')]
+        observed.waiter1Trailers = controller.rawTrailers.map((b) => b.toString())
+      },
+      onResponseError () {}
+    })
+
+    dispatcher(reqOpts, {
+      onRequestStart () {},
+      onResponseStart (controller) {
+        controller.rawHeaders.push(Buffer.from('X-Extra'), Buffer.from('2'))
+        observed.waiter2Headers = controller.rawHeaders.map((b) => b.toString())
+      },
+      onResponseData () {},
+      onResponseEnd (controller) {
+        observed.waiter2Trailers = controller.rawTrailers.map((b) => b.toString())
+      },
+      onResponseError () {}
+    })
+
+    capturedHandler.onRequestStart(mockController, {})
+    capturedHandler.onResponseStart(mockController, 200, { 'content-encoding': 'gzip', 'x-keep': '1' }, 'OK')
+
+    // Late joiner after onResponseStart but before onResponseData
+    dispatcher(reqOpts, {
+      onRequestStart (controller) {
+        // An override made during onRequestStart must not mask the replayed response headers
+        controller.rawHeaders = []
+      },
+      onResponseStart (controller) {
+        observed.lateHeaders = controller.rawHeaders.map((b) => b.toString())
+        controller.pause()
+        observed.lateController = controller
+      },
+      onResponseData (controller) {
+        // An override made while draining buffered chunks after primary end must not mask trailers
+        controller.rawTrailers = []
+      },
+      onResponseEnd (controller) {
+        observed.lateTrailers = controller.rawTrailers.map((b) => b.toString())
+      },
+      onResponseError () {}
+    })
+
+    capturedHandler.onResponseData(mockController, Buffer.from('body'))
+    capturedHandler.onResponseEnd(mockController, { 'x-trailer': 'orig' })
+    observed.lateController.resume()
+
+    deepStrictEqual(observed.primaryHeaders, ['X-Keep', 'A'])
+    deepStrictEqual(observed.waiter1Headers, ['X-Override', 'custom'])
+    strictEqual(observed.waiter1MutatedTrailer, 'Trig')
+    deepStrictEqual(observed.waiter2Headers, ['Content-Encoding', 'gzip', 'X-Keep', '1', 'X-Extra', '2'])
+    deepStrictEqual(observed.lateHeaders, ['Content-Encoding', 'gzip', 'X-Keep', '1'])
+    deepStrictEqual(observed.primaryTrailers, [])
+    deepStrictEqual(observed.waiter1Trailers, ['X-Trailer-Override', 'replaced'])
+    deepStrictEqual(observed.waiter2Trailers, ['X-Trailer', 'orig'])
+    deepStrictEqual(observed.lateTrailers, ['X-Trailer', 'orig'])
+  })
+
+  test('resets waiting controller rawHeaders override across informational and final responses', () => {
+    let capturedHandler
+    const mockController = {
+      resume () {},
+      pause () {},
+      abort () {},
+      paused: false,
+      aborted: false,
+      reason: null,
+      rawHeaders: [Buffer.from('Link'), Buffer.from('</a.css>; rel=preload')],
+      rawTrailers: []
+    }
+
+    const baseDispatcher = {
+      dispatch (_opts, handler) {
+        capturedHandler = handler
+        return true
+      }
+    }
+
+    const dispatcher = interceptors.deduplicate()(baseDispatcher.dispatch.bind(baseDispatcher))
+    const reqOpts = { origin: 'http://example.com', path: '/early-hints', method: 'GET' }
+
+    const waiterObserved = []
+
+    dispatcher(reqOpts, {
+      onRequestStart () {},
+      onResponseStart () {},
+      onResponseData () {},
+      onResponseEnd () {},
+      onResponseError () {}
+    })
+
+    dispatcher(reqOpts, {
+      onRequestStart () {},
+      onResponseStart (controller, statusCode) {
+        if (statusCode === 103) {
+          controller.rawHeaders = [Buffer.from('X-Hint-Override'), Buffer.from('1')]
+        }
+        waiterObserved.push({
+          statusCode,
+          rawHeaders: controller.rawHeaders?.map((b) => b.toString())
+        })
+      },
+      onResponseData () {},
+      onResponseEnd () {},
+      onResponseError () {}
+    })
+
+    capturedHandler.onRequestStart(mockController, {})
+    capturedHandler.onResponseStart(mockController, 103, { link: '</a.css>; rel=preload' }, 'Early Hints')
+
+    mockController.rawHeaders = [Buffer.from('X-Final'), Buffer.from('ok')]
+    capturedHandler.onResponseStart(mockController, 200, { 'x-final': 'ok' }, 'OK')
+    capturedHandler.onResponseEnd(mockController, {})
+
+    deepStrictEqual(waiterObserved, [
+      { statusCode: 103, rawHeaders: ['X-Hint-Override', '1'] },
+      { statusCode: 200, rawHeaders: ['X-Final', 'ok'] }
+    ])
+  })
+
+  test('retains rawHeaders override for a waiter attached reentrantly during primary onResponseStart', () => {
+    let capturedHandler
+    const mockController = {
+      resume () {},
+      pause () {},
+      abort () {},
+      paused: false,
+      aborted: false,
+      reason: null,
+      rawHeaders: [Buffer.from('X-Orig'), Buffer.from('1')],
+      rawTrailers: []
+    }
+
+    const baseDispatcher = {
+      dispatch (_opts, handler) {
+        capturedHandler = handler
+        return true
+      }
+    }
+
+    const dispatcher = interceptors.deduplicate()(baseDispatcher.dispatch.bind(baseDispatcher))
+    const reqOpts = { origin: 'http://example.com', path: '/reentrant', method: 'GET' }
+
+    let reentrantStarts = 0
+    let reentrantHeadersInData
+
+    dispatcher(reqOpts, {
+      onRequestStart () {},
+      onResponseStart () {
+        dispatcher(reqOpts, {
+          onRequestStart () {},
+          onResponseStart (controller) {
+            reentrantStarts++
+            controller.rawHeaders = [Buffer.from('X-Reentrant'), Buffer.from('kept')]
+          },
+          onResponseData (controller) {
+            reentrantHeadersInData = controller.rawHeaders.map((b) => b.toString())
+          },
+          onResponseEnd () {},
+          onResponseError () {}
+        })
+      },
+      onResponseData () {},
+      onResponseEnd () {},
+      onResponseError () {}
+    })
+
+    capturedHandler.onRequestStart(mockController, {})
+    capturedHandler.onResponseStart(mockController, 200, { 'x-orig': '1' }, 'OK')
+    capturedHandler.onResponseData(mockController, Buffer.from('body'))
+    capturedHandler.onResponseEnd(mockController, {})
+
+    strictEqual(reentrantStarts, 1)
+    deepStrictEqual(reentrantHeadersInData, ['X-Reentrant', 'kept'])
+  })
+
+  test('isolates object-shaped HTTP/2 rawHeaders across primary and waiting controllers', () => {
+    let capturedHandler
+    const h2Headers = { 'content-encoding': 'gzip', 'set-cookie': ['a=1'] }
+    Object.defineProperty(h2Headers, '__proto__', {
+      value: 'proto-header',
+      enumerable: true,
+      configurable: true,
+      writable: true
+    })
+    const mockController = {
+      resume () {},
+      pause () {},
+      abort () {},
+      paused: false,
+      aborted: false,
+      reason: null,
+      rawHeaders: h2Headers,
+      rawTrailers: { 'x-h2-trailer': ['t1'] }
+    }
+
+    const baseDispatcher = {
+      dispatch (_opts, handler) {
+        capturedHandler = handler
+        return true
+      }
+    }
+
+    const dispatcher = interceptors.deduplicate()(baseDispatcher.dispatch.bind(baseDispatcher))
+    const reqOpts = { origin: 'http://example.com', path: '/h2-iso', method: 'GET' }
+
+    const observed = {}
+
+    dispatcher(reqOpts, {
+      onRequestStart () {},
+      onResponseStart (controller) {
+        observed.primaryHeaders = { ...controller.rawHeaders, 'set-cookie': [...controller.rawHeaders['set-cookie']] }
+      },
+      onResponseData () {},
+      onResponseEnd (controller) {
+        observed.primaryTrailers = controller.rawTrailers
+      },
+      onResponseError () {}
+    })
+
+    dispatcher(reqOpts, {
+      onRequestStart () {},
+      onResponseStart (controller) {
+        delete controller.rawHeaders['content-encoding']
+        controller.rawHeaders['set-cookie'].push('b=2')
+        observed.waiter1Headers = controller.rawHeaders
+      },
+      onResponseData () {},
+      onResponseEnd (controller) {
+        controller.rawTrailers['x-h2-trailer'].push('t2')
+        observed.waiter1Trailers = controller.rawTrailers
+      },
+      onResponseError () {}
+    })
+
+    dispatcher(reqOpts, {
+      onRequestStart () {},
+      onResponseStart (controller) {
+        observed.waiter2Headers = controller.rawHeaders
+      },
+      onResponseData () {},
+      onResponseEnd (controller) {
+        observed.waiter2Trailers = controller.rawTrailers
+      },
+      onResponseError () {}
+    })
+
+    capturedHandler.onRequestStart(mockController, {})
+    capturedHandler.onResponseStart(mockController, 200, h2Headers, '')
+    capturedHandler.onResponseData(mockController, Buffer.from('body'))
+    capturedHandler.onResponseEnd(mockController, { 'x-h2-trailer': ['t1'] })
+
+    strictEqual(Object.hasOwn(observed.waiter2Headers, '__proto__'), true)
+    strictEqual(Object.getOwnPropertyDescriptor(observed.waiter2Headers, '__proto__').value, 'proto-header')
+    strictEqual(Object.getPrototypeOf(observed.waiter2Headers), Object.prototype)
+    Reflect.deleteProperty(observed.waiter1Headers, '__proto__')
+    Reflect.deleteProperty(observed.waiter2Headers, '__proto__')
+    Reflect.deleteProperty(observed.primaryHeaders, '__proto__')
+    Reflect.deleteProperty(h2Headers, '__proto__')
+
+    deepStrictEqual(observed.primaryHeaders, { 'content-encoding': 'gzip', 'set-cookie': ['a=1'] })
+    deepStrictEqual(h2Headers, { 'content-encoding': 'gzip', 'set-cookie': ['a=1'] })
+    deepStrictEqual(observed.waiter1Headers, { 'set-cookie': ['a=1', 'b=2'] })
+    deepStrictEqual(observed.waiter2Headers, { 'content-encoding': 'gzip', 'set-cookie': ['a=1'] })
+    deepStrictEqual(observed.primaryTrailers, { 'x-h2-trailer': ['t1'] })
+    deepStrictEqual(observed.waiter1Trailers, { 'x-h2-trailer': ['t1', 't2'] })
+    deepStrictEqual(observed.waiter2Trailers, { 'x-h2-trailer': ['t1'] })
   })
 })
