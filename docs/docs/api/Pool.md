@@ -57,9 +57,11 @@ added: v1.0.0
   * `connections` {number|null} The maximum number of [`Client`][] instances the
     pool may create. When set to `null` the pool creates an unlimited number of
     clients. **Default:** `null`.
-  * `clientTtl` {number|null} The amount of time, in milliseconds, before an idle
-    [`Client`][] is removed from the pool and closed. When set to `null` clients
-    are never removed based on age. **Default:** `null`.
+  * `clientTtl` {number|null} The maximum connection age, in milliseconds,
+    for a [`Client`][] to remain eligible for new requests. The pool checks the
+    age when selecting a client, not on a timer. It removes an expired client
+    from the pool and lets its assigned requests finish before closing it. Use
+    `null` to disable age-based removal. **Default:** `null`.
 
 Creates a new `Pool` against `url`. If `connections` is provided it must be a
 finite, non-negative number, otherwise an [`InvalidArgumentError`][] is thrown.
