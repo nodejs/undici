@@ -124,6 +124,42 @@ test('request dump', async (t) => {
   await t.completed
 })
 
+test('request dump with limit 0', async (t) => {
+  t = tspl(t, { plan: 3 })
+
+  const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
+    res.setHeader('content-length', 5)
+    res.end('hello')
+  })
+  after(() => {
+    server.closeAllConnections?.()
+    server.close()
+  })
+
+  server.listen(0, () => {
+    const client = new Client(`http://localhost:${server.address().port}`)
+    after(() => client.destroy())
+
+    let dumped = false
+    client.on('disconnect', () => {
+      t.strictEqual(dumped, true)
+    })
+    client.request({
+      path: '/',
+      method: 'GET'
+    }, (err, { body }) => {
+      t.ifError(err)
+      body.on('data', () => t.fail())
+      body.dump({ limit: 0 }).then(() => {
+        dumped = true
+        t.ok(true, 'pass')
+      })
+    })
+  })
+
+  await t.completed
+})
+
 test('request dump with abort signal', async (t) => {
   t = tspl(t, { plan: 4 })
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
