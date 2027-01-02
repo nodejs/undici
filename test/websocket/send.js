@@ -205,6 +205,56 @@ describe('Sending data to a server', () => {
     t.assert.deepStrictEqual(data, Buffer.from('hello'))
   })
 
+  test('Send with an unreadable Blob fails the connection and discards queued data', async (t) => {
+    const server = new WebSocketServer({ port: 0 })
+    const ws = new WebSocket(`ws://localhost:${server.address().port}`)
+    registerCleanup(t, ws, server)
+
+    const connection = once(server, 'connection')
+    await once(ws, 'open')
+    const [socket] = await connection
+
+    const firstMessage = once(socket, 'message')
+    ws.send('before')
+    const [firstData] = await firstMessage
+    t.assert.strictEqual(firstData.toString(), 'before')
+
+    const events = []
+    ws.addEventListener('error', () => events.push('error'))
+    ws.addEventListener('close', (event) => {
+      events.push(`close:${event.code}:${event.wasClean}`)
+    })
+
+    let onUnhandled
+    let onClose
+    const outcome = await new Promise((resolve) => {
+      const cleanup = () => {
+        process.off('unhandledRejection', onUnhandled)
+        ws.removeEventListener('close', onClose)
+      }
+      onUnhandled = (error) => {
+        cleanup()
+        resolve({ error })
+      }
+      onClose = (event) => {
+        cleanup()
+        resolve({ event })
+      }
+      process.once('unhandledRejection', onUnhandled)
+      ws.addEventListener('close', onClose, { once: true })
+
+      const blob = new Blob(['unreadable'])
+      blob.arrayBuffer = () => Promise.reject(new Error('unreadable blob'))
+      ws.send(blob)
+      ws.send('after')
+    })
+
+    t.assert.strictEqual(outcome.error, undefined)
+    t.assert.strictEqual(outcome.event.code, 1006)
+    t.assert.strictEqual(outcome.event.wasClean, false)
+    t.assert.deepStrictEqual(events, ['error', 'close:1006:false'])
+  })
+
   test('Cannot send with SharedArrayBuffer', async (t) => {
     const sab = new SharedArrayBuffer(0)
     const server = new WebSocketServer({ port: 0 })
