@@ -278,3 +278,70 @@ test('Node.js global fetch preserves headers and decoding with an undici Agent d
   const result = runNode(script)
   assert.strictEqual(result.status, 0, result.stderr)
 })
+
+// https://github.com/nodejs/undici/issues/5500#issuecomment-7514580779
+function runLegacyScenario (scenario) {
+  const result = spawnSync(process.execPath, [join(cwd, 'test/fixtures/legacy-global-dispatcher.js'), scenario], {
+    cwd,
+    encoding: 'utf8',
+    timeout: 30_000
+  })
+  assert.strictEqual(result.status, 0, result.stderr)
+  return JSON.parse(result.stdout)
+}
+
+test('importing Undici keeps and uses a legacy global dispatcher that is already set', () => {
+  assert.deepStrictEqual(runLegacyScenario('set-before-import'), {
+    keptLegacy: true,
+    undiciFetch: true,
+    undiciRequest: true,
+    undiciPost: true,
+    globalFetch: true,
+    stillKeptLegacy: true
+  })
+})
+
+test('Undici follows a legacy global dispatcher that an older undici sets later', () => {
+  assert.deepStrictEqual(runLegacyScenario('set-after-import'), {
+    followed: true,
+    undiciFetch: true,
+    keptLegacy: true
+  })
+})
+
+test('setGlobalDispatcher replaces a legacy global dispatcher', () => {
+  assert.deepStrictEqual(runLegacyScenario('explicit-set-wins'), {
+    current: true,
+    legacyReplaced: true,
+    bodies: ['ok', 'ok'],
+    legacyUnused: true
+  })
+})
+
+test('restoring the dispatcher from getGlobalDispatcher puts the legacy dispatcher back', () => {
+  assert.deepStrictEqual(runLegacyScenario('restore'), {
+    current: true,
+    legacyRestored: true,
+    undiciFetch: true,
+    globalFetch: true
+  })
+})
+
+test('importing Undici uses a legacy global dispatcher when globalThis is frozen', () => {
+  assert.deepStrictEqual(runLegacyScenario('frozen'), {
+    keptLegacy: true,
+    currentSlotEmpty: true,
+    undiciFetch: true
+  })
+})
+
+test('importing Undici after Node.js global fetch keeps the bundled dispatcher working', () => {
+  assert.deepStrictEqual(runLegacyScenario('global-fetch-first'), {
+    first: 'ok',
+    keptLegacy: true,
+    keptCurrent: true,
+    undiciFetch: 'ok',
+    undiciRequest: 'ok',
+    globalFetch: 'ok'
+  })
+})
