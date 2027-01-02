@@ -8,7 +8,6 @@ const { test, after } = require('node:test')
 const { Client, Pool, errors } = require('../..')
 const { createServer } = require('node:http')
 const pem = require('@metcoder95/https-pem')
-const { tspl } = require('@matteo.collina/tspl')
 
 const { kSocket } = require('../../lib/core/symbols')
 const { wrapWithAsyncIterable, maybeWrapStream, consts } = require('../utils/async-iterators')
@@ -18,18 +17,18 @@ const { closeServerAsPromise } = require('../utils/node-http')
 class IteratorError extends Error {}
 
 test('GET errors and reconnect with pipelining 1', async (t) => {
-  const p = tspl(t, { plan: 9 })
+  t.plan(9, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true })
 
   server.once('request', (req, res) => {
     // first request received, destroying
-    p.ok(1)
+    t.assert.ok(1)
     res.socket.destroy()
 
     server.once('request', (req, res) => {
-      p.strictEqual('/', req.url)
-      p.strictEqual('GET', req.method)
+      t.assert.strictEqual('/', req.url)
+      t.assert.strictEqual('GET', req.method)
       res.setHeader('content-type', 'text/plain')
       res.end('hello')
     })
@@ -43,25 +42,23 @@ test('GET errors and reconnect with pipelining 1', async (t) => {
     t.after(client.destroy.bind(client))
 
     client.request({ path: '/', method: 'GET', idempotent: false, opaque: 'asd' }, (err, data) => {
-      p.ok(err instanceof Error) // we are expecting an error
-      p.strictEqual(data.opaque, 'asd')
+      t.assert.ok(err instanceof Error) // we are expecting an error
+      t.assert.strictEqual(data.opaque, 'asd')
     })
 
     client.request({ path: '/', method: 'GET' }, (err, { statusCode, headers, body }) => {
-      p.ifError(err)
-      p.strictEqual(statusCode, 200)
-      p.strictEqual(headers['content-type'], 'text/plain')
+      t.assert.ifError(err)
+      t.assert.strictEqual(statusCode, 200)
+      t.assert.strictEqual(headers['content-type'], 'text/plain')
       const bufs = []
       body.on('data', (buf) => {
         bufs.push(buf)
       })
       body.on('end', () => {
-        p.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+        t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
       })
     })
   })
-
-  await p.completed
 })
 
 test('GET errors and reconnect with pipelining 3', async (t) => {
@@ -69,12 +66,12 @@ test('GET errors and reconnect with pipelining 3', async (t) => {
   const requestsThatWillError = 3
   let requests = 0
 
-  const p = tspl(t, { plan: 6 + requestsThatWillError * 3 })
+  t.plan(6 + requestsThatWillError * 3, { wait: true })
 
   server.on('request', (req, res) => {
     if (requests++ < requestsThatWillError) {
       // request received, destroying
-      p.ok(1)
+      t.assert.ok(1)
 
       // socket might not be there if it was destroyed by another
       // pipelined request
@@ -82,8 +79,8 @@ test('GET errors and reconnect with pipelining 3', async (t) => {
         res.socket.destroy()
       }
     } else {
-      p.strictEqual('/', req.url)
-      p.strictEqual('GET', req.method)
+      t.assert.strictEqual('/', req.url)
+      t.assert.strictEqual('GET', req.method)
       res.setHeader('content-type', 'text/plain')
       res.end('hello')
     }
@@ -99,27 +96,25 @@ test('GET errors and reconnect with pipelining 3', async (t) => {
     // all of these will error
     for (let i = 0; i < 3; i++) {
       client.request({ path: '/', method: 'GET', idempotent: false, opaque: 'asd' }, (err, data) => {
-        p.ok(err instanceof Error) // we are expecting an error
-        p.strictEqual(data.opaque, 'asd')
+        t.assert.ok(err instanceof Error) // we are expecting an error
+        t.assert.strictEqual(data.opaque, 'asd')
       })
     }
 
     // this will be queued up
     client.request({ path: '/', method: 'GET', idempotent: false }, (err, { statusCode, headers, body }) => {
-      p.ifError(err)
-      p.strictEqual(statusCode, 200)
-      p.strictEqual(headers['content-type'], 'text/plain')
+      t.assert.ifError(err)
+      t.assert.strictEqual(statusCode, 200)
+      t.assert.strictEqual(headers['content-type'], 'text/plain')
       const bufs = []
       body.on('data', (buf) => {
         bufs.push(buf)
       })
       body.on('end', () => {
-        p.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+        t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
       })
     })
   })
-
-  await p.completed
 })
 
 function installErrorAndReconnectServer (server, p, { contentLength, trackPostWithPlan }) {
@@ -181,10 +176,10 @@ function installErrorAndReconnectServer (server, p, { contentLength, trackPostWi
 function errorAndPipelining (type) {
   test(`POST with a ${type} that errors and pipelining 1 should reconnect`, async (t) => {
     const trackPostWithPlan = type !== consts.STREAM
-    const p = tspl(t, { plan: trackPostWithPlan ? 12 : 8 })
+    t.plan(trackPostWithPlan ? 12 : 8, { wait: true })
 
     const server = createServer({ joinDuplicateHeaders: true })
-    installErrorAndReconnectServer(server, p, {
+    installErrorAndReconnectServer(server, t.assert, {
       contentLength: '42',
       trackPostWithPlan
     })
@@ -209,26 +204,24 @@ function errorAndPipelining (type) {
           }
         }), type)
       }, (err, data) => {
-        p.strictEqual(err.message, 'kaboom')
-        p.strictEqual(data.opaque, 'asd')
+        t.assert.strictEqual(err.message, 'kaboom')
+        t.assert.strictEqual(data.opaque, 'asd')
       })
 
       // this will be queued up
       client.request({ path: '/', method: 'GET', idempotent: false }, (err, { statusCode, headers, body }) => {
-        p.ifError(err)
-        p.strictEqual(statusCode, 200)
-        p.strictEqual(headers['content-type'], 'text/plain')
+        t.assert.ifError(err)
+        t.assert.strictEqual(statusCode, 200)
+        t.assert.strictEqual(headers['content-type'], 'text/plain')
         const bufs = []
         body.on('data', (buf) => {
           bufs.push(buf)
         })
         body.on('end', () => {
-          p.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+          t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
         })
       })
     })
-
-    await p.completed
   })
 }
 
@@ -238,10 +231,10 @@ errorAndPipelining(consts.ASYNC_ITERATOR)
 function errorAndChunkedEncodingPipelining (type) {
   test(`POST with chunked encoding, ${type} body that errors and pipelining 1 should reconnect`, async (t) => {
     const trackPostWithPlan = type !== consts.STREAM
-    const p = tspl(t, { plan: trackPostWithPlan ? 12 : 8 })
+    t.plan(trackPostWithPlan ? 12 : 8, { wait: true })
 
     const server = createServer({ joinDuplicateHeaders: true })
-    installErrorAndReconnectServer(server, p, {
+    installErrorAndReconnectServer(server, t.assert, {
       contentLength: undefined,
       trackPostWithPlan
     })
@@ -262,25 +255,24 @@ function errorAndChunkedEncodingPipelining (type) {
           }
         }), type)
       }, (err, data) => {
-        p.strictEqual(err.message, 'kaboom')
-        p.strictEqual(data.opaque, 'asd')
+        t.assert.strictEqual(err.message, 'kaboom')
+        t.assert.strictEqual(data.opaque, 'asd')
       })
 
       // this will be queued up
       client.request({ path: '/', method: 'GET' }, (err, { statusCode, headers, body }) => {
-        p.ifError(err)
-        p.strictEqual(statusCode, 200)
-        p.strictEqual(headers['content-type'], 'text/plain')
+        t.assert.ifError(err)
+        t.assert.strictEqual(statusCode, 200)
+        t.assert.strictEqual(headers['content-type'], 'text/plain')
         const bufs = []
         body.on('data', (buf) => {
           bufs.push(buf)
         })
         body.on('end', () => {
-          p.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+          t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
         })
       })
     })
-    await p.completed
   })
 }
 
@@ -830,7 +822,7 @@ test('invalid options throws', (t, done) => {
 })
 
 test('POST which fails should error response', async (t) => {
-  const p = tspl(t, { plan: 6 })
+  t.plan(6, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true })
   server.on('request', (req, res) => {
@@ -846,7 +838,7 @@ test('POST which fails should error response', async (t) => {
 
     function checkError (err) {
       // Different platforms error with different codes...
-      p.ok(
+      t.assert.ok(
         err.code === 'EPIPE' ||
         err.code === 'ECONNRESET' ||
         err.code === 'UND_ERR_SOCKET' ||
@@ -916,12 +908,10 @@ test('POST which fails should error response', async (t) => {
       })
     }
   })
-
-  await p.completed
 })
 
 test('client destroy cleanup', async (t) => {
-  const p = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const _err = new Error('kaboom')
   let client
@@ -929,7 +919,7 @@ test('client destroy cleanup', async (t) => {
   server.once('request', (req, res) => {
     req.once('data', () => {
       client.destroy(_err, (err) => {
-        p.ifError(err)
+        t.assert.ifError(err)
       })
     })
   })
@@ -942,7 +932,7 @@ test('client destroy cleanup', async (t) => {
     const body = new Readable({ read () {} })
     body.push('asd')
     body.on('error', (err) => {
-      p.strictEqual(err, _err)
+      t.assert.strictEqual(err, _err)
     })
 
     client.request({
@@ -950,15 +940,13 @@ test('client destroy cleanup', async (t) => {
       method: 'POST',
       body
     }, (err, data) => {
-      p.strictEqual(err, _err)
+      t.assert.strictEqual(err, _err)
     })
   })
-
-  await p.completed
 })
 
 test('throwing async-iterator causes error', async (t) => {
-  const p = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end(Buffer.alloc(4 + 1, 'a'))
@@ -977,15 +965,13 @@ test('throwing async-iterator causes error', async (t) => {
         throw new IteratorError('bad iterator')
       })()
     }, (err) => {
-      p.ok(err instanceof IteratorError)
+      t.assert.ok(err instanceof IteratorError)
     })
   })
-
-  await p.completed
 })
 
 test('client async-iterator destroy cleanup', async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const _err = new Error('kaboom')
   let client
@@ -993,7 +979,7 @@ test('client async-iterator destroy cleanup', async (t) => {
   server.once('request', (req, res) => {
     req.once('data', () => {
       client.destroy(_err, (err) => {
-        p.ifError(err)
+        t.assert.ifError(err)
       })
     })
   })
@@ -1010,15 +996,13 @@ test('client async-iterator destroy cleanup', async (t) => {
       method: 'POST',
       body
     }, (err, data) => {
-      p.strictEqual(err, _err)
+      t.assert.strictEqual(err, _err)
     })
   })
-
-  await p.completed
 })
 
 test('GET errors body', async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true })
   server.once('request', (req, res) => {
@@ -1034,19 +1018,17 @@ test('GET errors body', async (t) => {
     t.after(client.destroy.bind(client))
 
     client.request({ path: '/', method: 'GET' }, (err, { statusCode, headers, body }) => {
-      p.ifError(err)
+      t.assert.ifError(err)
       body.resume()
       body.on('error', err => (
-        p.ok(err)
+        t.assert.ok(err)
       ))
     })
   })
-
-  await p.completed
 })
 
 test('validate request body', async (t) => {
-  const p = tspl(t, { plan: 6 })
+  t.plan(6, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('asd')
@@ -1062,7 +1044,7 @@ test('validate request body', async (t) => {
       method: 'POST',
       body: /asdasd/
     }, (err, data) => {
-      p.ok(err instanceof errors.InvalidArgumentError)
+      t.assert.ok(err instanceof errors.InvalidArgumentError)
     })
 
     client.request({
@@ -1070,7 +1052,7 @@ test('validate request body', async (t) => {
       method: 'POST',
       body: 0
     }, (err, data) => {
-      p.ok(err instanceof errors.InvalidArgumentError)
+      t.assert.ok(err instanceof errors.InvalidArgumentError)
     })
 
     client.request({
@@ -1078,7 +1060,7 @@ test('validate request body', async (t) => {
       method: 'POST',
       body: false
     }, (err, data) => {
-      p.ok(err instanceof errors.InvalidArgumentError)
+      t.assert.ok(err instanceof errors.InvalidArgumentError)
     })
 
     client.request({
@@ -1086,7 +1068,7 @@ test('validate request body', async (t) => {
       method: 'POST',
       body: ''
     }, (err, data) => {
-      p.ifError(err)
+      t.assert.ifError(err)
       data.body.resume()
     })
 
@@ -1095,7 +1077,7 @@ test('validate request body', async (t) => {
       method: 'POST',
       body: new Uint8Array()
     }, (err, data) => {
-      p.ifError(err)
+      t.assert.ifError(err)
       data.body.resume()
     })
 
@@ -1104,17 +1086,15 @@ test('validate request body', async (t) => {
       method: 'POST',
       body: Buffer.alloc(10)
     }, (err, data) => {
-      p.ifError(err)
+      t.assert.ifError(err)
       data.body.resume()
     })
   })
-
-  await p.completed
 })
 
 function socketFailWrite (type) {
   test(`socket fail while writing ${type} request body`, async (t) => {
-    const p = tspl(t, { plan: 2 })
+    t.plan(2, { wait: true })
 
     const server = createServer({ joinDuplicateHeaders: true })
     server.once('request', (req, res) => {
@@ -1139,14 +1119,12 @@ function socketFailWrite (type) {
         method: 'POST',
         body
       }, (err) => {
-        p.ok(err)
+        t.assert.ok(err)
       })
       client.close((err) => {
-        p.ifError(err)
+        t.assert.ifError(err)
       })
     })
-
-    await p.completed
   })
 }
 socketFailWrite(consts.STREAM)
@@ -1154,7 +1132,7 @@ socketFailWrite(consts.ASYNC_ITERATOR)
 
 function socketFailEndWrite (type) {
   test(`socket fail while ending ${type} request body`, async (t) => {
-    const p = tspl(t, { plan: 3 })
+    t.plan(3, { wait: true })
 
     const server = createServer({ joinDuplicateHeaders: true })
     server.once('request', (req, res) => {
@@ -1183,17 +1161,15 @@ function socketFailEndWrite (type) {
         method: 'POST',
         body
       }, (err) => {
-        p.strictEqual(err, _err)
+        t.assert.strictEqual(err, _err)
       })
       client.close((err) => {
-        p.ifError(err)
+        t.assert.ifError(err)
         client.close((err) => {
-          p.ok(err instanceof errors.ClientDestroyedError)
+          t.assert.ok(err instanceof errors.ClientDestroyedError)
         })
       })
     })
-
-    await p.completed
   })
 }
 
@@ -1201,7 +1177,7 @@ socketFailEndWrite(consts.STREAM)
 socketFailEndWrite(consts.ASYNC_ITERATOR)
 
 test('queued request should not fail on socket destroy', async (t) => {
-  const p = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true })
   server.on('request', (req, res) => {
@@ -1219,28 +1195,26 @@ test('queued request should not fail on socket destroy', async (t) => {
       path: '/',
       method: 'GET'
     }, (err, data) => {
-      p.ifError(err)
+      t.assert.ifError(err)
       data.body.resume().on('error', () => {
-        p.ok(1)
+        t.assert.ok(1)
       })
       client[kSocket].destroy()
       client.request({
         path: '/',
         method: 'GET'
       }, (err, data) => {
-        p.ifError(err)
+        t.assert.ifError(err)
         data.body.resume().on('end', () => {
-          p.ok(1)
+          t.assert.ok(1)
         })
       })
     })
   })
-
-  await p.completed
 })
 
 test('queued request should fail on client destroy', async (t) => {
-  const p = tspl(t, { plan: 6 })
+  t.plan(6, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true })
   server.on('request', (req, res) => {
@@ -1259,14 +1233,14 @@ test('queued request should fail on client destroy', async (t) => {
       path: '/',
       method: 'GET'
     }, (err, data) => {
-      p.ifError(err)
+      t.assert.ifError(err)
       data.body.resume()
         .on('error', () => {
-          p.ok(1)
+          t.assert.ok(1)
         })
       client.destroy((err) => {
-        p.ifError(err)
-        p.strictEqual(requestErrored, true)
+        t.assert.ifError(err)
+        t.assert.strictEqual(requestErrored, true)
       })
     })
     client.request({
@@ -1275,16 +1249,14 @@ test('queued request should fail on client destroy', async (t) => {
       opaque: 'asd'
     }, (err, data) => {
       requestErrored = true
-      p.ok(err)
-      p.strictEqual(data.opaque, 'asd')
+      t.assert.ok(err)
+      t.assert.strictEqual(data.opaque, 'asd')
     })
   })
-
-  await p.completed
 })
 
 test('retry idempotent inflight', async (t) => {
-  const p = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true })
   server.on('request', (req, res) => {
@@ -1307,99 +1279,95 @@ test('retry idempotent inflight', async (t) => {
         }
       })
     }, (err) => {
-      p.ok(err)
+      t.assert.ok(err)
     })
     client.request({
       path: '/',
       method: 'GET'
     }, (err, data) => {
-      p.ifError(err)
+      t.assert.ifError(err)
       data.body.resume()
     })
     client.request({
       path: '/',
       method: 'GET'
     }, (err, data) => {
-      p.ifError(err)
+      t.assert.ifError(err)
       data.body.resume()
     })
   })
-
-  await p.completed
 })
 
 test('invalid opts', async (t) => {
-  const p = tspl(t, { plan: 7 })
+  t.plan(7, { wait: true })
 
   const client = new Client('http://localhost:5000')
   client.request(null, (err) => {
-    p.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
   })
   client.pipeline(null).on('error', (err) => {
-    p.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
   })
   client.request({
     path: '/',
     method: 'GET',
     highWaterMark: '1000'
   }, (err) => {
-    p.ok(err instanceof errors.InvalidArgumentError)
-    p.strictEqual(err.message, 'invalid highWaterMark')
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.strictEqual(err.message, 'invalid highWaterMark')
   })
   client.request({
     path: '/',
     method: 'GET',
     highWaterMark: -1
   }, (err) => {
-    p.ok(err instanceof errors.InvalidArgumentError)
-    p.strictEqual(err.message, 'invalid highWaterMark')
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.strictEqual(err.message, 'invalid highWaterMark')
   })
   client.request({
     path: '/',
     method: 'GET',
     highWaterMark: Number.NaN
   }, (err) => {
-    p.ok(err instanceof errors.InvalidArgumentError)
-    p.strictEqual(err.message, 'invalid highWaterMark')
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.strictEqual(err.message, 'invalid highWaterMark')
   })
-
-  await p.completed
 })
 
 test('default port for http and https', async (t) => {
-  const p = tspl(t, { plan: 4 })
+  t.plan(4)
 
   try {
     new Client(new URL('http://localhost:80')) // eslint-disable-line
-    p.ok('Should not throw')
+    t.assert.ok('Should not throw')
   } catch (err) {
-    p.fail(err)
+    t.assert.fail(err)
   }
 
   try {
     new Client(new URL('http://localhost')) // eslint-disable-line
-    p.ok('Should not throw')
+    t.assert.ok('Should not throw')
   } catch (err) {
-    p.fail(err)
+    t.assert.fail(err)
   }
 
   try {
     new Client(new URL('https://localhost:443')) // eslint-disable-line
-    p.ok('Should not throw')
+    t.assert.ok('Should not throw')
   } catch (err) {
-    p.fail(err)
+    t.assert.fail(err)
   }
 
   try {
     new Client(new URL('https://localhost')) // eslint-disable-line
-    p.ok('Should not throw')
+    t.assert.ok('Should not throw')
   } catch (err) {
-    p.fail(err)
+    t.assert.fail(err)
   }
 })
 
 test('CONNECT throws in next tick', async (t) => {
-  const p = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true })
   server.on('request', (req, res) => {
@@ -1415,7 +1383,7 @@ test('CONNECT throws in next tick', async (t) => {
       path: '/',
       method: 'GET'
     }, (err, data) => {
-      p.ifError(err)
+      t.assert.ifError(err)
       data.body
         .on('end', () => {
           let ticked = false
@@ -1423,47 +1391,43 @@ test('CONNECT throws in next tick', async (t) => {
             path: '/',
             method: 'CONNECT'
           }, (err) => {
-            p.ok(err)
-            p.strictEqual(ticked, true)
+            t.assert.ok(err)
+            t.assert.strictEqual(ticked, true)
           })
           ticked = true
         })
         .resume()
     })
   })
-
-  await p.completed
 })
 
 test('invalid signal', async (t) => {
-  const p = tspl(t, { plan: 8 })
+  t.plan(8, { wait: true })
 
   const client = new Client('http://localhost:3333')
   t.after(client.destroy.bind(client))
 
   let ticked = false
   client.request({ path: '/', method: 'GET', signal: {}, opaque: 'asd' }, (err, { opaque }) => {
-    p.strictEqual(ticked, true)
-    p.strictEqual(opaque, 'asd')
-    p.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.strictEqual(ticked, true)
+    t.assert.strictEqual(opaque, 'asd')
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
   })
   client.pipeline({ path: '/', method: 'GET', signal: {} }, () => {})
     .on('error', (err) => {
-      p.strictEqual(ticked, true)
-      p.ok(err instanceof errors.InvalidArgumentError)
+      t.assert.strictEqual(ticked, true)
+      t.assert.ok(err instanceof errors.InvalidArgumentError)
     })
   client.stream({ path: '/', method: 'GET', signal: {}, opaque: 'asd' }, () => {}, (err, { opaque }) => {
-    p.strictEqual(ticked, true)
-    p.strictEqual(opaque, 'asd')
-    p.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.strictEqual(ticked, true)
+    t.assert.strictEqual(opaque, 'asd')
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
   })
   ticked = true
-
-  await p.completed
 })
 
 test('invalid body chunk does not crash', async (t) => {
-  const p = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true })
   server.on('request', (req, res) => {
@@ -1485,30 +1449,25 @@ test('invalid body chunk does not crash', async (t) => {
       }),
       method: 'GET'
     }, (err) => {
-      p.strictEqual(err.code, 'ERR_INVALID_ARG_TYPE')
+      t.assert.strictEqual(err.code, 'ERR_INVALID_ARG_TYPE')
     })
   })
-
-  await p.completed
 })
 
 test('socket errors', async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
   const client = new Client('http://localhost:5554')
   t.after(client.destroy.bind(client))
 
   client.request({ path: '/', method: 'GET' }, (err, data) => {
-    p.ok(err)
+    t.assert.ok(err)
     // TODO: Why UND_ERR_SOCKET?
-    p.ok(err.code === 'ECONNREFUSED' || err.code === 'UND_ERR_SOCKET', err.code)
-    p.end()
+    t.assert.ok(err.code === 'ECONNREFUSED' || err.code === 'UND_ERR_SOCKET', err.code)
   })
-
-  await p.completed
 })
 
 test('headers overflow', (t, done) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2)
   const server = createServer({ joinDuplicateHeaders: true })
   server.on('request', (req, res) => {
     res.writeHead(200, {
@@ -1526,15 +1485,15 @@ test('headers overflow', (t, done) => {
     t.after(client.destroy.bind(client))
 
     client.request({ path: '/', method: 'GET' }, (err, data) => {
-      p.ok(err)
-      p.strictEqual(err.code, 'UND_ERR_HEADERS_OVERFLOW')
+      t.assert.ok(err)
+      t.assert.strictEqual(err.code, 'UND_ERR_HEADERS_OVERFLOW')
       done()
     })
   })
 })
 
 test('SocketError should expose socket details (net)', async (t) => {
-  const p = tspl(t, { plan: 8 })
+  t.plan(8, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true })
 
@@ -1548,27 +1507,26 @@ test('SocketError should expose socket details (net)', async (t) => {
     t.after(client.destroy.bind(client))
 
     client.request({ path: '/', method: 'GET' }, (err, data) => {
-      p.ok(err instanceof errors.SocketError)
+      t.assert.ok(err instanceof errors.SocketError)
       if (err.socket.remoteFamily === 'IPv4') {
-        p.strictEqual(err.socket.remoteFamily, 'IPv4')
-        p.strictEqual(err.socket.localAddress, '127.0.0.1')
-        p.strictEqual(err.socket.remoteAddress, '127.0.0.1')
+        t.assert.strictEqual(err.socket.remoteFamily, 'IPv4')
+        t.assert.strictEqual(err.socket.localAddress, '127.0.0.1')
+        t.assert.strictEqual(err.socket.remoteAddress, '127.0.0.1')
       } else {
-        p.strictEqual(err.socket.remoteFamily, 'IPv6')
-        p.strictEqual(err.socket.localAddress, '::1')
-        p.strictEqual(err.socket.remoteAddress, '::1')
+        t.assert.strictEqual(err.socket.remoteFamily, 'IPv6')
+        t.assert.strictEqual(err.socket.localAddress, '::1')
+        t.assert.strictEqual(err.socket.remoteAddress, '::1')
       }
-      p.ok(typeof err.socket.localPort === 'number')
-      p.ok(typeof err.socket.remotePort === 'number')
-      p.ok(typeof err.socket.bytesWritten === 'number')
-      p.ok(typeof err.socket.bytesRead === 'number')
+      t.assert.ok(typeof err.socket.localPort === 'number')
+      t.assert.ok(typeof err.socket.remotePort === 'number')
+      t.assert.ok(typeof err.socket.bytesWritten === 'number')
+      t.assert.ok(typeof err.socket.bytesRead === 'number')
     })
   })
-  await p.completed
 })
 
 test('SocketError should expose socket details (tls)', async (t) => {
-  const p = tspl(t, { plan: 8 })
+  t.plan(8, { wait: true })
 
   const server = https.createServer({ ...pem, joinDuplicateHeaders: true })
 
@@ -1586,28 +1544,26 @@ test('SocketError should expose socket details (tls)', async (t) => {
     t.after(client.destroy.bind(client))
 
     client.request({ path: '/', method: 'GET' }, (err, data) => {
-      p.ok(err instanceof errors.SocketError)
+      t.assert.ok(err instanceof errors.SocketError)
       if (err.socket.remoteFamily === 'IPv4') {
-        p.strictEqual(err.socket.remoteFamily, 'IPv4')
-        p.strictEqual(err.socket.localAddress, '127.0.0.1')
-        p.strictEqual(err.socket.remoteAddress, '127.0.0.1')
+        t.assert.strictEqual(err.socket.remoteFamily, 'IPv4')
+        t.assert.strictEqual(err.socket.localAddress, '127.0.0.1')
+        t.assert.strictEqual(err.socket.remoteAddress, '127.0.0.1')
       } else {
-        p.strictEqual(err.socket.remoteFamily, 'IPv6')
-        p.strictEqual(err.socket.localAddress, '::1')
-        p.strictEqual(err.socket.remoteAddress, '::1')
+        t.assert.strictEqual(err.socket.remoteFamily, 'IPv6')
+        t.assert.strictEqual(err.socket.localAddress, '::1')
+        t.assert.strictEqual(err.socket.remoteAddress, '::1')
       }
-      p.ok(typeof err.socket.localPort === 'number')
-      p.ok(typeof err.socket.remotePort === 'number')
-      p.ok(typeof err.socket.bytesWritten === 'number')
-      p.ok(typeof err.socket.bytesRead === 'number')
+      t.assert.ok(typeof err.socket.localPort === 'number')
+      t.assert.ok(typeof err.socket.remotePort === 'number')
+      t.assert.ok(typeof err.socket.bytesWritten === 'number')
+      t.assert.ok(typeof err.socket.bytesRead === 'number')
     })
   })
-
-  await p.completed
 })
 
 test('parser error', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = net.createServer({ joinDuplicateHeaders: true })
   server.once('connection', (socket) => {
@@ -1620,12 +1576,10 @@ test('parser error', async (t) => {
     after(() => client.destroy())
 
     client.request({ path: '/', method: 'GET' }, (err) => {
-      t.ok(err)
+      t.assert.ok(err)
       client.close((err) => {
-        t.ifError(err)
+        t.assert.ifError(err)
       })
     })
   })
-
-  await t.completed
 })

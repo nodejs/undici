@@ -5,7 +5,6 @@ const assert = require('node:assert/strict')
 const { createServer } = require('node:http')
 const { once } = require('node:events')
 const { createGzip, createDeflate, createBrotliCompress, createZstdCompress, deflateRawSync, deflateSync, gzipSync } = require('node:zlib')
-const { tspl } = require('@matteo.collina/tspl')
 
 const { Client, DecoratorHandler, errors, getGlobalDispatcher, setGlobalDispatcher, request, interceptors } = require('../..')
 const createDecompressInterceptor = require('../../lib/interceptor/decompress')
@@ -141,7 +140,7 @@ test('should preserve compression headers in request responses when preserveHead
 })
 
 test('should decompress gzip response', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const data = 'This is a test message for gzip compression validation.'
   const server = createServer({ joinDuplicateHeaders: true }, async (req, res) => {
@@ -175,15 +174,13 @@ test('should decompress gzip response', async t => {
 
   const body = await response.body.text()
 
-  t.equal(response.statusCode, 200)
-  t.equal(response.headers['content-encoding'], undefined)
-  t.equal(body, data)
-
-  await t.completed
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(response.headers['content-encoding'], undefined)
+  t.assert.equal(body, data)
 })
 
 test('retry composed before decompress can rewrite rawHeaders', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const data = 'ok'
   const compressed = gzipSync(data)
@@ -217,10 +214,8 @@ test('retry composed before decompress can rewrite rawHeaders', async t => {
     headers: { 'accept-encoding': 'gzip' }
   })
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), data)
-
-  await t.completed
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), data)
 })
 
 test('should preserve trailers when decompressing response', async t => {
@@ -248,7 +243,7 @@ test('should preserve trailers when decompressing response', async t => {
     await once(server, 'close')
   })
 
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const response = await client.request({
     method: 'GET',
@@ -257,10 +252,8 @@ test('should preserve trailers when decompressing response', async t => {
   })
   const body = await response.body.text()
 
-  t.equal(body, data)
-  t.deepEqual(response.trailers, { 'x-checksum': 'verified' })
-
-  await t.completed
+  t.assert.equal(body, data)
+  t.assert.deepEqual(response.trailers, { 'x-checksum': 'verified' })
 })
 
 test('should preserve representation headers and empty body for HEAD responses', async t => {
@@ -287,7 +280,7 @@ test('should preserve representation headers and empty body for HEAD responses',
     await once(server, 'close')
   })
 
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const response = await client.request({
     method: 'HEAD',
@@ -295,16 +288,14 @@ test('should preserve representation headers and empty body for HEAD responses',
   })
   const body = await response.body.text()
 
-  t.equal(response.statusCode, 200)
-  t.equal(response.headers['content-encoding'], 'gzip')
-  t.equal(response.headers['content-length'], `${compressedRepresentation.length}`)
-  t.equal(body, '')
-
-  await t.completed
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(response.headers['content-encoding'], 'gzip')
+  t.assert.equal(response.headers['content-length'], `${compressedRepresentation.length}`)
+  t.assert.equal(body, '')
 })
 
 test('should decompress deflate response', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, async (req, res) => {
     const deflate = createDeflate()
@@ -338,11 +329,9 @@ test('should decompress deflate response', async t => {
 
   const body = await response.body.text()
 
-  t.equal(response.statusCode, 200)
-  t.equal(response.headers['content-encoding'], undefined)
-  t.equal(body, 'This message is compressed with deflate algorithm!')
-
-  await t.completed
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(response.headers['content-encoding'], undefined)
+  t.assert.equal(body, 'This message is compressed with deflate algorithm!')
 })
 
 function decompressDeflate (...chunks) {
@@ -377,7 +366,7 @@ test('should reject a truncated zlib trailer after the compressed input ends', a
 })
 
 test('should decompress brotli response', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, async (req, res) => {
     const brotli = createBrotliCompress()
@@ -411,15 +400,13 @@ test('should decompress brotli response', async t => {
 
   const body = await response.body.text()
 
-  t.equal(response.statusCode, 200)
-  t.equal(response.headers['content-encoding'], undefined)
-  t.equal(body, 'This message is compressed with brotli compression!')
-
-  await t.completed
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(response.headers['content-encoding'], undefined)
+  t.assert.equal(body, 'This message is compressed with brotli compression!')
 })
 
 test('should decompress zstd response', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, async (req, res) => {
     const zstd = createZstdCompress()
@@ -453,15 +440,13 @@ test('should decompress zstd response', async t => {
 
   const body = await response.body.text()
 
-  t.equal(response.statusCode, 200)
-  t.equal(response.headers['content-encoding'], undefined)
-  t.equal(body, 'This message is compressed with zstd compression!')
-
-  await t.completed
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(response.headers['content-encoding'], undefined)
+  t.assert.equal(body, 'This message is compressed with zstd compression!')
 })
 
 test('should pass through uncompressed response', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.writeHead(200, {
@@ -490,15 +475,13 @@ test('should pass through uncompressed response', async t => {
 
   const body = await response.body.text()
 
-  t.equal(response.statusCode, 200)
-  t.equal(response.headers['content-type'], 'text/plain')
-  t.equal(body, 'This is uncompressed data')
-
-  await t.completed
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(response.headers['content-type'], 'text/plain')
+  t.assert.equal(body, 'This is uncompressed data')
 })
 
 test('should pass through unsupported encoding', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.writeHead(200, {
@@ -528,11 +511,9 @@ test('should pass through unsupported encoding', async t => {
 
   const body = await response.body.text()
 
-  t.equal(response.statusCode, 200)
-  t.equal(response.headers['content-encoding'], 'unsupported')
-  t.equal(body, 'This has unsupported encoding')
-
-  await t.completed
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(response.headers['content-encoding'], 'unsupported')
+  t.assert.equal(body, 'This has unsupported encoding')
 })
 
 // `constructor` and `__proto__` are the only Object.prototype member names that
@@ -540,7 +521,7 @@ test('should pass through unsupported encoding', async t => {
 // can actually put on the wire.
 for (const encoding of ['constructor', '__proto__', 'gzip, constructor']) {
   test(`should pass through an Object.prototype name as an encoding: ${encoding}`, async t => {
-    t = tspl(t, { plan: 3 })
+    t.plan(3, { wait: true })
 
     const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
       res.writeHead(200, {
@@ -570,16 +551,14 @@ for (const encoding of ['constructor', '__proto__', 'gzip, constructor']) {
 
     const body = await response.body.text()
 
-    t.equal(response.statusCode, 200)
-    t.equal(response.headers['content-encoding'], encoding)
-    t.equal(body, 'This has unsupported encoding')
-
-    await t.completed
+    t.assert.equal(response.statusCode, 200)
+    t.assert.equal(response.headers['content-encoding'], encoding)
+    t.assert.equal(body, 'This has unsupported encoding')
   })
 }
 
 test('should pass through error responses (4xx, 5xx)', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     const gzip = createGzip()
@@ -613,15 +592,13 @@ test('should pass through error responses (4xx, 5xx)', async t => {
 
   const body = await response.body.text()
 
-  t.equal(response.statusCode, 404)
-  t.equal(response.headers['content-encoding'], 'gzip')
-  t.notEqual(body, 'Not found error message')
-
-  await t.completed
+  t.assert.equal(response.statusCode, 404)
+  t.assert.equal(response.headers['content-encoding'], 'gzip')
+  t.assert.notEqual(body, 'Not found error message')
 })
 
 test('should pass through 204 No Content responses', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.writeHead(204, {
@@ -648,14 +625,12 @@ test('should pass through 204 No Content responses', async t => {
     path: '/'
   })
 
-  t.equal(response.statusCode, 204)
-  t.equal(response.headers['content-encoding'], 'gzip')
-
-  await t.completed
+  t.assert.equal(response.statusCode, 204)
+  t.assert.equal(response.headers['content-encoding'], 'gzip')
 })
 
 test('should pass through 304 Not Modified responses', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.writeHead(304, {
@@ -682,14 +657,12 @@ test('should pass through 304 Not Modified responses', async t => {
     path: '/'
   })
 
-  t.equal(response.statusCode, 304)
-  t.equal(response.headers['content-encoding'], 'gzip')
-
-  await t.completed
+  t.assert.equal(response.statusCode, 304)
+  t.assert.equal(response.headers['content-encoding'], 'gzip')
 })
 
 test('should handle large compressed responses', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, async (req, res) => {
     const gzip = createGzip()
@@ -723,15 +696,13 @@ test('should handle large compressed responses', async t => {
 
   const body = await response.body.text()
 
-  t.equal(response.statusCode, 200)
-  t.equal(response.headers['content-encoding'], undefined)
-  t.equal(body.length, 30000)
-
-  await t.completed
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(response.headers['content-encoding'], undefined)
+  t.assert.equal(body.length, 30000)
 })
 
 test('should handle case-insensitive content-encoding', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, async (req, res) => {
     const gzip = createGzip()
@@ -765,15 +736,13 @@ test('should handle case-insensitive content-encoding', async t => {
 
   const body = await response.body.text()
 
-  t.equal(response.statusCode, 200)
-  t.equal(response.headers['content-encoding'], undefined)
-  t.equal(body, 'Case insensitive test')
-
-  await t.completed
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(response.headers['content-encoding'], undefined)
+  t.assert.equal(body, 'Case insensitive test')
 })
 
 test('should remove content-length header when decompressing', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, async (req, res) => {
     const gzip = createGzip()
@@ -807,15 +776,13 @@ test('should remove content-length header when decompressing', async t => {
 
   const body = await response.body.text()
 
-  t.equal(response.statusCode, 200)
-  t.equal(response.headers['content-length'], undefined)
-  t.equal(body, 'Test data')
-
-  await t.completed
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(response.headers['content-length'], undefined)
+  t.assert.equal(body, 'Test data')
 })
 
 test('should allow decompressing 5xx responses when skipErrorResponses is false', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, async (req, res) => {
     const gzip = createGzip()
@@ -849,15 +816,13 @@ test('should allow decompressing 5xx responses when skipErrorResponses is false'
 
   const body = await response.body.text()
 
-  t.equal(response.statusCode, 500)
-  t.equal(response.headers['content-encoding'], undefined) // Should be removed when decompressing
-  t.equal(body, 'Internal server error message') // Should be decompressed
-
-  await t.completed
+  t.assert.equal(response.statusCode, 500)
+  t.assert.equal(response.headers['content-encoding'], undefined) // Should be removed when decompressing
+  t.assert.equal(body, 'Internal server error message') // Should be decompressed
 })
 
 test('should allow custom skipStatusCodes', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, async (req, res) => {
     const gzip = createGzip()
@@ -892,15 +857,13 @@ test('should allow custom skipStatusCodes', async t => {
 
   const body = await response.body.text()
 
-  t.equal(response.statusCode, 201)
-  t.equal(response.headers['content-encoding'], 'gzip') // Should be preserved when skipping
-  t.notEqual(body, 'Created response') // Should still be compressed
-
-  await t.completed
+  t.assert.equal(response.statusCode, 201)
+  t.assert.equal(response.headers['content-encoding'], 'gzip') // Should be preserved when skipping
+  t.assert.notEqual(body, 'Created response') // Should still be compressed
 })
 
 test('should decompress multiple encodings in correct order', async t => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, async (req, res) => {
     // First compress with gzip, then with deflate (gzip, deflate)
@@ -943,16 +906,14 @@ test('should decompress multiple encodings in correct order', async t => {
 
   const body = await response.body.text()
 
-  t.equal(response.statusCode, 200)
-  t.equal(response.headers['content-encoding'], undefined) // Should be removed
-  t.equal(body, 'Multiple encoding test message') // Should be fully decompressed
-  t.deepEqual(response.trailers, { 'x-checksum': 'verified' })
-
-  await t.completed
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(response.headers['content-encoding'], undefined) // Should be removed
+  t.assert.equal(body, 'Multiple encoding test message') // Should be fully decompressed
+  t.assert.deepEqual(response.trailers, { 'x-checksum': 'verified' })
 })
 
 test('should handle legacy encoding names (x-gzip)', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, async (req, res) => {
     const gzip = createGzip()
@@ -986,15 +947,13 @@ test('should handle legacy encoding names (x-gzip)', async t => {
 
   const body = await response.body.text()
 
-  t.equal(response.statusCode, 200)
-  t.equal(response.headers['content-encoding'], undefined) // Should be removed
-  t.equal(body, 'Legacy encoding test')
-
-  await t.completed
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(response.headers['content-encoding'], undefined) // Should be removed
+  t.assert.equal(body, 'Legacy encoding test')
 })
 
 test('should pass through responses with unsupported encoding in chain', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.writeHead(200, {
@@ -1024,15 +983,13 @@ test('should pass through responses with unsupported encoding in chain', async t
 
   const body = await response.body.text()
 
-  t.equal(response.statusCode, 200)
-  t.equal(response.headers['content-encoding'], 'gzip, unsupported, deflate') // Should be preserved
-  t.equal(body, 'This should pass through unchanged')
-
-  await t.completed
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(response.headers['content-encoding'], 'gzip, unsupported, deflate') // Should be preserved
+  t.assert.equal(body, 'This should pass through unchanged')
 })
 
 test('should handle empty encoding values', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, async (req, res) => {
     const gzip = createGzip()
@@ -1066,11 +1023,9 @@ test('should handle empty encoding values', async t => {
 
   const body = await response.body.text()
 
-  t.equal(response.statusCode, 200)
-  t.equal(response.headers['content-encoding'], undefined)
-  t.equal(body, 'Empty encoding value test')
-
-  await t.completed
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(response.headers['content-encoding'], undefined)
+  t.assert.equal(body, 'Empty encoding value test')
 })
 
 test('decompress backpressure pauses on the first decoded chunk', { timeout: 5000 }, async () => {
@@ -1660,7 +1615,7 @@ test('decompress abort while decoded output is paused errors exactly once', { ti
 })
 
 test('should handle multiple pause/resume cycles during decompression', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const data = 'Large data chunk for testing multiple pause/resume cycles. '.repeat(1000)
   const server = createServer({ joinDuplicateHeaders: true }, async (req, res) => {
@@ -1697,7 +1652,7 @@ test('should handle multiple pause/resume cycles during decompression', async t 
     },
 
     onResponseStart (ctrl, statusCode, headers, statusMessage) {
-      t.equal(statusCode, 200)
+      t.assert.equal(statusCode, 200)
 
       for (let i = 0; i < 3; i++) {
         callCount++
@@ -1711,12 +1666,12 @@ test('should handle multiple pause/resume cycles during decompression', async t 
     },
 
     onResponseEnd (ctrl, trailers) {
-      t.equal(callCount, 3, 'Should have called pause/resume 3 times')
-      t.equal(responseData, data, 'All data should be received')
+      t.assert.equal(callCount, 3, 'Should have called pause/resume 3 times')
+      t.assert.equal(responseData, data, 'All data should be received')
     },
 
     onResponseError (ctrl, err) {
-      t.fail(err)
+      t.assert.fail(err)
     }
   }
 
@@ -1724,12 +1679,10 @@ test('should handle multiple pause/resume cycles during decompression', async t 
     method: 'GET',
     path: '/'
   }, handler)
-
-  await t.completed
 })
 
 test('should handle controller pause with chained decompression', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const data = 'Test data for chained decompression pause/resume functionality'
   const server = createServer({ joinDuplicateHeaders: true }, async (req, res) => {
@@ -1769,14 +1722,14 @@ test('should handle controller pause with chained decompression', async t => {
     },
 
     onResponseStart (ctrl, statusCode, headers, statusMessage) {
-      t.equal(statusCode, 200)
+      t.assert.equal(statusCode, 200)
 
       try {
         controller.pause()
         controller.resume()
         pauseResumeWorked = true
       } catch (err) {
-        t.fail('Pause/resume should not throw error')
+        t.assert.fail('Pause/resume should not throw error')
       }
     },
 
@@ -1785,12 +1738,12 @@ test('should handle controller pause with chained decompression', async t => {
     },
 
     onResponseEnd (ctrl, trailers) {
-      t.ok(pauseResumeWorked, 'Pause/resume should work with chained decompression')
-      t.equal(responseData, data, 'Data should be correctly decompressed from chained encodings')
+      t.assert.ok(pauseResumeWorked, 'Pause/resume should work with chained decompression')
+      t.assert.equal(responseData, data, 'Data should be correctly decompressed from chained encodings')
     },
 
     onResponseError (ctrl, err) {
-      t.fail(err)
+      t.assert.fail(err)
     }
   }
 
@@ -1798,12 +1751,10 @@ test('should handle controller pause with chained decompression', async t => {
     method: 'GET',
     path: '/'
   }, handler)
-
-  await t.completed
 })
 
 test('should disable the decompressed size limit by default', async t => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const decompressedSize = 64 * 1024 * 1024 + 1
   const compressed = gzipSync(Buffer.alloc(decompressedSize, 0x61))
@@ -1838,13 +1789,11 @@ test('should disable the decompressed size limit by default', async t => {
     received += chunk.length
   }
 
-  t.equal(received, decompressedSize)
-
-  await t.completed
+  t.assert.equal(received, decompressedSize)
 })
 
 test('should reject a response that exceeds maxSize after decompression', async t => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const data = 'a'.repeat(1024 * 1024)
   const compressed = gzipSync(data)
@@ -1874,16 +1823,14 @@ test('should reject a response that exceeds maxSize after decompression', async 
     path: '/'
   })
 
-  await t.rejects(response.body.text(), {
+  await t.assert.rejects(response.body.text(), {
     name: 'ResponseExceededMaxSizeError',
     code: 'UND_ERR_RES_EXCEEDED_MAX_SIZE'
   })
-
-  await t.completed
 })
 
 test('should enforce maxSize on intermediate output of a decompression chain', async t => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   // The outer deflate layer expands to many concatenated empty gzip members.
   // The final gunzip output is empty, so only an intermediate-stage limit
@@ -1915,16 +1862,14 @@ test('should enforce maxSize on intermediate output of a decompression chain', a
     path: '/'
   })
 
-  await t.rejects(response.body.text(), {
+  await t.assert.rejects(response.body.text(), {
     name: 'ResponseExceededMaxSizeError',
     code: 'UND_ERR_RES_EXCEEDED_MAX_SIZE'
   })
-
-  await t.completed
 })
 
 test('should enforce maxSize on the final output of a decompression chain', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const data = 'chained decompression limit'.repeat(100)
   const compressed = deflateSync(gzipSync(data))
@@ -1953,22 +1898,20 @@ test('should enforce maxSize on the final output of a decompression chain', asyn
     path: '/'
   })
 
-  await t.rejects(response.body.text(), err => {
-    t.ok(err instanceof errors.ResponseExceededMaxSizeError)
+  await t.assert.rejects(response.body.text(), err => {
+    t.assert.ok(err instanceof errors.ResponseExceededMaxSizeError)
     return true
   })
-
-  await t.completed
 })
 
 test('should apply maxSize independently to every decompression stage', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const data = Buffer.from(Array.from({ length: 1024 }, (_, index) => index % 251))
   const intermediate = gzipSync(data)
   const compressed = deflateSync(intermediate)
   const maxSize = Math.max(data.length, intermediate.length)
-  t.ok(data.length + intermediate.length > maxSize)
+  t.assert.ok(data.length + intermediate.length > maxSize)
 
   const server = createServer({ joinDuplicateHeaders: true }, (_req, res) => {
     res.writeHead(200, {
@@ -1995,13 +1938,11 @@ test('should apply maxSize independently to every decompression stage', async t 
     path: '/'
   })
 
-  t.deepStrictEqual(Buffer.from(await response.body.arrayBuffer()), data)
-
-  await t.completed
+  t.assert.deepStrictEqual(Buffer.from(await response.body.arrayBuffer()), data)
 })
 
 test('should work when composed after the retry interceptor', async t => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const data = 'retry composition response'
   const compressed = gzipSync(data)
@@ -2034,13 +1975,11 @@ test('should work when composed after the retry interceptor', async t => {
     path: '/'
   })
 
-  t.equal(await response.body.text(), data)
-
-  await t.completed
+  t.assert.equal(await response.body.text(), data)
 })
 
 test('should allow a decompressed response exactly equal to maxSize', async t => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const data = 'maximum size response'
   const compressed = gzipSync(data)
@@ -2069,31 +2008,27 @@ test('should allow a decompressed response exactly equal to maxSize', async t =>
     path: '/'
   })
 
-  t.equal(await response.body.text(), data)
-
-  await t.completed
+  t.assert.equal(await response.body.text(), data)
 })
 
 test('should reject invalid maxSize values', async t => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5, { wait: true })
 
   const unlimitedDispatch = createDecompressInterceptor({ maxSize: 0 })(() => true)
-  t.doesNotThrow(() => unlimitedDispatch({ method: 'GET' }, {}))
+  t.assert.doesNotThrow(() => unlimitedDispatch({ method: 'GET' }, {}))
 
   for (const maxSize of [-1, 1.5, Infinity, '1024']) {
     const dispatch = createDecompressInterceptor({ maxSize })(() => true)
-    t.throws(() => dispatch({ method: 'GET' }, {}), {
+    t.assert.throws(() => dispatch({ method: 'GET' }, {}), {
       name: 'InvalidArgumentError',
       code: 'UND_ERR_INVALID_ARG',
       message: 'maxSize must be a non-negative integer'
     })
   }
-
-  await t.completed
 })
 
 test('should behave like fetch() for compressed responses', async t => {
-  t = tspl(t, { plan: 10 })
+  t.plan(10, { wait: true })
 
   const testData = 'Test data that will be compressed and should be automatically decompressed by both fetch and request with decompress interceptor'
 
@@ -2136,17 +2071,16 @@ test('should behave like fetch() for compressed responses', async t => {
     await once(server, 'close')
   })
 
-  t.equal(fetchResponse.status, 200)
-  t.equal(fetchBody, testData, 'fetch should automatically decompress')
-  t.equal(requestBodyWithDecompression, fetchBody, 'request with decompression interceptor should match fetch behavior')
-  t.notEqual(requestBodyWithoutDecompression, fetchBody, 'request without decompression interceptor should return compressed data')
-  t.equal(fetchResponse.headers.get('content-type'), 'text/plain', 'content-type header should be preserved with fetch')
-  t.equal(fetchResponse.headers.get('content-encoding'), 'gzip', 'content-encoding header should be preserved with fetch')
-  t.equal(requestResponseWithoutDecompression.headers['content-type'], 'text/plain', 'content-type header should be preserved without decompression')
-  t.equal(requestResponseWithoutDecompression.headers['content-encoding'], 'gzip', 'content-encoding header should be preserved without decompression')
-  t.equal(requestResponseWithDecompression.headers['content-type'], 'text/plain', 'content-type header should be preserved with decompression')
-  t.equal(requestResponseWithDecompression.headers['content-encoding'], undefined, 'content-encoding header should be removed with decompression')
-  await t.completed
+  t.assert.equal(fetchResponse.status, 200)
+  t.assert.equal(fetchBody, testData, 'fetch should automatically decompress')
+  t.assert.equal(requestBodyWithDecompression, fetchBody, 'request with decompression interceptor should match fetch behavior')
+  t.assert.notEqual(requestBodyWithoutDecompression, fetchBody, 'request without decompression interceptor should return compressed data')
+  t.assert.equal(fetchResponse.headers.get('content-type'), 'text/plain', 'content-type header should be preserved with fetch')
+  t.assert.equal(fetchResponse.headers.get('content-encoding'), 'gzip', 'content-encoding header should be preserved with fetch')
+  t.assert.equal(requestResponseWithoutDecompression.headers['content-type'], 'text/plain', 'content-type header should be preserved without decompression')
+  t.assert.equal(requestResponseWithoutDecompression.headers['content-encoding'], 'gzip', 'content-encoding header should be preserved without decompression')
+  t.assert.equal(requestResponseWithDecompression.headers['content-type'], 'text/plain', 'content-type header should be preserved with decompression')
+  t.assert.equal(requestResponseWithDecompression.headers['content-encoding'], undefined, 'content-encoding header should be removed with decompression')
 })
 
 // CVE fix: Limit the number of content-encodings to prevent resource exhaustion
@@ -2154,7 +2088,7 @@ test('should behave like fetch() for compressed responses', async t => {
 const MAX_CONTENT_ENCODINGS = 5
 
 test(`should allow exactly ${MAX_CONTENT_ENCODINGS} content-encodings`, async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     // Use identity encodings (no actual compression) for simplicity
@@ -2185,15 +2119,13 @@ test(`should allow exactly ${MAX_CONTENT_ENCODINGS} content-encodings`, async t 
   })
 
   // With 5 identity encodings, the interceptor should pass through (identity is not in supportedEncodings)
-  t.equal(response.statusCode, 200)
-  t.ok(response.headers['content-encoding'], 'content-encoding header should be preserved for identity')
-  t.equal(await response.body.text(), 'test')
-
-  await t.completed
+  t.assert.equal(response.statusCode, 200)
+  t.assert.ok(response.headers['content-encoding'], 'content-encoding header should be preserved for identity')
+  t.assert.equal(await response.body.text(), 'test')
 })
 
 test(`should reject more than ${MAX_CONTENT_ENCODINGS} content-encodings`, async t => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     const encodings = Array(MAX_CONTENT_ENCODINGS + 1).fill('gzip').join(', ')
@@ -2223,16 +2155,14 @@ test(`should reject more than ${MAX_CONTENT_ENCODINGS} content-encodings`, async
       path: '/'
     })
     await response.body.text()
-    t.fail('Should have thrown an error')
+    t.assert.fail('Should have thrown an error')
   } catch (err) {
-    t.ok(err.message.includes('content-encoding'), 'Error should mention content-encoding')
+    t.assert.ok(err.message.includes('content-encoding'), 'Error should mention content-encoding')
   }
-
-  await t.completed
 })
 
 test('should reject excessive content-encoding chains', async t => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     const encodings = Array(100).fill('gzip').join(', ')
@@ -2262,16 +2192,14 @@ test('should reject excessive content-encoding chains', async t => {
       path: '/'
     })
     await response.body.text()
-    t.fail('Should have thrown an error')
+    t.assert.fail('Should have thrown an error')
   } catch (err) {
-    t.ok(err.message.includes('content-encoding'), 'Error should mention content-encoding')
+    t.assert.ok(err.message.includes('content-encoding'), 'Error should mention content-encoding')
   }
-
-  await t.completed
 })
 
 test('should work with global dispatcher for both fetch() and request()', async t => {
-  t = tspl(t, { plan: 8 })
+  t.plan(8, { wait: true })
 
   const testData = 'Global dispatcher test data for decompression interceptor'
 
@@ -2317,20 +2245,18 @@ test('should work with global dispatcher for both fetch() and request()', async 
   })
   const requestBody = await requestResponse.body.text()
 
-  t.equal(fetchResponse.status, 200)
-  t.equal(fetchBody, testData, 'fetch should automatically decompress with global interceptor')
-  t.equal(requestResponse.statusCode, 200)
-  t.equal(requestBody, testData, 'request should automatically decompress with global interceptor')
-  t.equal(requestResponse.headers['content-encoding'], undefined, 'request content-encoding header should be removed with global interceptor')
-  t.equal(requestResponse.headers['content-length'], undefined, 'request content-length header should be removed with global interceptor')
-  t.equal(fetchResponse.headers.get('content-length'), undefined, 'content-length header should be removed with fetch due to global interceptor')
-  t.equal(fetchResponse.headers.get('content-encoding'), undefined, 'content-encoding header should be removed with fetch due to global interceptor')
-
-  await t.completed
+  t.assert.equal(fetchResponse.status, 200)
+  t.assert.equal(fetchBody, testData, 'fetch should automatically decompress with global interceptor')
+  t.assert.equal(requestResponse.statusCode, 200)
+  t.assert.equal(requestBody, testData, 'request should automatically decompress with global interceptor')
+  t.assert.equal(requestResponse.headers['content-encoding'], undefined, 'request content-encoding header should be removed with global interceptor')
+  t.assert.equal(requestResponse.headers['content-length'], undefined, 'request content-length header should be removed with global interceptor')
+  t.assert.equal(fetchResponse.headers.get('content-length'), undefined, 'content-length header should be removed with fetch due to global interceptor')
+  t.assert.equal(fetchResponse.headers.get('content-encoding'), undefined, 'content-encoding header should be removed with fetch due to global interceptor')
 })
 
 test('should decompress a response whose content-encoding arrives as repeated header lines', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const net = require('node:net')
 
@@ -2370,14 +2296,12 @@ test('should decompress a response whose content-encoding arrives as repeated he
     path: '/'
   })
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), data)
-
-  await t.completed
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), data)
 })
 
 test('should pass through a compress-encoded response instead of inflating it', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const net = require('node:net')
 
@@ -2417,15 +2341,13 @@ test('should pass through a compress-encoded response instead of inflating it', 
     path: '/'
   })
 
-  t.equal(response.statusCode, 200)
-  t.equal(response.headers['content-encoding'], 'compress', 'the encoding is left on the response since nothing was decoded')
-  t.equal(await response.body.text(), payload.toString())
-
-  await t.completed
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(response.headers['content-encoding'], 'compress', 'the encoding is left on the response since nothing was decoded')
+  t.assert.equal(await response.body.text(), payload.toString())
 })
 
 test('should converge downstream handler throw to a per-request error (GHSA-55wc-3pg8-jfw6)', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   // A downstream interceptor (dump) throws RequestAbortedError by design when
   // the response exceeds maxSize. Previously the decompress interceptor
@@ -2469,14 +2391,12 @@ test('should converge downstream handler throw to a per-request error (GHSA-55wc
     (e) => e
   )
 
-  t.ok(err, 'body should reject with an error')
-  t.equal(err.name, 'AbortError')
-
-  await t.completed
+  t.assert.ok(err, 'body should reject with an error')
+  t.assert.equal(err.name, 'AbortError')
 })
 
 test('should converge a downstream onResponseEnd throw to a per-request error (GHSA-55wc-3pg8-jfw6)', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   // A downstream handler can also throw from onResponseEnd, not only from
   // onResponseData. The decompress interceptor forwards the end event from a
@@ -2517,8 +2437,6 @@ test('should converge a downstream onResponseEnd throw to a per-request error (G
     (e) => e
   )
 
-  t.ok(err, 'body should reject with an error')
-  t.equal(err.message, 'downstream onResponseEnd failure')
-
-  await t.completed
+  t.assert.ok(err, 'body should reject with an error')
+  t.assert.equal(err.message, 'downstream onResponseEnd failure')
 })

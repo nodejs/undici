@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { createServer } = require('node:http')
 const { once } = require('node:events')
@@ -18,7 +17,7 @@ const ProxyAgent = require('../lib/dispatcher/proxy-agent')
 // a tunnel-establishment socket failure as a non-recoverable ProxyConnectionError
 // so the request fails after a single attempt.
 test('a proxy that drops the CONNECT tunnel fails the request instead of looping', { timeout: 5000 }, async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   let connectAttempts = 0
   const proxy = createServer()
@@ -40,14 +39,12 @@ test('a proxy that drops the CONNECT tunnel fails the request instead of looping
     proxy.close()
   })
 
-  await t.rejects(
+  await t.assert.rejects(
     request('http://localhost/', { dispatcher: proxyAgent }),
     (err) => {
-      t.ok(err instanceof ProxyConnectionError)
-      t.strictEqual(connectAttempts, 1)
+      t.assert.ok(err instanceof ProxyConnectionError)
+      t.assert.strictEqual(connectAttempts, 1)
       return true
     }
   )
-
-  await t.completed
 })

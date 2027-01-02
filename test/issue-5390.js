@@ -5,13 +5,12 @@ const { createSecureServer } = require('node:http2')
 const { once } = require('node:events')
 const { setTimeout: sleep } = require('node:timers/promises')
 
-const { tspl } = require('@matteo.collina/tspl')
 const pem = require('@metcoder95/https-pem')
 
 const { Agent, request } = require('..')
 
 test('HTTP/2 POST requests multiplex on an established session', async t => {
-  const p = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
   const measuredStreams = []
@@ -79,7 +78,5 @@ test('HTTP/2 POST requests multiplex on an established session', async t => {
   flushMeasuredStreams()
   await requests
 
-  p.strictEqual(concurrentStreams, measuredRequests)
-
-  await p.completed
+  t.assert.strictEqual(concurrentStreams, measuredRequests)
 })

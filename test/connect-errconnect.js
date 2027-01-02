@@ -1,18 +1,17 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { Client } = require('..')
 const net = require('node:net')
 
 test('connect-connectionError', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const client = new Client('http://localhost:9000')
   after(() => client.close())
 
   client.once('connectionError', () => {
-    t.ok(true, 'pass')
+    t.assert.ok(true, 'pass')
   })
 
   const _err = new Error('kaboom')
@@ -28,8 +27,6 @@ test('connect-connectionError', async t => {
     path: '/',
     method: 'GET'
   }, (err) => {
-    t.strictEqual(err, _err)
+    t.assert.strictEqual(err, _err)
   })
-
-  await t.completed
 })

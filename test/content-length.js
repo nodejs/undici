@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const assert = require('node:assert')
 const { test, after } = require('node:test')
 const { Client, errors } = require('..')
@@ -11,7 +10,7 @@ const { Readable } = require('node:stream')
 const { maybeWrapStream, consts } = require('./utils/async-iterators')
 
 test('request invalid content-length', async (t) => {
-  t = tspl(t, { plan: 7 })
+  t.plan(7, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end()
@@ -29,7 +28,7 @@ test('request invalid content-length', async (t) => {
       },
       body: 'asd'
     }, (err, data) => {
-      t.ok(err instanceof errors.RequestContentLengthMismatchError)
+      t.assert.ok(err instanceof errors.RequestContentLengthMismatchError)
     })
 
     client.request({
@@ -40,7 +39,7 @@ test('request invalid content-length', async (t) => {
       },
       body: 'asdasdasdasdasdasda'
     }, (err, data) => {
-      t.ok(err instanceof errors.RequestContentLengthMismatchError)
+      t.assert.ok(err instanceof errors.RequestContentLengthMismatchError)
     })
 
     client.request({
@@ -51,7 +50,7 @@ test('request invalid content-length', async (t) => {
       },
       body: Buffer.alloc(9)
     }, (err, data) => {
-      t.ok(err instanceof errors.RequestContentLengthMismatchError)
+      t.assert.ok(err instanceof errors.RequestContentLengthMismatchError)
     })
 
     client.request({
@@ -62,7 +61,7 @@ test('request invalid content-length', async (t) => {
       },
       body: Buffer.alloc(11)
     }, (err, data) => {
-      t.ok(err instanceof errors.RequestContentLengthMismatchError)
+      t.assert.ok(err instanceof errors.RequestContentLengthMismatchError)
     })
 
     client.request({
@@ -73,7 +72,7 @@ test('request invalid content-length', async (t) => {
       },
       body: ['asd']
     }, (err, data) => {
-      t.ok(err instanceof errors.RequestContentLengthMismatchError)
+      t.assert.ok(err instanceof errors.RequestContentLengthMismatchError)
     })
 
     client.request({
@@ -84,7 +83,7 @@ test('request invalid content-length', async (t) => {
       },
       body: ['asasdasdasdd']
     }, (err, data) => {
-      t.ok(err instanceof errors.RequestContentLengthMismatchError)
+      t.assert.ok(err instanceof errors.RequestContentLengthMismatchError)
     })
 
     client.request({
@@ -95,16 +94,14 @@ test('request invalid content-length', async (t) => {
       },
       body: ['asasdasdasdd']
     }, (err, data) => {
-      t.ok(err instanceof errors.RequestContentLengthMismatchError)
+      t.assert.ok(err instanceof errors.RequestContentLengthMismatchError)
     })
   })
-
-  await t.completed
 })
 
 function invalidContentLength (bodyType) {
   test(`request streaming ${bodyType} invalid content-length`, async (t) => {
-    t = tspl(t, { plan: 4 })
+    t.plan(4, { wait: true })
 
     const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
       res.end()
@@ -115,9 +112,9 @@ function invalidContentLength (bodyType) {
       after(() => client.close())
 
       client.once('disconnect', () => {
-        t.ok(true, 'pass')
+        t.assert.ok(true, 'pass')
         client.once('disconnect', () => {
-          t.ok(true, 'pass')
+          t.assert.ok(true, 'pass')
         })
       })
 
@@ -136,7 +133,7 @@ function invalidContentLength (bodyType) {
           }
         }), bodyType)
       }, (err, data) => {
-        t.ok(err instanceof errors.RequestContentLengthMismatchError)
+        t.assert.ok(err instanceof errors.RequestContentLengthMismatchError)
       })
 
       client.request({
@@ -154,10 +151,9 @@ function invalidContentLength (bodyType) {
           }
         }), bodyType)
       }, (err, data) => {
-        t.ok(err instanceof errors.RequestContentLengthMismatchError)
+        t.assert.ok(err instanceof errors.RequestContentLengthMismatchError)
       })
     })
-    await t.completed
   })
 }
 
@@ -166,7 +162,7 @@ invalidContentLength(consts.ASYNC_ITERATOR)
 
 function zeroContentLength (bodyType) {
   test(`request ${bodyType} streaming data when content-length=0`, async (t) => {
-    t = tspl(t, { plan: 1 })
+    t.plan(1, { wait: true })
 
     const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
       res.end()
@@ -191,10 +187,9 @@ function zeroContentLength (bodyType) {
           }
         }), bodyType)
       }, (err, data) => {
-        t.ok(err instanceof errors.RequestContentLengthMismatchError)
+        t.assert.ok(err instanceof errors.RequestContentLengthMismatchError)
       })
     })
-    await t.completed
   })
 }
 
@@ -202,7 +197,7 @@ zeroContentLength(consts.STREAM)
 zeroContentLength(consts.ASYNC_ITERATOR)
 
 test('request streaming no body data when content-length=0', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     req.pipe(res)
@@ -214,7 +209,7 @@ test('request streaming no body data when content-length=0', async (t) => {
 
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -225,22 +220,20 @@ test('request streaming no body data when content-length=0', async (t) => {
         'content-length': 0
       }
     }, (err, data) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       data.body
         .on('data', () => {
-          t.fail()
+          t.assert.fail()
         })
         .on('end', () => {
-          t.ok(true, 'pass')
+          t.assert.ok(true, 'pass')
         })
     })
   })
-
-  await t.completed
 })
 
 test('response invalid content length with close', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.writeHead(200, {
@@ -256,29 +249,29 @@ test('response invalid content length with close', async (t) => {
     after(() => client.close())
 
     client.on('disconnect', (origin, client, err) => {
-      t.strictEqual(err.code, 'UND_ERR_RES_CONTENT_LENGTH_MISMATCH')
+      t.assert.strictEqual(err.code, 'UND_ERR_RES_CONTENT_LENGTH_MISMATCH')
     })
 
     client.request({
       path: '/',
       method: 'GET'
     }, (err, data) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       data.body
         .on('end', () => {
-          t.fail()
+          t.assert.fail()
         })
         .on('error', (err) => {
-          t.strictEqual(err.code, 'UND_ERR_RES_CONTENT_LENGTH_MISMATCH')
+          t.assert.strictEqual(err.code, 'UND_ERR_RES_CONTENT_LENGTH_MISMATCH')
         })
         .resume()
     })
   })
-
-  await t.completed
 })
 
 test('request streaming with Readable.from(buf)', async (t) => {
+  t.plan(3, { wait: true })
+
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     req.pipe(res)
   })
@@ -289,7 +282,7 @@ test('request streaming with Readable.from(buf)', async (t) => {
 
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -299,30 +292,27 @@ test('request streaming with Readable.from(buf)', async (t) => {
       body: Readable.from(Buffer.from('hello'))
     }, (err, data) => {
       const chunks = []
-      t.ifError(err)
+      t.assert.ifError(err)
       data.body
         .on('data', (chunk) => {
           chunks.push(chunk)
         })
         .on('end', () => {
-          t.strictEqual(Buffer.concat(chunks).toString(), 'hello')
-          t.ok(true, 'pass')
-          t.end()
+          t.assert.strictEqual(Buffer.concat(chunks).toString(), 'hello')
+          t.assert.ok(true, 'pass')
         })
     })
   })
-
-  await t.completed
 })
 
 test('request DELETE, content-length=0, with body', async (t) => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5, { wait: true })
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.shouldKeepAlive = false
     res.end()
   })
   server.on('request', (req, res) => {
-    t.strictEqual(req.headers['content-length'], undefined)
+    t.assert.strictEqual(req.headers['content-length'], undefined)
   })
   after(() => server.close())
   server.listen(0, () => {
@@ -342,7 +332,7 @@ test('request DELETE, content-length=0, with body', async (t) => {
         }
       })
     }, (err) => {
-      t.ok(err instanceof errors.RequestContentLengthMismatchError)
+      t.assert.ok(err instanceof errors.RequestContentLengthMismatchError)
     })
 
     client.request({
@@ -352,20 +342,18 @@ test('request DELETE, content-length=0, with body', async (t) => {
         'content-length': 0
       }
     }, (err, resp) => {
-      t.strictEqual(resp.headers['content-length'], '0')
-      t.ifError(err)
+      t.assert.strictEqual(resp.headers['content-length'], '0')
+      t.assert.ifError(err)
     })
 
     client.on('disconnect', () => {
-      t.ok(true, 'pass')
+      t.assert.ok(true, 'pass')
     })
   })
-
-  await t.completed
 })
 
 test('content-length shouldSendContentLength=false', async (t) => {
-  t = tspl(t, { plan: 15 })
+  t.plan(15, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end()
@@ -373,13 +361,13 @@ test('content-length shouldSendContentLength=false', async (t) => {
   server.on('request', (req, res) => {
     switch (req.url) {
       case '/put0':
-        t.strictEqual(req.headers['content-length'], '0')
+        t.assert.strictEqual(req.headers['content-length'], '0')
         break
       case '/head':
-        t.strictEqual(req.headers['content-length'], undefined)
+        t.assert.strictEqual(req.headers['content-length'], undefined)
         break
       case '/get':
-        t.strictEqual(req.headers['content-length'], undefined)
+        t.assert.strictEqual(req.headers['content-length'], undefined)
         break
     }
   })
@@ -395,8 +383,8 @@ test('content-length shouldSendContentLength=false', async (t) => {
         'content-length': 0
       }
     }, (err, resp) => {
-      t.strictEqual(resp.headers['content-length'], '0')
-      t.ifError(err)
+      t.assert.strictEqual(resp.headers['content-length'], '0')
+      t.assert.ifError(err)
     })
 
     client.request({
@@ -406,8 +394,8 @@ test('content-length shouldSendContentLength=false', async (t) => {
         'content-length': 10
       }
     }, (err, resp) => {
-      t.strictEqual(resp.headers['content-length'], undefined)
-      t.ifError(err)
+      t.assert.strictEqual(resp.headers['content-length'], undefined)
+      t.assert.ifError(err)
     })
 
     client.request({
@@ -417,7 +405,7 @@ test('content-length shouldSendContentLength=false', async (t) => {
         'content-length': 0
       }
     }, (err) => {
-      t.ifError(err)
+      t.assert.ifError(err)
     })
 
     client.request({
@@ -433,7 +421,7 @@ test('content-length shouldSendContentLength=false', async (t) => {
         }
       })
     }, (err) => {
-      t.ifError(err)
+      t.assert.ifError(err)
     })
 
     client.request({
@@ -449,7 +437,7 @@ test('content-length shouldSendContentLength=false', async (t) => {
         }
       })
     }, (err) => {
-      t.ifError(err)
+      t.assert.ifError(err)
     })
 
     client.request({
@@ -465,15 +453,13 @@ test('content-length shouldSendContentLength=false', async (t) => {
         }
       })
     }, (err) => {
-      t.ifError(err)
+      t.assert.ifError(err)
     })
 
     client.on('disconnect', () => {
-      t.ok(true, 'pass')
+      t.assert.ok(true, 'pass')
     })
   })
-
-  await t.completed
 })
 
 function createRawServer (t, onData) {

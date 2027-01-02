@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after, mock } = require('node:test')
 const { Client } = require('..')
 const { createServer } = require('node:https')
@@ -8,13 +7,13 @@ const pem = require('@metcoder95/https-pem')
 const tls = require('node:tls')
 
 test('custom session passed to client will be used in tls connect call', async (t) => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6, { wait: true })
 
   const mockConnect = mock.method(tls, 'connect')
 
   const server = createServer({ ...pem, joinDuplicateHeaders: true }, (req, res) => {
-    t.strictEqual('/', req.url)
-    t.strictEqual('GET', req.method)
+    t.assert.strictEqual('/', req.url)
+    t.assert.strictEqual('GET', req.method)
     res.setHeader('content-type', 'text/plain')
     res.end('hello')
   })
@@ -33,7 +32,7 @@ test('custom session passed to client will be used in tls connect call', async (
 
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -42,15 +41,13 @@ test('custom session passed to client will be used in tls connect call', async (
       method: 'GET'
     })
 
-    t.strictEqual(statusCode, 200)
-    t.strictEqual(headers['content-type'], 'text/plain')
+    t.assert.strictEqual(statusCode, 200)
+    t.assert.strictEqual(headers['content-type'], 'text/plain')
 
     const responseText = await body.text()
-    t.strictEqual('hello', responseText)
+    t.assert.strictEqual('hello', responseText)
 
     const connectSession = mockConnect.mock.calls[0].arguments[0].session
-    t.strictEqual(connectSession, session)
+    t.assert.strictEqual(connectSession, session)
   })
-
-  await t.completed
 })

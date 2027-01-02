@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after, mock } = require('node:test')
 const { createServer } = require('node:https')
 const { once } = require('node:events')
@@ -28,7 +27,7 @@ async function setup () {
 }
 
 test('servername follows the host header by default', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const mockConnect = mock.method(tls, 'connect')
   const client = await setup()
@@ -39,17 +38,15 @@ test('servername follows the host header by default', async (t) => {
   }
 
   // The server name changed, so the client had to reconnect
-  t.equal(mockConnect.mock.calls.length, 2)
-  t.deepStrictEqual(
+  t.assert.equal(mockConnect.mock.calls.length, 2)
+  t.assert.deepStrictEqual(
     mockConnect.mock.calls.map((call) => call.arguments[0].servername),
     ['agent1', 'localhost']
   )
-
-  await t.completed
 })
 
 test('an explicit servername is shared across requests with different host headers', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const mockConnect = mock.method(tls, 'connect')
   const client = await setup()
@@ -64,8 +61,6 @@ test('an explicit servername is shared across requests with different host heade
     await body.dump()
   }
 
-  t.equal(mockConnect.mock.calls.length, 1)
-  t.equal(mockConnect.mock.calls[0].arguments[0].servername, 'agent1')
-
-  await t.completed
+  t.assert.equal(mockConnect.mock.calls.length, 1)
+  t.assert.equal(mockConnect.mock.calls[0].arguments[0].servername, 'agent1')
 })

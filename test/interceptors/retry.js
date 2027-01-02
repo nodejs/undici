@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const assert = require('node:assert')
 const { test, after } = require('node:test')
 const { createServer } = require('node:http')
@@ -11,7 +10,7 @@ const { Client, interceptors } = require('../..')
 const { retry, redirect, dns } = interceptors
 
 test('Should handle informational responses', async t => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4)
 
   const server = createServer({ joinDuplicateHeaders: true }, (_req, res) => {
     res.writeEarlyHints({ link: '</style.css>; rel=preload; as=style' })
@@ -39,17 +38,17 @@ test('Should handle informational responses', async t => {
     onInfo: info => infos.push(info)
   })
 
-  t.strictEqual(response.statusCode, 200)
-  t.strictEqual(await response.body.text(), 'hello world!')
-  t.strictEqual(infos.length, 1)
-  t.deepStrictEqual(infos[0], {
+  t.assert.strictEqual(response.statusCode, 200)
+  t.assert.strictEqual(await response.body.text(), 'hello world!')
+  t.assert.strictEqual(infos.length, 1)
+  t.assert.deepStrictEqual(infos[0], {
     statusCode: 103,
     headers: { link: '</style.css>; rel=preload; as=style' }
   })
 })
 
 test('Should retry status code', async t => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4)
 
   let counter = 0
   const server = createServer({ joinDuplicateHeaders: true })
@@ -77,19 +76,19 @@ test('Should retry status code', async t => {
     switch (counter) {
       case 0:
         req.destroy()
-        t.ok(true, 'pass')
+        t.assert.ok(true, 'pass')
         return
       case 1:
         res.writeHead(500)
         res.end('failed')
-        t.ok(true, 'pass')
+        t.assert.ok(true, 'pass')
         return
       case 2:
         res.writeHead(200)
         res.end('hello world!')
         return
       default:
-        t.fail()
+        t.assert.fail()
     }
   })
 
@@ -110,12 +109,12 @@ test('Should retry status code', async t => {
 
   const response = await client.request(requestOptions)
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), 'hello world!')
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'hello world!')
 })
 
 test('Should settle retries when the response closes the connection', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
 
   let requestCount = 0
   const server = createServer({ joinDuplicateHeaders: true }, (_req, res) => {
@@ -147,12 +146,12 @@ test('Should settle retries when the response closes the connection', async t =>
     return response.body.text()
   }))
 
-  t.deepStrictEqual(bodies, Array(10).fill('failed'))
-  t.strictEqual(requestCount, 20)
+  t.assert.deepStrictEqual(bodies, Array(10).fill('failed'))
+  t.assert.strictEqual(requestCount, 20)
 })
 
 test('Should retry on error code', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
 
   let counter = 0
   const retryOptions = {
@@ -190,12 +189,12 @@ test('Should retry on error code', async t => {
     await client.close()
   })
 
-  await t.rejects(client.request(requestOptions), { code: 'ENOTFOUND' })
-  t.equal(counter, 5)
+  await t.assert.rejects(client.request(requestOptions), { code: 'ENOTFOUND' })
+  t.assert.equal(counter, 5)
 })
 
 test('Should use retry-after header for retries', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3)
 
   let counter = 0
   const server = createServer({ joinDuplicateHeaders: true })
@@ -221,11 +220,11 @@ test('Should use retry-after header for retries', async t => {
       case 1:
         res.writeHead(200)
         res.end('hello world!')
-        t.ok(Date.now() - checkpoint >= 500)
+        t.assert.ok(Date.now() - checkpoint >= 500)
         counter++
         return
       default:
-        t.fail('unexpected request')
+        t.assert.fail('unexpected request')
     }
   })
 
@@ -246,12 +245,12 @@ test('Should use retry-after header for retries', async t => {
 
   const response = await client.request(dispatchOptions)
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), 'hello world!')
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'hello world!')
 })
 
 test('Should use retry-after header for retries (date)', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3)
 
   let counter = 0
   const server = createServer({ joinDuplicateHeaders: true })
@@ -279,11 +278,11 @@ test('Should use retry-after header for retries (date)', async t => {
       case 1:
         res.writeHead(200)
         res.end('hello world!')
-        t.ok(Date.now() - checkpoint >= 1000)
+        t.assert.ok(Date.now() - checkpoint >= 1000)
         counter++
         return
       default:
-        t.fail('unexpected request')
+        t.assert.fail('unexpected request')
     }
   })
 
@@ -304,12 +303,12 @@ test('Should use retry-after header for retries (date)', async t => {
 
   const response = await client.request(requestOptions)
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), 'hello world!')
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'hello world!')
 })
 
 test('Should retry with defaults', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
 
   let counter = 0
   const server = createServer({ joinDuplicateHeaders: true })
@@ -338,7 +337,7 @@ test('Should retry with defaults', async t => {
         counter++
         return
       default:
-        t.fail()
+        t.assert.fail()
     }
   })
 
@@ -359,12 +358,12 @@ test('Should retry with defaults', async t => {
 
   const response = await client.request(requestOptions)
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), 'hello world!')
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'hello world!')
 })
 
 test('Should pass context from other interceptors', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
 
   const server = createServer({ joinDuplicateHeaders: true })
   const requestOptions = {
@@ -394,12 +393,12 @@ test('Should pass context from other interceptors', async t => {
 
   const response = await client.request(requestOptions)
 
-  t.equal(response.statusCode, 200)
-  t.deepStrictEqual(response.context, { history: [new URL(requestOptions.path, `http://localhost:${server.address().port}`)] })
+  t.assert.equal(response.statusCode, 200)
+  t.assert.deepStrictEqual(response.context, { history: [new URL(requestOptions.path, `http://localhost:${server.address().port}`)] })
 })
 
 test('Should handle 206 partial content', async t => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5)
 
   let counter = 0
 
@@ -407,7 +406,7 @@ test('Should handle 206 partial content', async t => {
   let x = 0
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     if (x === 0) {
-      t.ok(true, 'pass')
+      t.assert.ok(true, 'pass')
       res.setHeader('content-length', '6')
       res.setHeader('etag', 'asd')
       res.write('abc')
@@ -415,7 +414,7 @@ test('Should handle 206 partial content', async t => {
         res.destroy()
       }, 1e2)
     } else if (x === 1) {
-      t.deepStrictEqual(req.headers.range, 'bytes=3-5')
+      t.assert.deepStrictEqual(req.headers.range, 'bytes=3-5')
       res.setHeader('content-range', 'bytes 3-5/6')
       res.setHeader('etag', 'asd')
       res.statusCode = 206
@@ -463,18 +462,18 @@ test('Should handle 206 partial content', async t => {
 
   const response = await client.request(requestOptions)
 
-  t.equal(response.statusCode, 200)
-  t.strictEqual(await response.body.text(), 'abcdef')
-  t.strictEqual(counter, 1)
+  t.assert.equal(response.statusCode, 200)
+  t.assert.strictEqual(await response.body.text(), 'abcdef')
+  t.assert.strictEqual(counter, 1)
 })
 
 test('Should reject initial 206 partial content with mismatched content-length', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3)
 
   let x = 0
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     if (x === 0) {
-      t.strictEqual(req.headers.range, 'bytes=0-99')
+      t.assert.strictEqual(req.headers.range, 'bytes=0-99')
       res.statusCode = 206
       res.setHeader('content-range', 'bytes 0-99/300')
       res.setHeader('content-length', '300')
@@ -504,7 +503,7 @@ test('Should reject initial 206 partial content with mismatched content-length',
     await once(server, 'close')
   })
 
-  await t.rejects(async () => {
+  await t.assert.rejects(async () => {
     const response = await client.request({
       method: 'GET',
       path: '/',
@@ -518,11 +517,11 @@ test('Should reject initial 206 partial content with mismatched content-length',
     code: 'UND_ERR_REQ_RETRY',
     message: 'Content-Length mismatch'
   })
-  t.strictEqual(x, 1)
+  t.assert.strictEqual(x, 1)
 })
 
 test('Should forward a multipart/byteranges 206 without content-range', async t => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4)
 
   const body = [
     '--THIS_STRING_SEPARATES',
@@ -540,7 +539,7 @@ test('Should forward a multipart/byteranges 206 without content-range', async t 
   ].join('\r\n')
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
-    t.strictEqual(req.headers.range, 'bytes=0-3,10-14')
+    t.assert.strictEqual(req.headers.range, 'bytes=0-3,10-14')
     res.statusCode = 206
     res.setHeader('content-type', 'multipart/byteranges; boundary=THIS_STRING_SEPARATES')
     res.end(body)
@@ -569,26 +568,26 @@ test('Should forward a multipart/byteranges 206 without content-range', async t 
     }
   })
 
-  t.strictEqual(response.statusCode, 206)
-  t.strictEqual(response.headers['content-type'], 'multipart/byteranges; boundary=THIS_STRING_SEPARATES')
-  t.strictEqual(await response.body.text(), body)
+  t.assert.strictEqual(response.statusCode, 206)
+  t.assert.strictEqual(response.headers['content-type'], 'multipart/byteranges; boundary=THIS_STRING_SEPARATES')
+  t.assert.strictEqual(await response.body.text(), body)
 })
 
 test('Should handle 206 partial content - bad-etag', async t => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5)
 
   // Took from: https://github.com/nxtedition/nxt-lib/blob/4b001ebc2f22cf735a398f35ff800dd553fe5933/test/undici/retry.js#L47
   let x = 0
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     if (x === 0) {
-      t.ok(true, 'pass')
+      t.assert.ok(true, 'pass')
       res.setHeader('etag', 'asd')
       res.write('abc')
       setTimeout(() => {
         res.destroy()
       }, 1e2)
     } else if (x === 1) {
-      t.deepStrictEqual(req.headers.range, 'bytes=3-')
+      t.assert.deepStrictEqual(req.headers.range, 'bytes=3-')
       res.setHeader('content-range', 'bytes 3-5/6')
       res.setHeader('etag', 'erwsd')
       res.statusCode = 206
@@ -634,20 +633,20 @@ test('Should handle 206 partial content - bad-etag', async t => {
     const response = await client.request(requestOptions)
     await response.body.text()
   } catch (error) {
-    t.strictEqual(error.name, 'RequestRetryError')
-    t.strictEqual(error.code, 'UND_ERR_REQ_RETRY')
-    t.strictEqual(error.message, 'ETag mismatch')
+    t.assert.strictEqual(error.name, 'RequestRetryError')
+    t.assert.strictEqual(error.code, 'UND_ERR_REQ_RETRY')
+    t.assert.strictEqual(error.message, 'ETag mismatch')
   }
 })
 
 test('#4970 - Should reject resumed partial content when body exceeds Content-Range', async t => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5)
 
   let x = 0
   const injectedResponse = 'HTTP/1.1 302 Found\r\nLocation: http://evil.com\r\nContent-Length: 0\r\n\r\n'
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     if (x === 0) {
-      t.ok(true, 'pass')
+      t.assert.ok(true, 'pass')
       res.setHeader('content-length', '5')
       res.setHeader('etag', '123')
       res.write('use')
@@ -655,8 +654,8 @@ test('#4970 - Should reject resumed partial content when body exceeds Content-Ra
         res.destroy()
       }, 1e2)
     } else if (x === 1) {
-      t.deepStrictEqual(req.headers.range, 'bytes=3-4')
-      t.deepStrictEqual(req.headers['if-match'], '123')
+      t.assert.deepStrictEqual(req.headers.range, 'bytes=3-4')
+      t.assert.deepStrictEqual(req.headers['if-match'], '123')
       res.statusCode = 206
       res.setHeader('etag', '123')
       res.setHeader('content-range', 'bytes 3-4/5')
@@ -699,8 +698,8 @@ test('#4970 - Should reject resumed partial content when body exceeds Content-Ra
   })
 
   const response = await client.request(requestOptions)
-  t.strictEqual(response.statusCode, 200)
-  await t.rejects(response.body.text(), {
+  t.assert.strictEqual(response.statusCode, 200)
+  await t.assert.rejects(response.body.text(), {
     name: 'RequestRetryError',
     code: 'UND_ERR_REQ_RETRY',
     message: 'Content-Length mismatch'
@@ -708,7 +707,7 @@ test('#4970 - Should reject resumed partial content when body exceeds Content-Ra
 })
 
 test('#3900615 - Should reject a resumed response that exceeds an error response content-length', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3)
 
   let x = 0
   let retries = 0
@@ -719,7 +718,7 @@ test('#3900615 - Should reject a resumed response that exceeds an error response
       res.setHeader('content-length', '2')
       res.end('1', () => res.destroy())
     } else if (x === 1) {
-      t.strictEqual(req.headers.range, 'bytes=1-1')
+      t.assert.strictEqual(req.headers.range, 'bytes=1-1')
       res.statusCode = 206
       res.setHeader('connection', 'close')
       res.setHeader('content-range', `bytes 1-${injectedResponse.length + 1}/${injectedResponse.length + 2}`)
@@ -758,8 +757,8 @@ test('#3900615 - Should reject a resumed response that exceeds an error response
       }
     }
   })
-  t.strictEqual(response.statusCode, 404)
-  await t.rejects(response.body.text(), {
+  t.assert.strictEqual(response.statusCode, 404)
+  await t.assert.rejects(response.body.text(), {
     name: 'RequestRetryError',
     code: 'UND_ERR_REQ_RETRY',
     message: 'Content-Range mismatch'
@@ -767,11 +766,11 @@ test('#3900615 - Should reject a resumed response that exceeds an error response
 })
 
 test('#3900104 - Should not resume a 206 response without a usable content-range', async t => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4)
 
   let x = 0
   const server = createServer({ joinDuplicateHeaders: true }, (_req, res) => {
-    t.strictEqual(x, 0, 'must not retry an uncheckpointed partial response')
+    t.assert.strictEqual(x, 0, 'must not retry an uncheckpointed partial response')
     res.statusCode = 206
     res.setHeader('content-length', '2')
     res.setHeader('content-range', 'bytes 0-999')
@@ -795,17 +794,17 @@ test('#3900104 - Should not resume a 206 response without a usable content-range
   })
 
   const response = await client.request({ method: 'GET', path: '/' })
-  t.strictEqual(response.statusCode, 206)
-  await t.rejects(response.body.text(), {
+  t.assert.strictEqual(response.statusCode, 206)
+  await t.assert.rejects(response.body.text(), {
     name: 'SocketError',
     code: 'UND_ERR_SOCKET',
     message: 'other side closed'
   })
-  t.strictEqual(x, 1)
+  t.assert.strictEqual(x, 1)
 })
 
 test('Should not reject a HEAD response with content-length', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3)
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.setHeader('content-length', '1234')
@@ -828,13 +827,13 @@ test('Should not reject a HEAD response with content-length', async t => {
   })
 
   const response = await client.request({ method: 'HEAD', path: '/' })
-  t.strictEqual(response.statusCode, 200)
-  t.strictEqual(response.headers['content-length'], '1234')
-  t.strictEqual(await response.body.text(), '')
+  t.assert.strictEqual(response.statusCode, 200)
+  t.assert.strictEqual(response.headers['content-length'], '1234')
+  t.assert.strictEqual(await response.body.text(), '')
 })
 
 test('retrying a request with a body', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
   let counter = 0
   const server = createServer({ joinDuplicateHeaders: true })
   const requestOptions = {
@@ -875,7 +874,7 @@ test('retrying a request with a body', async t => {
         res.end('hello world!')
         return
       default:
-        t.fail()
+        t.assert.fail()
     }
   })
 
@@ -894,12 +893,12 @@ test('retrying a request with a body', async t => {
   })
 
   const response = await client.request(requestOptions)
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), 'hello world!')
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'hello world!')
 })
 
 test('should not error if request is not meant to be retried', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
 
   const server = createServer({ joinDuplicateHeaders: true })
   server.on('request', (req, res) => {
@@ -930,12 +929,12 @@ test('should not error if request is not meant to be retried', async t => {
     }
   })
 
-  t.equal(response.statusCode, 400)
-  t.equal(await response.body.text(), 'Bad request')
+  t.assert.equal(response.statusCode, 400)
+  t.assert.equal(await response.body.text(), 'Bad request')
 })
 
 test('should reject the original response body when a retry returns a non-retryable status', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3)
 
   let count = 0
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -953,7 +952,7 @@ test('should reject the original response body when a retry returns a non-retrya
       return
     }
 
-    t.fail('unexpected request')
+    t.assert.fail('unexpected request')
   })
 
   server.listen(0)
@@ -975,7 +974,7 @@ test('should reject the original response body when a retry returns a non-retrya
     path: '/'
   })
 
-  t.strictEqual(response.statusCode, 200)
+  t.assert.strictEqual(response.statusCode, 200)
 
   let timer
   let bodyError
@@ -991,24 +990,24 @@ test('should reject the original response body when a retry returns a non-retrya
     response.body.destroy()
   }
 
-  t.strictEqual(bodyError?.code, 'UND_ERR_REQ_RETRY')
-  t.strictEqual(count, 2)
+  t.assert.strictEqual(bodyError?.code, 'UND_ERR_REQ_RETRY')
+  t.assert.strictEqual(count, 2)
 })
 
 test('#3975 - keep event loop ticking', async t => {
-  const suite = tspl(t, { plan: 2 })
+  t.plan(2)
 
   const res = spawnSync('node', ['./test/fixtures/interceptors/retry-event-loop.js'], {
     stdio: 'pipe'
   })
 
   const output = res.stderr.toString()
-  suite.ok(output.includes('UND_ERR_REQ_RETRY'))
-  suite.ok(output.includes('RequestRetryError: Request failed'))
+  t.assert.ok(output.includes('UND_ERR_REQ_RETRY'))
+  t.assert.ok(output.includes('RequestRetryError: Request failed'))
 })
 
 test('not crash when a truncated response is dumped and composed with retry (GHSA-pj2v-wx4q-45vc)', async t => {
-  const suite = tspl(t, { plan: 3 })
+  t.plan(3)
 
   const res = spawnSync('node', ['./test/fixtures/interceptors/dump-retry-truncated.js'], {
     stdio: 'pipe'
@@ -1016,9 +1015,9 @@ test('not crash when a truncated response is dumped and composed with retry (GHS
 
   // The truncated response must not surface as an unhandled 'error' event on
   // the internal Client that terminates the process.
-  suite.strictEqual(res.status, 0)
-  suite.ok(res.stdout.includes('process survived'))
-  suite.ok(!res.stderr.includes('Cannot destructure property'))
+  t.assert.strictEqual(res.status, 0)
+  t.assert.ok(res.stdout.includes('process survived'))
+  t.assert.ok(!res.stderr.includes('Cannot destructure property'))
 })
 
 for (const [name, headers] of [
@@ -1077,7 +1076,7 @@ for (const [name, headers] of [
 }
 
 test('resume: false retries a failure before the headers but not after them', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3)
 
   let count = 0
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -1105,9 +1104,9 @@ test('resume: false retries a failure before the headers but not after them', as
   })
 
   const response = await client.request({ method: 'GET', path: '/' })
-  t.strictEqual(response.statusCode, 200)
-  await t.rejects(response.body.text(), { code: 'UND_ERR_SOCKET' })
-  t.strictEqual(count, 2, 'no range request should be sent')
+  t.assert.strictEqual(response.statusCode, 200)
+  await t.assert.rejects(response.body.text(), { code: 'UND_ERR_SOCKET' })
+  t.assert.strictEqual(count, 2, 'no range request should be sent')
 })
 
 // Answers the first request with `firstStatus` and every later one with 200,

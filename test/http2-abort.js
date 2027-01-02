@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { createSecureServer } = require('node:http2')
 const { once } = require('node:events')
@@ -10,7 +9,7 @@ const pem = require('@metcoder95/https-pem')
 const { Client } = require('..')
 
 test('#2364 - Concurrent aborts', async t => {
-  t = tspl(t, { plan: 10 })
+  t.plan(10)
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
   // Concurrent aborts can cause the client to RST_STREAM / close the session
@@ -52,6 +51,12 @@ test('#2364 - Concurrent aborts', async t => {
   after(() => client.close().catch(() => {}))
   const signal = AbortSignal.timeout(100)
 
+  // Resolves once the four request callbacks below have run, i.e. when the
+  // plan is complete.
+  const { promise: completed, resolve } = Promise.withResolvers()
+  let pending = 4
+  const done = () => { if (--pending === 0) resolve() }
+
   client.request(
     {
       path: '/1',
@@ -61,13 +66,14 @@ test('#2364 - Concurrent aborts', async t => {
       }
     },
     (err, response) => {
-      t.ifError(err)
-      t.strictEqual(
+      t.assert.ifError(err)
+      t.assert.strictEqual(
         response.headers['content-type'],
         'text/plain; charset=utf-8'
       )
-      t.strictEqual(response.headers['x-custom-h2'], 'hello')
-      t.strictEqual(response.statusCode, 200)
+      t.assert.strictEqual(response.headers['x-custom-h2'], 'hello')
+      t.assert.strictEqual(response.statusCode, 200)
+      done()
     }
   )
 
@@ -81,7 +87,8 @@ test('#2364 - Concurrent aborts', async t => {
       signal
     },
     (err, response) => {
-      t.strictEqual(err.name, 'TimeoutError')
+      t.assert.strictEqual(err.name, 'TimeoutError')
+      done()
     }
   )
 
@@ -94,13 +101,14 @@ test('#2364 - Concurrent aborts', async t => {
       }
     },
     (err, response) => {
-      t.ifError(err)
-      t.strictEqual(
+      t.assert.ifError(err)
+      t.assert.strictEqual(
         response.headers['content-type'],
         'text/plain; charset=utf-8'
       )
-      t.strictEqual(response.headers['x-custom-h2'], 'hello')
-      t.strictEqual(response.statusCode, 200)
+      t.assert.strictEqual(response.headers['x-custom-h2'], 'hello')
+      t.assert.strictEqual(response.statusCode, 200)
+      done()
     }
   )
 
@@ -114,11 +122,12 @@ test('#2364 - Concurrent aborts', async t => {
       signal
     },
     (err, response) => {
-      t.strictEqual(err.name, 'TimeoutError')
+      t.assert.strictEqual(err.name, 'TimeoutError')
+      done()
     }
   )
 
-  await t.completed
+  await completed
   // Close the client inside the test body so the resulting session/socket
   // teardown (and any ECONNRESET it generates) lands while the test is still
   // running — otherwise node:test flags it as "async activity after the test
@@ -127,7 +136,7 @@ test('#2364 - Concurrent aborts', async t => {
 })
 
 test('#2364 - Concurrent aborts (2nd variant)', async t => {
-  t = tspl(t, { plan: 10 })
+  t.plan(10)
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
   // Concurrent aborts can cause the client to RST_STREAM / close the session
@@ -186,6 +195,12 @@ test('#2364 - Concurrent aborts (2nd variant)', async t => {
 
   const signal = AbortSignal.timeout(300)
 
+  // Resolves once the four request callbacks below have run, i.e. when the
+  // plan is complete.
+  const { promise: completed, resolve } = Promise.withResolvers()
+  let pending = 4
+  const done = () => { if (--pending === 0) resolve() }
+
   client.request(
     {
       path: '/1',
@@ -195,13 +210,14 @@ test('#2364 - Concurrent aborts (2nd variant)', async t => {
       }
     },
     (err, response) => {
-      t.ifError(err)
-      t.strictEqual(
+      t.assert.ifError(err)
+      t.assert.strictEqual(
         response.headers['content-type'],
         'text/plain; charset=utf-8'
       )
-      t.strictEqual(response.headers['x-custom-h2'], 'hello')
-      t.strictEqual(response.statusCode, 200)
+      t.assert.strictEqual(response.headers['x-custom-h2'], 'hello')
+      t.assert.strictEqual(response.statusCode, 200)
+      done()
     }
   )
 
@@ -215,7 +231,8 @@ test('#2364 - Concurrent aborts (2nd variant)', async t => {
       signal
     },
     (err, response) => {
-      t.strictEqual(err.name, 'TimeoutError')
+      t.assert.strictEqual(err.name, 'TimeoutError')
+      done()
     }
   )
 
@@ -228,13 +245,14 @@ test('#2364 - Concurrent aborts (2nd variant)', async t => {
       }
     },
     (err, response) => {
-      t.ifError(err)
-      t.strictEqual(
+      t.assert.ifError(err)
+      t.assert.strictEqual(
         response.headers['content-type'],
         'text/plain; charset=utf-8'
       )
-      t.strictEqual(response.headers['x-custom-h2'], 'hello')
-      t.strictEqual(response.statusCode, 200)
+      t.assert.strictEqual(response.headers['x-custom-h2'], 'hello')
+      t.assert.strictEqual(response.statusCode, 200)
+      done()
     }
   )
 
@@ -248,11 +266,12 @@ test('#2364 - Concurrent aborts (2nd variant)', async t => {
       signal
     },
     (err, response) => {
-      t.strictEqual(err.name, 'TimeoutError')
+      t.assert.strictEqual(err.name, 'TimeoutError')
+      done()
     }
   )
 
-  await t.completed
+  await completed
   // See first variant — close inside the test body to keep teardown noise
   // inside the test lifetime. Also wait for the server's 400ms timer to
   // fire (it will no-op on a destroyed stream) before letting the test end.

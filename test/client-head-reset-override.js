@@ -1,13 +1,12 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { once } = require('node:events')
 const { createServer } = require('node:http')
 const { test, after } = require('node:test')
 const { Client } = require('..')
 
 test('override HEAD reset', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const expected = 'testing123'
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -26,7 +25,7 @@ test('override HEAD reset', async (t) => {
   let done
   client.on('disconnect', () => {
     if (!done) {
-      t.fail()
+      t.assert.fail()
     }
   })
 
@@ -35,7 +34,7 @@ test('override HEAD reset', async (t) => {
     method: 'HEAD',
     reset: false
   }, (err, res) => {
-    t.ifError(err)
+    t.assert.ifError(err)
     res.body.resume()
   })
 
@@ -44,7 +43,7 @@ test('override HEAD reset', async (t) => {
     method: 'HEAD',
     reset: false
   }, (err, res) => {
-    t.ifError(err)
+    t.assert.ifError(err)
     res.body.resume()
   })
 
@@ -53,16 +52,13 @@ test('override HEAD reset', async (t) => {
     method: 'GET',
     reset: false
   }, (err, res) => {
-    t.ifError(err)
+    t.assert.ifError(err)
     let str = ''
     res.body.on('data', (data) => {
       str += data
     }).on('end', () => {
-      t.strictEqual(str, expected)
+      t.assert.strictEqual(str, expected)
       done = true
-      t.end()
     })
   })
-
-  await t.completed
 })

@@ -3,7 +3,6 @@
 const { test, after } = require('node:test')
 const { EventEmitter } = require('node:events')
 const { setTimeout: sleep } = require('node:timers/promises')
-const { tspl } = require('@matteo.collina/tspl')
 
 const connectH2 = require('../lib/dispatcher/client-h2')
 const {
@@ -19,7 +18,7 @@ const {
 } = require('../lib/core/symbols')
 
 test('Should record http2 ping failures on the socket', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const http2 = require('node:http2')
   const originalConnect = http2.connect
@@ -101,10 +100,8 @@ test('Should record http2 ping failures on the socket', async (t) => {
 
   await sleep(20)
 
-  t.ok(pingError)
-  t.strictEqual(pingError.code, 'UND_ERR_INFO')
-  t.strictEqual(pingError.message, 'HTTP/2: "PING" errored - type boom')
-  t.strictEqual(socket[kError], pingError)
-
-  await t.completed
+  t.assert.ok(pingError)
+  t.assert.strictEqual(pingError.code, 'UND_ERR_INFO')
+  t.assert.strictEqual(pingError.message, 'HTTP/2: "PING" errored - type boom')
+  t.assert.strictEqual(socket[kError], pingError)
 })

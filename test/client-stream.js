@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { Client, errors } = require('..')
 const { createServer } = require('node:http')
@@ -8,12 +7,12 @@ const { PassThrough, Writable, Readable } = require('node:stream')
 const EE = require('node:events')
 
 test('stream get', async (t) => {
-  t = tspl(t, { plan: 9 })
+  t.plan(9, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
-    t.strictEqual('/', req.url)
-    t.strictEqual('GET', req.method)
-    t.strictEqual(`localhost:${server.address().port}`, req.headers.host)
+    t.assert.strictEqual('/', req.url)
+    t.assert.strictEqual('GET', req.method)
+    t.assert.strictEqual(`localhost:${server.address().port}`, req.headers.host)
     res.setHeader('content-type', 'text/plain')
     res.end('hello')
   })
@@ -24,7 +23,7 @@ test('stream get', async (t) => {
     after(() => client.close())
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -35,33 +34,31 @@ test('stream get', async (t) => {
       method: 'GET',
       opaque: new PassThrough()
     }, ({ statusCode, headers, opaque: pt }) => {
-      t.strictEqual(statusCode, 200)
-      t.strictEqual(headers['content-type'], 'text/plain')
+      t.assert.strictEqual(statusCode, 200)
+      t.assert.strictEqual(headers['content-type'], 'text/plain')
       const bufs = []
       pt.on('data', (buf) => {
         bufs.push(buf)
       })
       pt.on('end', () => {
-        t.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+        t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
       })
       return pt
     }, (err) => {
-      t.strictEqual(signal.listenerCount('abort'), 0)
-      t.ifError(err)
+      t.assert.strictEqual(signal.listenerCount('abort'), 0)
+      t.assert.ifError(err)
     })
-    t.strictEqual(signal.listenerCount('abort'), 1)
+    t.assert.strictEqual(signal.listenerCount('abort'), 1)
   })
-
-  await t.completed
 })
 
 test('stream promise get', async (t) => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
-    t.strictEqual('/', req.url)
-    t.strictEqual('GET', req.method)
-    t.strictEqual(`localhost:${server.address().port}`, req.headers.host)
+    t.assert.strictEqual('/', req.url)
+    t.assert.strictEqual('GET', req.method)
+    t.assert.strictEqual(`localhost:${server.address().port}`, req.headers.host)
     res.setHeader('content-type', 'text/plain')
     res.end('hello')
   })
@@ -72,7 +69,7 @@ test('stream promise get', async (t) => {
     after(() => client.close())
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -81,29 +78,27 @@ test('stream promise get', async (t) => {
       method: 'GET',
       opaque: new PassThrough()
     }, ({ statusCode, headers, opaque: pt }) => {
-      t.strictEqual(statusCode, 200)
-      t.strictEqual(headers['content-type'], 'text/plain')
+      t.assert.strictEqual(statusCode, 200)
+      t.assert.strictEqual(headers['content-type'], 'text/plain')
       const bufs = []
       pt.on('data', (buf) => {
         bufs.push(buf)
       })
       pt.on('end', () => {
-        t.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+        t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
       })
       return pt
     })
   })
-
-  await t.completed
 })
 
 test('stream GET destroy res', async (t) => {
-  t = tspl(t, { plan: 14 })
+  t.plan(14, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
-    t.strictEqual('/', req.url)
-    t.strictEqual('GET', req.method)
-    t.strictEqual(`localhost:${server.address().port}`, req.headers.host)
+    t.assert.strictEqual('/', req.url)
+    t.assert.strictEqual('GET', req.method)
+    t.assert.strictEqual(`localhost:${server.address().port}`, req.headers.host)
     res.setHeader('content-type', 'text/plain')
     res.end('hello')
   })
@@ -117,12 +112,12 @@ test('stream GET destroy res', async (t) => {
       path: '/',
       method: 'GET'
     }, ({ statusCode, headers }) => {
-      t.strictEqual(statusCode, 200)
-      t.strictEqual(headers['content-type'], 'text/plain')
+      t.assert.strictEqual(statusCode, 200)
+      t.assert.strictEqual(headers['content-type'], 'text/plain')
 
       const pt = new PassThrough()
         .on('error', (err) => {
-          t.ok(err)
+          t.assert.ok(err)
         })
         .on('data', () => {
           pt.destroy(new Error('kaboom'))
@@ -130,35 +125,33 @@ test('stream GET destroy res', async (t) => {
 
       return pt
     }, (err) => {
-      t.ok(err)
+      t.assert.ok(err)
     })
 
     client.stream({
       path: '/',
       method: 'GET'
     }, ({ statusCode, headers }) => {
-      t.strictEqual(statusCode, 200)
-      t.strictEqual(headers['content-type'], 'text/plain')
+      t.assert.strictEqual(statusCode, 200)
+      t.assert.strictEqual(headers['content-type'], 'text/plain')
 
       let ret = ''
       const pt = new PassThrough()
       pt.on('data', chunk => {
         ret += chunk
       }).on('end', () => {
-        t.strictEqual(ret, 'hello')
+        t.assert.strictEqual(ret, 'hello')
       })
 
       return pt
     }, (err) => {
-      t.ifError(err)
+      t.assert.ifError(err)
     })
   })
-
-  await t.completed
 })
 
 test('stream GET destroy res without error', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.write('hello')
@@ -182,15 +175,13 @@ test('stream GET destroy res without error', async (t) => {
       })
       return pt
     }, (err) => {
-      t.strictEqual(err.code, 'ERR_STREAM_PREMATURE_CLOSE')
+      t.assert.strictEqual(err.code, 'ERR_STREAM_PREMATURE_CLOSE')
     })
   })
-
-  await t.completed
 })
 
 test('stream GET remote destroy', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.write('asd')
@@ -210,11 +201,11 @@ test('stream GET remote destroy', async (t) => {
     }, () => {
       const pt = new PassThrough()
       pt.on('error', (err) => {
-        t.ok(err)
+        t.assert.ok(err)
       })
       return pt
     }, (err) => {
-      t.ok(err)
+      t.assert.ok(err)
     })
 
     client.stream({
@@ -223,19 +214,17 @@ test('stream GET remote destroy', async (t) => {
     }, () => {
       const pt = new PassThrough()
       pt.on('error', (err) => {
-        t.ok(err)
+        t.assert.ok(err)
       })
       return pt
     }).catch((err) => {
-      t.ok(err)
+      t.assert.ok(err)
     })
   })
-
-  await t.completed
 })
 
 test('stream response resume back pressure and non standard error', async (t) => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.write(Buffer.alloc(1e3))
@@ -258,16 +247,16 @@ test('stream response resume back pressure and non standard error', async (t) =>
       pt.on('data', () => {
         pt.emit('error', new Error('kaboom'))
       }).once('error', (err) => {
-        t.strictEqual(err.message, 'kaboom')
+        t.assert.strictEqual(err.message, 'kaboom')
       })
       return pt
     }, (err) => {
-      t.ok(err)
-      t.strictEqual(pt.destroyed, true)
+      t.assert.ok(err)
+      t.assert.strictEqual(pt.destroyed, true)
     })
 
     client.once('disconnect', (err) => {
-      t.ok(err)
+      t.assert.ok(err)
     })
 
     client.stream({
@@ -278,15 +267,13 @@ test('stream response resume back pressure and non standard error', async (t) =>
       pt.resume()
       return pt
     }, (err) => {
-      t.ifError(err)
+      t.assert.ifError(err)
     })
   })
-
-  await t.completed
 })
 
 test('stream waits only for writable side', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end(Buffer.alloc(1e3))
@@ -298,7 +285,7 @@ test('stream waits only for writable side', async (t) => {
     after(() => client.close())
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -307,16 +294,14 @@ test('stream waits only for writable side', async (t) => {
       path: '/',
       method: 'GET'
     }, () => pt, (err) => {
-      t.ifError(err)
-      t.strictEqual(pt.destroyed, false)
+      t.assert.ifError(err)
+      t.assert.strictEqual(pt.destroyed, false)
     })
   })
-
-  await t.completed
 })
 
 test('stream accepts already finished writable', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end()
@@ -335,55 +320,51 @@ test('stream accepts already finished writable', async (t) => {
       pt.end()
       return pt
     }, (err) => {
-      t.ifError(err)
+      t.assert.ifError(err)
     })
   })
-
-  await t.completed
 })
 
 test('stream args validation', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3)
 
   const client = new Client('http://localhost:5000')
   client.stream({
     path: '/',
     method: 'GET'
   }, null, (err) => {
-    t.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
   })
 
   client.stream(null, null, (err) => {
-    t.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
   })
 
   try {
     client.stream(null, null, 'asd')
   } catch (err) {
-    t.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
   }
 })
 
 test('stream args validation promise', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const client = new Client('http://localhost:5000')
   client.stream({
     path: '/',
     method: 'GET'
   }, null).catch((err) => {
-    t.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
   })
 
   client.stream(null, null).catch((err) => {
-    t.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
   })
-
-  await t.completed
 })
 
 test('stream destroy if not readable', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end()
@@ -397,7 +378,7 @@ test('stream destroy if not readable', async (t) => {
     after(client.destroy.bind(client))
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -407,16 +388,14 @@ test('stream destroy if not readable', async (t) => {
     }, () => {
       return pt
     }, (err) => {
-      t.ifError(err)
-      t.strictEqual(pt.destroyed, true)
+      t.assert.ifError(err)
+      t.assert.strictEqual(pt.destroyed, true)
     })
   })
-
-  await t.completed
 })
 
 test('stream server side destroy', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.destroy()
@@ -431,17 +410,15 @@ test('stream server side destroy', async (t) => {
       path: '/',
       method: 'GET'
     }, () => {
-      t.fail()
+      t.assert.fail()
     }, (err) => {
-      t.ok(err instanceof errors.SocketError)
+      t.assert.ok(err instanceof errors.SocketError)
     })
   })
-
-  await t.completed
 })
 
 test('stream invalid return', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.write('asd')
@@ -458,15 +435,13 @@ test('stream invalid return', async (t) => {
     }, () => {
       return {}
     }, (err) => {
-      t.ok(err instanceof errors.InvalidReturnValueError)
+      t.assert.ok(err instanceof errors.InvalidReturnValueError)
     })
   })
-
-  await t.completed
 })
 
 test('stream body without destroy', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('asd')
@@ -478,7 +453,7 @@ test('stream body without destroy', async (t) => {
     after(client.destroy.bind(client))
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -491,15 +466,13 @@ test('stream body without destroy', async (t) => {
       pt.resume()
       return pt
     }, (err) => {
-      t.ifError(err)
+      t.assert.ifError(err)
     })
   })
-
-  await t.completed
 })
 
 test('stream factory abort', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('asd')
@@ -519,17 +492,15 @@ test('stream factory abort', async (t) => {
       signal.emit('abort')
       return new PassThrough()
     }, (err) => {
-      t.strictEqual(signal.listenerCount('abort'), 0)
-      t.ok(err instanceof errors.RequestAbortedError)
+      t.assert.strictEqual(signal.listenerCount('abort'), 0)
+      t.assert.ok(err instanceof errors.RequestAbortedError)
     })
-    t.strictEqual(signal.listenerCount('abort'), 1)
+    t.assert.strictEqual(signal.listenerCount('abort'), 1)
   })
-
-  await t.completed
 })
 
 test('stream factory throw', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('asd')
@@ -546,7 +517,7 @@ test('stream factory throw', async (t) => {
     }, () => {
       throw new Error('asd')
     }, (err) => {
-      t.strictEqual(err.message, 'asd')
+      t.assert.strictEqual(err.message, 'asd')
     })
     client.stream({
       path: '/',
@@ -554,7 +525,7 @@ test('stream factory throw', async (t) => {
     }, () => {
       throw new Error('asd')
     }, (err) => {
-      t.strictEqual(err.message, 'asd')
+      t.assert.strictEqual(err.message, 'asd')
     })
     client.stream({
       path: '/',
@@ -562,15 +533,13 @@ test('stream factory throw', async (t) => {
     }, () => {
       return new PassThrough()
     }, (err) => {
-      t.ifError(err)
+      t.assert.ifError(err)
     })
   })
-
-  await t.completed
 })
 
 test('stream CONNECT throw', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('asd')
@@ -586,15 +555,13 @@ test('stream CONNECT throw', async (t) => {
       method: 'CONNECT'
     }, () => {
     }, (err) => {
-      t.ok(err instanceof errors.InvalidArgumentError)
+      t.assert.ok(err instanceof errors.InvalidArgumentError)
     })
   })
-
-  await t.completed
 })
 
 test('stream abort after complete', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('asd')
@@ -606,7 +573,7 @@ test('stream abort after complete', async (t) => {
     after(client.destroy.bind(client))
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -619,16 +586,14 @@ test('stream abort after complete', async (t) => {
     }, () => {
       return pt
     }, (err) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       signal.emit('abort')
     })
   })
-
-  await t.completed
 })
 
 test('stream abort before dispatch', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('asd')
@@ -648,16 +613,14 @@ test('stream abort before dispatch', async (t) => {
     }, () => {
       return pt
     }, (err) => {
-      t.ok(err instanceof errors.RequestAbortedError)
+      t.assert.ok(err instanceof errors.RequestAbortedError)
     })
     signal.emit('abort')
   })
-
-  await t.completed
 })
 
 test('trailers', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.writeHead(200, { Trailer: 'Content-MD5' })
@@ -671,7 +634,7 @@ test('trailers', async (t) => {
     after(() => client.close())
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -679,16 +642,14 @@ test('trailers', async (t) => {
       path: '/',
       method: 'GET'
     }, () => new PassThrough(), (err, data) => {
-      t.ifError(err)
-      t.deepStrictEqual(data.trailers, { 'content-md5': 'test' })
+      t.assert.ifError(err)
+      t.assert.deepStrictEqual(data.trailers, { 'content-md5': 'test' })
     })
   })
-
-  await t.completed
 })
 
 test('stream ignore 1xx', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.writeProcessing()
@@ -701,7 +662,7 @@ test('stream ignore 1xx', async (t) => {
     after(() => client.close())
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -715,16 +676,14 @@ test('stream ignore 1xx', async (t) => {
         callback()
       }
     }), (err, data) => {
-      t.ifError(err)
-      t.strictEqual(buf, 'hello')
+      t.assert.ifError(err)
+      t.assert.strictEqual(buf, 'hello')
     })
   })
-
-  await t.completed
 })
 
 test('stream ignore 1xx and use onInfo', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const infos = []
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -738,7 +697,7 @@ test('stream ignore 1xx and use onInfo', async (t) => {
     after(() => client.close())
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -755,18 +714,16 @@ test('stream ignore 1xx and use onInfo', async (t) => {
         callback()
       }
     }), (err, data) => {
-      t.ifError(err)
-      t.strictEqual(buf, 'hello')
-      t.strictEqual(infos.length, 1)
-      t.strictEqual(infos[0].statusCode, 102)
+      t.assert.ifError(err)
+      t.assert.strictEqual(buf, 'hello')
+      t.assert.strictEqual(infos.length, 1)
+      t.assert.strictEqual(infos[0].statusCode, 102)
     })
   })
-
-  await t.completed
 })
 
 test('stream backpressure', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const expected = Buffer.alloc(1e6).toString()
 
@@ -781,7 +738,7 @@ test('stream backpressure', async (t) => {
     after(() => client.close())
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -796,16 +753,14 @@ test('stream backpressure', async (t) => {
         process.nextTick(callback)
       }
     }), (err, data) => {
-      t.ifError(err)
-      t.strictEqual(buf, expected)
+      t.assert.ifError(err)
+      t.assert.strictEqual(buf, expected)
     })
   })
-
-  await t.completed
 })
 
 test('stream body destroyed on invalid callback', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
   })
@@ -825,15 +780,13 @@ test('stream body destroyed on invalid callback', async (t) => {
         body
       }, () => { }, null)
     } catch (err) {
-      t.strictEqual(body.destroyed, true)
+      t.assert.strictEqual(body.destroyed, true)
     }
   })
-
-  await t.completed
 })
 
 test('stream needDrain', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end(Buffer.alloc(4096))
@@ -847,7 +800,7 @@ test('stream needDrain', async (t) => {
     })
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -867,13 +820,13 @@ test('stream needDrain', async (t) => {
     }
 
     const orgWrite = dst.write
-    dst.write = () => t.fail()
+    dst.write = () => t.assert.fail()
     const p = client.stream({
       path: '/',
       method: 'GET'
     }, () => {
-      t.strictEqual(dst._writableState.needDrain, true)
-      t.strictEqual(dst.writableNeedDrain, true)
+      t.assert.strictEqual(dst._writableState.needDrain, true)
+      t.assert.strictEqual(dst.writableNeedDrain, true)
 
       setImmediate(() => {
         dst.write = (...args) => {
@@ -886,15 +839,13 @@ test('stream needDrain', async (t) => {
     })
 
     p.then(() => {
-      t.ok(true, 'pass')
+      t.assert.ok(true, 'pass')
     })
   })
-
-  await t.completed
 })
 
 test('stream legacy needDrain', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end(Buffer.alloc(4096))
@@ -908,7 +859,7 @@ test('stream legacy needDrain', async (t) => {
     })
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -927,13 +878,13 @@ test('stream legacy needDrain', async (t) => {
     }
 
     const orgWrite = dst.write
-    dst.write = () => t.fail()
+    dst.write = () => t.assert.fail()
     const p = client.stream({
       path: '/',
       method: 'GET'
     }, () => {
-      t.strictEqual(dst._writableState.needDrain, true)
-      t.strictEqual(dst.writableNeedDrain, undefined)
+      t.assert.strictEqual(dst._writableState.needDrain, true)
+      t.assert.strictEqual(dst.writableNeedDrain, undefined)
 
       setImmediate(() => {
         dst.write = (...args) => {
@@ -946,8 +897,7 @@ test('stream legacy needDrain', async (t) => {
     })
 
     p.then(() => {
-      t.ok(true, 'pass')
+      t.assert.ok(true, 'pass')
     })
   })
-  await t.completed
 })

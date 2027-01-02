@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after, mock } = require('node:test')
 const { createSecureServer } = require('node:http2')
 const { once } = require('node:events')
@@ -24,7 +23,7 @@ function createServer () {
 }
 
 test('preferH2 offers ALPN as [h2, http/1.1] (h2 first)', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const mockConnect = mock.method(tls, 'connect')
   const server = createServer()
@@ -37,14 +36,12 @@ test('preferH2 offers ALPN as [h2, http/1.1] (h2 first)', async (t) => {
   after(() => client.close())
 
   const { statusCode } = await client.request({ path: '/', method: 'GET' })
-  t.equal(statusCode, 200)
-  t.deepStrictEqual(mockConnect.mock.calls[0].arguments[0].ALPNProtocols, ['h2', 'http/1.1'])
-
-  await t.completed
+  t.assert.equal(statusCode, 200)
+  t.assert.deepStrictEqual(mockConnect.mock.calls[0].arguments[0].ALPNProtocols, ['h2', 'http/1.1'])
 })
 
 test('without preferH2 the default ALPN order [http/1.1, h2] is preserved', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const mockConnect = mock.method(tls, 'connect')
   const server = createServer()
@@ -57,8 +54,6 @@ test('without preferH2 the default ALPN order [http/1.1, h2] is preserved', asyn
   after(() => client.close())
 
   const { statusCode } = await client.request({ path: '/', method: 'GET' })
-  t.equal(statusCode, 200)
-  t.deepStrictEqual(mockConnect.mock.calls[0].arguments[0].ALPNProtocols, ['http/1.1', 'h2'])
-
-  await t.completed
+  t.assert.equal(statusCode, 200)
+  t.assert.deepStrictEqual(mockConnect.mock.calls[0].arguments[0].ALPNProtocols, ['http/1.1', 'h2'])
 })

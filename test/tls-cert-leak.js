@@ -2,7 +2,6 @@
 
 const { test } = require('node:test')
 const assert = require('node:assert')
-const { tspl } = require('@matteo.collina/tspl')
 const { fetch } = require('..')
 const https = require('node:https')
 const fs = require('node:fs')
@@ -18,7 +17,7 @@ test('no memory leak with TLS certificate errors', { timeout: 20000 }, async (t)
     throw new Error('gc is not available. Run with \'--expose-gc\'.')
   }
 
-  const { ok } = tspl(t, { plan: 1 })
+  t.plan(1)
 
   // Create HTTPS server with self-signed certificate
   const serverOptions = {
@@ -141,7 +140,7 @@ test('no memory leak with TLS certificate errors', { timeout: 20000 }, async (t)
     if (finalCheckResult) {
       assert.fail(`Memory leak detected: ${finalCheckResult}`)
     } else {
-      ok(true, 'Memory usage has stabilized')
+      t.assert.ok(true, 'Memory usage has stabilized')
     }
   }
 

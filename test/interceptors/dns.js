@@ -9,7 +9,6 @@ const { createServer } = require('node:http')
 const { createServer: createSecureServer } = require('node:https')
 const { once } = require('node:events')
 
-const { tspl } = require('@matteo.collina/tspl')
 const pem = require('@metcoder95/https-pem')
 
 const { interceptors, Agent, Client, Pool, request, fetch } = require('../..')
@@ -33,23 +32,23 @@ function hasIPv6LocalhostSync () {
 const ipv6Available = hasIPv6LocalhostSync()
 
 test('Should validate options', t => {
-  t = tspl(t, { plan: 11 })
+  t.plan(11)
 
-  t.throws(() => dns({ dualStack: 'true' }), { code: 'UND_ERR_INVALID_ARG' })
-  t.throws(() => dns({ dualStack: 0 }), { code: 'UND_ERR_INVALID_ARG' })
-  t.throws(() => dns({ affinity: '4' }), { code: 'UND_ERR_INVALID_ARG' })
-  t.throws(() => dns({ affinity: 7 }), { code: 'UND_ERR_INVALID_ARG' })
-  t.throws(() => dns({ maxTTL: -1 }), { code: 'UND_ERR_INVALID_ARG' })
-  t.throws(() => dns({ maxTTL: '0' }), { code: 'UND_ERR_INVALID_ARG' })
-  t.throws(() => dns({ maxItems: '1' }), { code: 'UND_ERR_INVALID_ARG' })
-  t.throws(() => dns({ maxItems: -1 }), { code: 'UND_ERR_INVALID_ARG' })
-  t.throws(() => dns({ lookup: {} }), { code: 'UND_ERR_INVALID_ARG' })
-  t.throws(() => dns({ pick: [] }), { code: 'UND_ERR_INVALID_ARG' })
-  t.throws(() => dns({ storage: new Map() }), { code: 'UND_ERR_INVALID_ARG' })
+  t.assert.throws(() => dns({ dualStack: 'true' }), { code: 'UND_ERR_INVALID_ARG' })
+  t.assert.throws(() => dns({ dualStack: 0 }), { code: 'UND_ERR_INVALID_ARG' })
+  t.assert.throws(() => dns({ affinity: '4' }), { code: 'UND_ERR_INVALID_ARG' })
+  t.assert.throws(() => dns({ affinity: 7 }), { code: 'UND_ERR_INVALID_ARG' })
+  t.assert.throws(() => dns({ maxTTL: -1 }), { code: 'UND_ERR_INVALID_ARG' })
+  t.assert.throws(() => dns({ maxTTL: '0' }), { code: 'UND_ERR_INVALID_ARG' })
+  t.assert.throws(() => dns({ maxItems: '1' }), { code: 'UND_ERR_INVALID_ARG' })
+  t.assert.throws(() => dns({ maxItems: -1 }), { code: 'UND_ERR_INVALID_ARG' })
+  t.assert.throws(() => dns({ lookup: {} }), { code: 'UND_ERR_INVALID_ARG' })
+  t.assert.throws(() => dns({ pick: [] }), { code: 'UND_ERR_INVALID_ARG' })
+  t.assert.throws(() => dns({ storage: new Map() }), { code: 'UND_ERR_INVALID_ARG' })
 })
 
 test('Should automatically resolve IPs (dual stack)', async t => {
-  t = tspl(t, { plan: 8 })
+  t.plan(8)
 
   const hostsnames = []
   const server = createServer({ joinDuplicateHeaders: true })
@@ -75,13 +74,13 @@ test('Should automatically resolve IPs (dual stack)', async t => {
       return (opts, handler) => {
         const url = new URL(opts.origin)
 
-        t.equal(hostsnames.includes(url.hostname), false)
+        t.assert.equal(hostsnames.includes(url.hostname), false)
 
         if (url.hostname[0] === '[') {
           // [::1] -> ::1
-          t.equal(isIP(url.hostname.slice(1, 4)), 6)
+          t.assert.equal(isIP(url.hostname.slice(1, 4)), 6)
         } else {
-          t.equal(isIP(url.hostname), 4)
+          t.assert.equal(isIP(url.hostname), 4)
         }
 
         hostsnames.push(url.hostname)
@@ -117,20 +116,20 @@ test('Should automatically resolve IPs (dual stack)', async t => {
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), 'hello world!')
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'hello world!')
 
   const response2 = await client.request({
     ...requestOptions,
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response2.statusCode, 200)
-  t.equal(await response2.body.text(), 'hello world!')
+  t.assert.equal(response2.statusCode, 200)
+  t.assert.equal(await response2.body.text(), 'hello world!')
 })
 
 test('Should respect DNS origin hostname for SNI on TLS', async t => {
-  t = tspl(t, { plan: 12 })
+  t.plan(12)
 
   const hostsnames = []
   const server = createSecureServer(pem)
@@ -143,7 +142,7 @@ test('Should respect DNS origin hostname for SNI on TLS', async t => {
   }
 
   server.on('request', (req, res) => {
-    t.equal(req.headers.host, `localhost:${server.address().port}`)
+    t.assert.equal(req.headers.host, `localhost:${server.address().port}`)
     res.writeHead(200, { 'content-type': 'text/plain' })
     res.end('hello world!')
   })
@@ -161,14 +160,14 @@ test('Should respect DNS origin hostname for SNI on TLS', async t => {
       return (opts, handler) => {
         const url = new URL(opts.origin)
 
-        t.equal(hostsnames.includes(url.hostname), false)
-        t.equal(opts.servername, 'localhost')
+        t.assert.equal(hostsnames.includes(url.hostname), false)
+        t.assert.equal(opts.servername, 'localhost')
 
         if (url.hostname[0] === '[') {
           // [::1] -> ::1
-          t.equal(isIP(url.hostname.slice(1, 4)), 6)
+          t.assert.equal(isIP(url.hostname.slice(1, 4)), 6)
         } else {
-          t.equal(isIP(url.hostname), 4)
+          t.assert.equal(isIP(url.hostname), 4)
         }
 
         hostsnames.push(url.hostname)
@@ -204,20 +203,20 @@ test('Should respect DNS origin hostname for SNI on TLS', async t => {
     origin: `https://localhost:${server.address().port}`
   })
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), 'hello world!')
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'hello world!')
 
   const response2 = await client.request({
     ...requestOptions,
     origin: `https://localhost:${server.address().port}`
   })
 
-  t.equal(response2.statusCode, 200)
-  t.equal(await response2.body.text(), 'hello world!')
+  t.assert.equal(response2.statusCode, 200)
+  t.assert.equal(await response2.body.text(), 'hello world!')
 })
 
 test('#5573 - Should preserve DNS origin hostname on HTTP sockets', async context => {
-  const t = tspl(context, { plan: 5 })
+  context.plan(5)
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('hello world!')
@@ -255,9 +254,9 @@ test('#5573 - Should preserve DNS origin hostname on HTTP sockets', async contex
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), 'hello world!')
-  t.equal(connectOptions.host, 'localhost')
+  context.assert.equal(response.statusCode, 200)
+  context.assert.equal(await response.body.text(), 'hello world!')
+  context.assert.equal(connectOptions.host, 'localhost')
 
   await new Promise((resolve, reject) => {
     connectOptions.lookup(connectOptions.host, {}, (err, address, family) => {
@@ -266,15 +265,15 @@ test('#5573 - Should preserve DNS origin hostname on HTTP sockets', async contex
         return
       }
 
-      t.equal(address, '127.0.0.1')
-      t.equal(family, 4)
+      context.assert.equal(address, '127.0.0.1')
+      context.assert.equal(family, 4)
       resolve()
     })
   })
 })
 
 test('Should recover on network errors (dual stack - 4)', async t => {
-  t = tspl(t, { plan: 7 })
+  t.plan(7)
 
   let counter = 0
   const server = createServer({ joinDuplicateHeaders: true })
@@ -303,20 +302,20 @@ test('Should recover on network errors (dual stack - 4)', async t => {
 
         switch (counter) {
           case 1:
-            t.equal(isIP(url.hostname), 4)
+            t.assert.equal(isIP(url.hostname), 4)
             break
 
           case 2:
             // [::1] -> ::1
-            t.equal(isIP(url.hostname.slice(1, 4)), 6)
+            t.assert.equal(isIP(url.hostname.slice(1, 4)), 6)
             break
 
           case 3:
             // [::1] -> ::1
-            t.equal(isIP(url.hostname.slice(1, 4)), 6)
+            t.assert.equal(isIP(url.hostname.slice(1, 4)), 6)
             break
           default:
-            t.fail('should not reach this point')
+            t.assert.fail('should not reach this point')
         }
 
         return dispatch(opts, handler)
@@ -350,20 +349,20 @@ test('Should recover on network errors (dual stack - 4)', async t => {
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), 'hello world!')
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'hello world!')
 
   const response2 = await client.request({
     ...requestOptions,
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response2.statusCode, 200)
-  t.equal(await response2.body.text(), 'hello world!')
+  t.assert.equal(response2.statusCode, 200)
+  t.assert.equal(await response2.body.text(), 'hello world!')
 })
 
 test('Should recover on network errors (dual stack - 6)', async t => {
-  t = tspl(t, { plan: 7 })
+  t.plan(7)
 
   let counter = 0
   const server = createServer({ joinDuplicateHeaders: true })
@@ -392,20 +391,20 @@ test('Should recover on network errors (dual stack - 6)', async t => {
 
         switch (counter) {
           case 1:
-            t.equal(isIP(url.hostname), 4)
+            t.assert.equal(isIP(url.hostname), 4)
             break
 
           case 2:
             // [::1] -> ::1
-            t.equal(isIP(url.hostname.slice(1, 4)), 6)
+            t.assert.equal(isIP(url.hostname.slice(1, 4)), 6)
             break
 
           case 3:
             // [::1] -> ::1
-            t.equal(isIP(url.hostname), 4)
+            t.assert.equal(isIP(url.hostname), 4)
             break
           default:
-            t.fail('should not reach this point')
+            t.assert.fail('should not reach this point')
         }
 
         return dispatch(opts, handler)
@@ -439,20 +438,20 @@ test('Should recover on network errors (dual stack - 6)', async t => {
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), 'hello world!')
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'hello world!')
 
   const response2 = await client.request({
     ...requestOptions,
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response2.statusCode, 200)
-  t.equal(await response2.body.text(), 'hello world!')
+  t.assert.equal(response2.statusCode, 200)
+  t.assert.equal(await response2.body.text(), 'hello world!')
 })
 
 test('Should throw when on dual-stack disabled (4)', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   let counter = 0
   const requestOptions = {
@@ -471,11 +470,11 @@ test('Should throw when on dual-stack disabled (4)', async t => {
 
         switch (counter) {
           case 1:
-            t.equal(isIP(url.hostname), 4)
+            t.assert.equal(isIP(url.hostname), 4)
             break
 
           default:
-            t.fail('should not reach this point')
+            t.assert.fail('should not reach this point')
         }
 
         return dispatch(opts, handler)
@@ -489,13 +488,11 @@ test('Should throw when on dual-stack disabled (4)', async t => {
     origin: 'http://localhost:1234'
   })
 
-  await t.rejects(promise, 'ECONNREFUSED')
-
-  await t.completed
+  await t.assert.rejects(promise, 'ECONNREFUSED')
 })
 
 test('Should throw when on dual-stack disabled (6)', { skip: !ipv6Available }, async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   let counter = 0
   const requestOptions = {
@@ -515,11 +512,11 @@ test('Should throw when on dual-stack disabled (6)', { skip: !ipv6Available }, a
         switch (counter) {
           case 1:
             // [::1] -> ::1
-            t.equal(isIP(url.hostname.slice(1, 4)), 6)
+            t.assert.equal(isIP(url.hostname.slice(1, 4)), 6)
             break
 
           default:
-            t.fail('should not reach this point')
+            t.assert.fail('should not reach this point')
         }
 
         return dispatch(opts, handler)
@@ -533,13 +530,11 @@ test('Should throw when on dual-stack disabled (6)', { skip: !ipv6Available }, a
     origin: 'http://localhost:9999'
   })
 
-  await t.rejects(promise, 'ECONNREFUSED')
-
-  await t.completed
+  await t.assert.rejects(promise, 'ECONNREFUSED')
 })
 
 test('Should automatically resolve IPs (dual stack disabled - 4)', async t => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6)
 
   let counter = 0
   const server = createServer({ joinDuplicateHeaders: true })
@@ -568,15 +563,15 @@ test('Should automatically resolve IPs (dual stack disabled - 4)', async t => {
 
         switch (counter) {
           case 1:
-            t.equal(isIP(url.hostname), 4)
+            t.assert.equal(isIP(url.hostname), 4)
             break
 
           case 2:
             // [::1] -> ::1
-            t.equal(isIP(url.hostname), 4)
+            t.assert.equal(isIP(url.hostname), 4)
             break
           default:
-            t.fail('should not reach this point')
+            t.assert.fail('should not reach this point')
         }
 
         return dispatch(opts, handler)
@@ -597,20 +592,20 @@ test('Should automatically resolve IPs (dual stack disabled - 4)', async t => {
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), 'hello world!')
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'hello world!')
 
   const response2 = await client.request({
     ...requestOptions,
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response2.statusCode, 200)
-  t.equal(await response2.body.text(), 'hello world!')
+  t.assert.equal(response2.statusCode, 200)
+  t.assert.equal(await response2.body.text(), 'hello world!')
 })
 
 test('Should automatically resolve IPs (dual stack disabled - 6)', { skip: !ipv6Available }, async t => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6)
 
   let counter = 0
   const server = createServer({ joinDuplicateHeaders: true })
@@ -640,15 +635,15 @@ test('Should automatically resolve IPs (dual stack disabled - 6)', { skip: !ipv6
         switch (counter) {
           case 1:
             // [::1] -> ::1
-            t.equal(isIP(url.hostname.slice(1, 4)), 6)
+            t.assert.equal(isIP(url.hostname.slice(1, 4)), 6)
             break
 
           case 2:
             // [::1] -> ::1
-            t.equal(isIP(url.hostname.slice(1, 4)), 6)
+            t.assert.equal(isIP(url.hostname.slice(1, 4)), 6)
             break
           default:
-            t.fail('should not reach this point')
+            t.assert.fail('should not reach this point')
         }
 
         return dispatch(opts, handler)
@@ -669,20 +664,20 @@ test('Should automatically resolve IPs (dual stack disabled - 6)', { skip: !ipv6
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), 'hello world!')
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'hello world!')
 
   const response2 = await client.request({
     ...requestOptions,
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response2.statusCode, 200)
-  t.equal(await response2.body.text(), 'hello world!')
+  t.assert.equal(response2.statusCode, 200)
+  t.assert.equal(await response2.body.text(), 'hello world!')
 })
 
 test('Should we handle TTL (4)', async t => {
-  t = tspl(t, { plan: 10 })
+  t.plan(10)
 
   const clock = FakeTimers.install()
   let counter = 0
@@ -713,18 +708,18 @@ test('Should we handle TTL (4)', async t => {
 
         switch (counter) {
           case 1:
-            t.equal(isIP(url.hostname), 4)
+            t.assert.equal(isIP(url.hostname), 4)
             break
 
           case 2:
-            t.equal(isIP(url.hostname), 4)
+            t.assert.equal(isIP(url.hostname), 4)
             break
 
           case 3:
-            t.equal(isIP(url.hostname), 4)
+            t.assert.equal(isIP(url.hostname), 4)
             break
           default:
-            t.fail('should not reach this point')
+            t.assert.fail('should not reach this point')
         }
 
         return dispatch(opts, handler)
@@ -758,8 +753,8 @@ test('Should we handle TTL (4)', async t => {
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), 'hello world!')
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'hello world!')
 
   clock.tick(200)
 
@@ -768,8 +763,8 @@ test('Should we handle TTL (4)', async t => {
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response2.statusCode, 200)
-  t.equal(await response2.body.text(), 'hello world!')
+  t.assert.equal(response2.statusCode, 200)
+  t.assert.equal(await response2.body.text(), 'hello world!')
 
   clock.tick(300)
 
@@ -778,14 +773,14 @@ test('Should we handle TTL (4)', async t => {
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response3.statusCode, 200)
-  t.equal(await response3.body.text(), 'hello world!')
+  t.assert.equal(response3.statusCode, 200)
+  t.assert.equal(await response3.body.text(), 'hello world!')
 
-  t.equal(lookupCounter, 2)
+  t.assert.equal(lookupCounter, 2)
 })
 
 test('Should we handle TTL (6)', { skip: !ipv6Available }, async t => {
-  t = tspl(t, { plan: 10 })
+  t.plan(10)
 
   const clock = FakeTimers.install()
   let counter = 0
@@ -817,20 +812,20 @@ test('Should we handle TTL (6)', { skip: !ipv6Available }, async t => {
         switch (counter) {
           case 1:
             // [::1] -> ::1
-            t.equal(isIP(url.hostname.slice(1, 4)), 6)
+            t.assert.equal(isIP(url.hostname.slice(1, 4)), 6)
             break
 
           case 2:
             // [::1] -> ::1
-            t.equal(isIP(url.hostname.slice(1, 4)), 6)
+            t.assert.equal(isIP(url.hostname.slice(1, 4)), 6)
             break
 
           case 3:
             // [::1] -> ::1
-            t.equal(isIP(url.hostname.slice(1, 4)), 6)
+            t.assert.equal(isIP(url.hostname.slice(1, 4)), 6)
             break
           default:
-            t.fail('should not reach this point')
+            t.assert.fail('should not reach this point')
         }
 
         return dispatch(opts, handler)
@@ -864,8 +859,8 @@ test('Should we handle TTL (6)', { skip: !ipv6Available }, async t => {
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), 'hello world!')
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'hello world!')
 
   clock.tick(200)
 
@@ -874,8 +869,8 @@ test('Should we handle TTL (6)', { skip: !ipv6Available }, async t => {
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response2.statusCode, 200)
-  t.equal(await response2.body.text(), 'hello world!')
+  t.assert.equal(response2.statusCode, 200)
+  t.assert.equal(await response2.body.text(), 'hello world!')
 
   clock.tick(300)
 
@@ -884,13 +879,13 @@ test('Should we handle TTL (6)', { skip: !ipv6Available }, async t => {
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response3.statusCode, 200)
-  t.equal(await response3.body.text(), 'hello world!')
-  t.equal(lookupCounter, 2)
+  t.assert.equal(response3.statusCode, 200)
+  t.assert.equal(await response3.body.text(), 'hello world!')
+  t.assert.equal(lookupCounter, 2)
 })
 
 test('Should set lowest TTL between resolved and option maxTTL', async t => {
-  t = tspl(t, { plan: 9 })
+  t.plan(9)
 
   const clock = FakeTimers.install()
   let lookupCounter = 0
@@ -943,8 +938,8 @@ test('Should set lowest TTL between resolved and option maxTTL', async t => {
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), 'hello world!')
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'hello world!')
 
   clock.tick(100)
 
@@ -954,8 +949,8 @@ test('Should set lowest TTL between resolved and option maxTTL', async t => {
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response2.statusCode, 200)
-  t.equal(await response2.body.text(), 'hello world!')
+  t.assert.equal(response2.statusCode, 200)
+  t.assert.equal(await response2.body.text(), 'hello world!')
 
   clock.tick(100)
 
@@ -965,8 +960,8 @@ test('Should set lowest TTL between resolved and option maxTTL', async t => {
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response3.statusCode, 200)
-  t.equal(await response3.body.text(), 'hello world!')
+  t.assert.equal(response3.statusCode, 200)
+  t.assert.equal(await response3.body.text(), 'hello world!')
 
   clock.tick(150)
 
@@ -976,14 +971,14 @@ test('Should set lowest TTL between resolved and option maxTTL', async t => {
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response4.statusCode, 200)
-  t.equal(await response4.body.text(), 'hello world!')
+  t.assert.equal(response4.statusCode, 200)
+  t.assert.equal(await response4.body.text(), 'hello world!')
 
-  t.equal(lookupCounter, 3)
+  t.assert.equal(lookupCounter, 3)
 })
 
 test('Should use all dns entries (dual stack)', async t => {
-  t = tspl(t, { plan: 16 })
+  t.plan(16)
 
   let counter = 0
   let lookupCounter = 0
@@ -1012,26 +1007,26 @@ test('Should use all dns entries (dual stack)', async t => {
         const url = new URL(opts.origin)
         switch (counter) {
           case 1:
-            t.equal(url.hostname, '1.1.1.1')
+            t.assert.equal(url.hostname, '1.1.1.1')
             break
 
           case 2:
-            t.equal(url.hostname, '[::1]')
+            t.assert.equal(url.hostname, '[::1]')
             break
 
           case 3:
-            t.equal(url.hostname, '2.2.2.2')
+            t.assert.equal(url.hostname, '2.2.2.2')
             break
 
           case 4:
-            t.equal(url.hostname, '[::2]')
+            t.assert.equal(url.hostname, '[::2]')
             break
 
           case 5:
-            t.equal(url.hostname, '1.1.1.1')
+            t.assert.equal(url.hostname, '1.1.1.1')
             break
           default:
-            t.fail('should not reach this point')
+            t.assert.fail('should not reach this point')
         }
 
         url.hostname = '127.0.0.1'
@@ -1065,15 +1060,15 @@ test('Should use all dns entries (dual stack)', async t => {
       origin: `http://localhost:${server.address().port}`
     })
 
-    t.equal(response.statusCode, 200)
-    t.equal(await response.body.text(), 'hello world!')
+    t.assert.equal(response.statusCode, 200)
+    t.assert.equal(await response.body.text(), 'hello world!')
   }
 
-  t.equal(lookupCounter, 1)
+  t.assert.equal(lookupCounter, 1)
 })
 
 test('Should use all dns entries (dual stack disabled - 4)', async t => {
-  t = tspl(t, { plan: 10 })
+  t.plan(10)
 
   let counter = 0
   let lookupCounter = 0
@@ -1103,18 +1098,18 @@ test('Should use all dns entries (dual stack disabled - 4)', async t => {
 
         switch (counter) {
           case 1:
-            t.equal(url.hostname, '1.1.1.1')
+            t.assert.equal(url.hostname, '1.1.1.1')
             break
 
           case 2:
-            t.equal(url.hostname, '2.2.2.2')
+            t.assert.equal(url.hostname, '2.2.2.2')
             break
 
           case 3:
-            t.equal(url.hostname, '1.1.1.1')
+            t.assert.equal(url.hostname, '1.1.1.1')
             break
           default:
-            t.fail('should not reach this point')
+            t.assert.fail('should not reach this point')
         }
 
         url.hostname = '127.0.0.1'
@@ -1146,30 +1141,30 @@ test('Should use all dns entries (dual stack disabled - 4)', async t => {
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response1.statusCode, 200)
-  t.equal(await response1.body.text(), 'hello world!')
+  t.assert.equal(response1.statusCode, 200)
+  t.assert.equal(await response1.body.text(), 'hello world!')
 
   const response2 = await client.request({
     ...requestOptions,
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response2.statusCode, 200)
-  t.equal(await response2.body.text(), 'hello world!')
+  t.assert.equal(response2.statusCode, 200)
+  t.assert.equal(await response2.body.text(), 'hello world!')
 
   const response3 = await client.request({
     ...requestOptions,
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response3.statusCode, 200)
-  t.equal(await response3.body.text(), 'hello world!')
+  t.assert.equal(response3.statusCode, 200)
+  t.assert.equal(await response3.body.text(), 'hello world!')
 
-  t.equal(lookupCounter, 1)
+  t.assert.equal(lookupCounter, 1)
 })
 
 test('Should use all dns entries (dual stack disabled - 6)', async t => {
-  t = tspl(t, { plan: 10 })
+  t.plan(10)
 
   let counter = 0
   let lookupCounter = 0
@@ -1199,18 +1194,18 @@ test('Should use all dns entries (dual stack disabled - 6)', async t => {
 
         switch (counter) {
           case 1:
-            t.equal(url.hostname, '[::1]')
+            t.assert.equal(url.hostname, '[::1]')
             break
 
           case 2:
-            t.equal(url.hostname, '[::2]')
+            t.assert.equal(url.hostname, '[::2]')
             break
 
           case 3:
-            t.equal(url.hostname, '[::1]')
+            t.assert.equal(url.hostname, '[::1]')
             break
           default:
-            t.fail('should not reach this point')
+            t.assert.fail('should not reach this point')
         }
 
         url.hostname = '127.0.0.1'
@@ -1243,30 +1238,30 @@ test('Should use all dns entries (dual stack disabled - 6)', async t => {
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response1.statusCode, 200)
-  t.equal(await response1.body.text(), 'hello world!')
+  t.assert.equal(response1.statusCode, 200)
+  t.assert.equal(await response1.body.text(), 'hello world!')
 
   const response2 = await client.request({
     ...requestOptions,
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response2.statusCode, 200)
-  t.equal(await response2.body.text(), 'hello world!')
+  t.assert.equal(response2.statusCode, 200)
+  t.assert.equal(await response2.body.text(), 'hello world!')
 
   const response3 = await client.request({
     ...requestOptions,
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response3.statusCode, 200)
-  t.equal(await response3.body.text(), 'hello world!')
+  t.assert.equal(response3.statusCode, 200)
+  t.assert.equal(await response3.body.text(), 'hello world!')
 
-  t.equal(lookupCounter, 1)
+  t.assert.equal(lookupCounter, 1)
 })
 
 test('Should handle single family resolved (dual stack)', async t => {
-  t = tspl(t, { plan: 7 })
+  t.plan(7)
 
   const clock = FakeTimers.install()
   let counter = 0
@@ -1297,15 +1292,15 @@ test('Should handle single family resolved (dual stack)', async t => {
 
         switch (counter) {
           case 1:
-            t.equal(isIP(url.hostname), 4)
+            t.assert.equal(isIP(url.hostname), 4)
             break
 
           case 2:
             // [::1] -> ::1
-            t.equal(isIP(url.hostname.slice(1, 4)), 6)
+            t.assert.equal(isIP(url.hostname.slice(1, 4)), 6)
             break
           default:
-            t.fail('should not reach this point')
+            t.assert.fail('should not reach this point')
         }
 
         return dispatch(opts, handler)
@@ -1340,8 +1335,8 @@ test('Should handle single family resolved (dual stack)', async t => {
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), 'hello world!')
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'hello world!')
 
   clock.tick(100)
 
@@ -1350,14 +1345,14 @@ test('Should handle single family resolved (dual stack)', async t => {
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response2.statusCode, 200)
-  t.equal(await response2.body.text(), 'hello world!')
+  t.assert.equal(response2.statusCode, 200)
+  t.assert.equal(await response2.body.text(), 'hello world!')
 
-  t.equal(lookupCounter, 2)
+  t.assert.equal(lookupCounter, 2)
 })
 
 test('Should prefer affinity (dual stack - 4)', async t => {
-  t = tspl(t, { plan: 10 })
+  t.plan(10)
 
   const clock = FakeTimers.install()
   let counter = 0
@@ -1388,18 +1383,18 @@ test('Should prefer affinity (dual stack - 4)', async t => {
 
         switch (counter) {
           case 1:
-            t.equal(url.hostname, '1.1.1.1')
+            t.assert.equal(url.hostname, '1.1.1.1')
             break
 
           case 2:
-            t.equal(url.hostname, '2.2.2.2')
+            t.assert.equal(url.hostname, '2.2.2.2')
             break
 
           case 3:
-            t.equal(url.hostname, '1.1.1.1')
+            t.assert.equal(url.hostname, '1.1.1.1')
             break
           default:
-            t.fail('should not reach this point')
+            t.assert.fail('should not reach this point')
         }
 
         url.hostname = '127.0.0.1'
@@ -1434,8 +1429,8 @@ test('Should prefer affinity (dual stack - 4)', async t => {
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), 'hello world!')
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'hello world!')
 
   clock.tick(100)
 
@@ -1444,22 +1439,22 @@ test('Should prefer affinity (dual stack - 4)', async t => {
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response2.statusCode, 200)
-  t.equal(await response2.body.text(), 'hello world!')
+  t.assert.equal(response2.statusCode, 200)
+  t.assert.equal(await response2.body.text(), 'hello world!')
 
   const response3 = await client.request({
     ...requestOptions,
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response3.statusCode, 200)
-  t.equal(await response3.body.text(), 'hello world!')
+  t.assert.equal(response3.statusCode, 200)
+  t.assert.equal(await response3.body.text(), 'hello world!')
 
-  t.equal(lookupCounter, 1)
+  t.assert.equal(lookupCounter, 1)
 })
 
 test('Should prefer affinity (dual stack - 6)', async t => {
-  t = tspl(t, { plan: 10 })
+  t.plan(10)
 
   const clock = FakeTimers.install()
   let counter = 0
@@ -1490,18 +1485,18 @@ test('Should prefer affinity (dual stack - 6)', async t => {
 
         switch (counter) {
           case 1:
-            t.equal(url.hostname, '[::1]')
+            t.assert.equal(url.hostname, '[::1]')
             break
 
           case 2:
-            t.equal(url.hostname, '[::2]')
+            t.assert.equal(url.hostname, '[::2]')
             break
 
           case 3:
-            t.equal(url.hostname, '[::1]')
+            t.assert.equal(url.hostname, '[::1]')
             break
           default:
-            t.fail('should not reach this point')
+            t.assert.fail('should not reach this point')
         }
 
         url.hostname = '127.0.0.1'
@@ -1536,8 +1531,8 @@ test('Should prefer affinity (dual stack - 6)', async t => {
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), 'hello world!')
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'hello world!')
 
   clock.tick(100)
 
@@ -1546,22 +1541,22 @@ test('Should prefer affinity (dual stack - 6)', async t => {
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response2.statusCode, 200)
-  t.equal(await response2.body.text(), 'hello world!')
+  t.assert.equal(response2.statusCode, 200)
+  t.assert.equal(await response2.body.text(), 'hello world!')
 
   const response3 = await client.request({
     ...requestOptions,
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response3.statusCode, 200)
-  t.equal(await response3.body.text(), 'hello world!')
+  t.assert.equal(response3.statusCode, 200)
+  t.assert.equal(await response3.body.text(), 'hello world!')
 
-  t.equal(lookupCounter, 1)
+  t.assert.equal(lookupCounter, 1)
 })
 
 test('Should use resolved ports (4)', async t => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5)
 
   let lookupCounter = 0
   const server1 = createServer({ joinDuplicateHeaders: true })
@@ -1614,22 +1609,22 @@ test('Should use resolved ports (4)', async t => {
     origin: 'http://localhost'
   })
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), 'hello world!')
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'hello world!')
 
   const response2 = await client.request({
     ...requestOptions,
     origin: 'http://localhost'
   })
 
-  t.equal(response2.statusCode, 200)
-  t.equal(await response2.body.text(), 'hello world! (x2)')
+  t.assert.equal(response2.statusCode, 200)
+  t.assert.equal(await response2.body.text(), 'hello world! (x2)')
 
-  t.equal(lookupCounter, 1)
+  t.assert.equal(lookupCounter, 1)
 })
 
 test('Should use resolved ports (6)', async t => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5)
 
   let lookupCounter = 0
   const server1 = createServer({ joinDuplicateHeaders: true })
@@ -1682,22 +1677,22 @@ test('Should use resolved ports (6)', async t => {
     origin: 'http://localhost'
   })
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), 'hello world!')
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'hello world!')
 
   const response2 = await client.request({
     ...requestOptions,
     origin: 'http://localhost'
   })
 
-  t.equal(response2.statusCode, 200)
-  t.equal(await response2.body.text(), 'hello world! (x2)')
+  t.assert.equal(response2.statusCode, 200)
+  t.assert.equal(await response2.body.text(), 'hello world! (x2)')
 
-  t.equal(lookupCounter, 1)
+  t.assert.equal(lookupCounter, 1)
 })
 
 test('Should handle max cached items', async t => {
-  t = tspl(t, { plan: 9 })
+  t.plan(9)
 
   let counter = 0
   const server1 = createServer({ joinDuplicateHeaders: true })
@@ -1733,21 +1728,21 @@ test('Should handle max cached items', async t => {
 
         switch (counter) {
           case 1:
-            t.equal(isIP(url.hostname), 4)
+            t.assert.equal(isIP(url.hostname), 4)
             break
 
           case 2:
             // [::1] -> ::1
-            t.equal(isIP(url.hostname.slice(1, 4)), 6)
+            t.assert.equal(isIP(url.hostname.slice(1, 4)), 6)
             break
 
           case 3:
-            t.equal(url.hostname, 'developer.mozilla.org')
+            t.assert.equal(url.hostname, 'developer.mozilla.org')
             // Rewrite origin to avoid reaching internet
             opts.origin = `http://127.0.0.1:${server2.address().port}`
             break
           default:
-            t.fails('should not reach this point')
+            t.assert.fail('should not reach this point')
         }
 
         return dispatch(opts, handler)
@@ -1783,28 +1778,28 @@ test('Should handle max cached items', async t => {
     origin: `http://localhost:${server1.address().port}`
   })
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), 'hello world!')
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'hello world!')
 
   const response2 = await client.request({
     ...requestOptions,
     origin: `http://localhost:${server1.address().port}`
   })
 
-  t.equal(response2.statusCode, 200)
-  t.equal(await response2.body.text(), 'hello world!')
+  t.assert.equal(response2.statusCode, 200)
+  t.assert.equal(await response2.body.text(), 'hello world!')
 
   const response3 = await client.request({
     ...requestOptions,
     origin: 'https://developer.mozilla.org'
   })
 
-  t.equal(response3.statusCode, 200)
-  t.equal(await response3.body.text(), 'hello world! (x2)')
+  t.assert.equal(response3.statusCode, 200)
+  t.assert.equal(await response3.body.text(), 'hello world! (x2)')
 })
 
 test('Should support external storage', async t => {
-  t = tspl(t, { plan: 9 })
+  t.plan(9)
 
   let counter = 0
   const server1 = createServer({ joinDuplicateHeaders: true })
@@ -1857,21 +1852,21 @@ test('Should support external storage', async t => {
 
         switch (counter) {
           case 1:
-            t.equal(isIP(url.hostname), 4)
+            t.assert.equal(isIP(url.hostname), 4)
             break
 
           case 2:
             // [::1] -> ::1
-            t.equal(isIP(url.hostname.slice(1, 4)), 6)
+            t.assert.equal(isIP(url.hostname.slice(1, 4)), 6)
             break
 
           case 3:
-            t.equal(url.hostname, 'developer.mozilla.org')
+            t.assert.equal(url.hostname, 'developer.mozilla.org')
             // Rewrite origin to avoid reaching internet
             opts.origin = `http://127.0.0.1:${server2.address().port}`
             break
           default:
-            t.fails('should not reach this point')
+            t.assert.fail('should not reach this point')
         }
 
         return dispatch(opts, handler)
@@ -1907,28 +1902,28 @@ test('Should support external storage', async t => {
     origin: `http://localhost:${server1.address().port}`
   })
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), 'hello world!')
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'hello world!')
 
   const response2 = await client.request({
     ...requestOptions,
     origin: `http://localhost:${server1.address().port}`
   })
 
-  t.equal(response2.statusCode, 200)
-  t.equal(await response2.body.text(), 'hello world!')
+  t.assert.equal(response2.statusCode, 200)
+  t.assert.equal(await response2.body.text(), 'hello world!')
 
   const response3 = await client.request({
     ...requestOptions,
     origin: 'https://developer.mozilla.org'
   })
 
-  t.equal(response3.statusCode, 200)
-  t.equal(await response3.body.text(), 'hello world! (x2)')
+  t.assert.equal(response3.statusCode, 200)
+  t.assert.equal(await response3.body.text(), 'hello world! (x2)')
 })
 
 test('retry once with dual-stack', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
 
   const requestOptions = {
     method: 'GET',
@@ -1970,16 +1965,16 @@ test('retry once with dual-stack', async t => {
     await client.close()
   })
 
-  await t.rejects(client.request({
+  await t.assert.rejects(client.request({
     ...requestOptions,
     origin: 'http://localhost'
   }), 'ECONNREFUSED')
 
-  t.equal(counter, 2)
+  t.assert.equal(counter, 2)
 })
 
 test('Should handle ENOTFOUND response error', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3)
   let lookupCounter = 0
 
   const requestOptions = {
@@ -2014,7 +2009,7 @@ test('Should handle ENOTFOUND response error', async t => {
   } catch (err) {
     error1 = err
   }
-  t.equal(error1.code, 'ENOTFOUND')
+  t.assert.equal(error1.code, 'ENOTFOUND')
 
   // Test that the records in the dns interceptor were deleted after the
   // previous request
@@ -2024,13 +2019,13 @@ test('Should handle ENOTFOUND response error', async t => {
   } catch (err) {
     error2 = err
   }
-  t.equal(error2.name, 'InformationalError')
+  t.assert.equal(error2.name, 'InformationalError')
 
-  t.equal(lookupCounter, 2)
+  t.assert.equal(lookupCounter, 2)
 })
 
 test('#3937 - Handle host correctly', async t => {
-  t = tspl(t, { plan: 10 })
+  t.plan(10)
 
   const hostsnames = []
   const server = createServer({ joinDuplicateHeaders: true })
@@ -2043,7 +2038,7 @@ test('#3937 - Handle host correctly', async t => {
   }
 
   server.on('request', (req, res) => {
-    t.equal(req.headers.host, `localhost:${server.address().port}`)
+    t.assert.equal(req.headers.host, `localhost:${server.address().port}`)
 
     res.writeHead(200, { 'content-type': 'text/plain' })
     res.end('hello world!')
@@ -2058,13 +2053,13 @@ test('#3937 - Handle host correctly', async t => {
       return (opts, handler) => {
         const url = new URL(opts.origin)
 
-        t.equal(hostsnames.includes(url.hostname), false)
+        t.assert.equal(hostsnames.includes(url.hostname), false)
 
         if (url.hostname[0] === '[') {
           // [::1] -> ::1
-          t.equal(isIP(url.hostname.slice(1, 4)), 6)
+          t.assert.equal(isIP(url.hostname.slice(1, 4)), 6)
         } else {
-          t.equal(isIP(url.hostname), 4)
+          t.assert.equal(isIP(url.hostname), 4)
         }
 
         hostsnames.push(url.hostname)
@@ -2100,27 +2095,27 @@ test('#3937 - Handle host correctly', async t => {
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), 'hello world!')
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'hello world!')
 
   const response2 = await client.request({
     ...requestOptions,
     origin: `http://localhost:${server.address().port}`
   })
 
-  t.equal(response2.statusCode, 200)
-  t.equal(await response2.body.text(), 'hello world!')
+  t.assert.equal(response2.statusCode, 200)
+  t.assert.equal(await response2.body.text(), 'hello world!')
 })
 
 test('#4444 - Should preserve tuple-style headers', async t => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5)
 
   const server = createServer({ joinDuplicateHeaders: true })
 
   server.on('request', (req, res) => {
-    t.equal(req.headers.host, `localhost:${server.address().port}`)
-    t.equal(req.headers.foo, 'bar')
-    t.equal(req.headers['0'], undefined)
+    t.assert.equal(req.headers.host, `localhost:${server.address().port}`)
+    t.assert.equal(req.headers.foo, 'bar')
+    t.assert.equal(req.headers['0'], undefined)
 
     res.writeHead(200, { 'content-type': 'text/plain' })
     res.end('hello world!')
@@ -2159,19 +2154,19 @@ test('#4444 - Should preserve tuple-style headers', async t => {
     headers: [['foo', 'bar']]
   })
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), 'hello world!')
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'hello world!')
 })
 
 test('#4444 - Should preserve iterable headers', async t => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5)
 
   const server = createServer({ joinDuplicateHeaders: true })
 
   server.on('request', (req, res) => {
-    t.equal(req.headers.host, `localhost:${server.address().port}`)
-    t.equal(req.headers.foo, 'bar')
-    t.equal(req.headers['0'], undefined)
+    t.assert.equal(req.headers.host, `localhost:${server.address().port}`)
+    t.assert.equal(req.headers.foo, 'bar')
+    t.assert.equal(req.headers['0'], undefined)
 
     res.writeHead(200, { 'content-type': 'text/plain' })
     res.end('hello world!')
@@ -2210,12 +2205,12 @@ test('#4444 - Should preserve iterable headers', async t => {
     headers: new Map([['foo', 'bar']])
   })
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), 'hello world!')
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'hello world!')
 })
 
 test('#5522 - Should not throw when dns re-dispatches into a composed cache interceptor', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
 
   const server = createServer()
 
@@ -2253,12 +2248,12 @@ test('#5522 - Should not throw when dns re-dispatches into a composed cache inte
     headers: []
   })
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), 'hello world!')
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'hello world!')
 })
 
 test('#5522 - Should not throw when dns re-dispatches into a composed deduplicate interceptor', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
 
   const server = createServer()
 
@@ -2297,12 +2292,12 @@ test('#5522 - Should not throw when dns re-dispatches into a composed deduplicat
     headers: []
   })
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), 'hello world!')
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'hello world!')
 })
 
 test('#3951 - Should handle lookup errors correctly', async t => {
-  const suite = tspl(t, { plan: 1 })
+  t.plan(1)
 
   const requestOptions = {
     method: 'GET',
@@ -2320,18 +2315,18 @@ test('#3951 - Should handle lookup errors correctly', async t => {
     })
   ])
 
-  suite.rejects(client.request({
+  t.assert.rejects(client.request({
     ...requestOptions,
     origin: 'http://localhost'
   }), new Error('lookup error'))
 })
 
 test('#4234 - Should pass Client requests without origin through', async t => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4)
 
   const server = createServer({ joinDuplicateHeaders: true })
   server.on('request', (req, res) => {
-    t.equal(req.headers.host, `localhost:${server.address().port}`)
+    t.assert.equal(req.headers.host, `localhost:${server.address().port}`)
     res.end('hello world!')
   })
 
@@ -2357,17 +2352,17 @@ test('#4234 - Should pass Client requests without origin through', async t => {
     path: '/'
   })
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), 'hello world!')
-  t.equal(lookupCount, 1)
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'hello world!')
+  t.assert.equal(lookupCount, 1)
 })
 
 test('#4234 - Should pass Pool requests without origin through', async t => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4)
 
   const server = createServer({ joinDuplicateHeaders: true })
   server.on('request', (req, res) => {
-    t.equal(req.headers.host, `localhost:${server.address().port}`)
+    t.assert.equal(req.headers.host, `localhost:${server.address().port}`)
     res.end('hello world!')
   })
 
@@ -2393,13 +2388,13 @@ test('#4234 - Should pass Pool requests without origin through', async t => {
     path: '/'
   })
 
-  t.equal(response.statusCode, 200)
-  t.equal(await response.body.text(), 'hello world!')
-  t.equal(lookupCount, 1)
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'hello world!')
+  t.assert.equal(lookupCount, 1)
 })
 
 test('Should not fail over to a TTL-expired address (dual stack)', async t => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4)
 
   const clock = FakeTimers.install()
   const attempts = []
@@ -2443,7 +2438,7 @@ test('Should not fail over to a TTL-expired address (dual stack)', async t => {
 
   // Warm the cache while the server is still up.
   const response = await client.request(requestOptions)
-  t.equal(await response.body.text(), 'hello world!')
+  t.assert.equal(await response.body.text(), 'hello world!')
 
   // The IPv6 record goes stale; the IPv4 one this request will use stays fresh.
   clock.tick(50)
@@ -2454,16 +2449,16 @@ test('Should not fail over to a TTL-expired address (dual stack)', async t => {
   await once(server, 'close')
   attempts.length = 0
 
-  await t.rejects(client.request(requestOptions), { code: 'ECONNREFUSED' })
+  await t.assert.rejects(client.request(requestOptions), { code: 'ECONNREFUSED' })
 
   // Only the IPv4 attempt. pickFamily drops the expired IPv6 record, and a
   // record it has just evicted as stale must not be handed back to retry with.
-  t.equal(attempts.length, 1)
-  t.equal(attempts[0], '127.0.0.1')
+  t.assert.equal(attempts.length, 1)
+  t.assert.equal(attempts[0], '127.0.0.1')
 })
 
 test('Should report an unusable lookup result instead of crashing (dual stack disabled)', async t => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1)
 
   const server = createServer({ joinDuplicateHeaders: true })
 
@@ -2491,7 +2486,7 @@ test('Should report an unusable lookup result instead of crashing (dual stack di
     await once(server, 'close')
   })
 
-  await t.rejects(client.request({
+  await t.assert.rejects(client.request({
     method: 'GET',
     path: '/',
     origin: `http://localhost:${server.address().port}`
@@ -2499,7 +2494,7 @@ test('Should report an unusable lookup result instead of crashing (dual stack di
 })
 
 test('Should handle a 1xx response before the final response', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
 
   const server = createServer()
   server.on('request', (req, res) => {
@@ -2521,6 +2516,6 @@ test('Should handle a 1xx response before the final response', async t => {
 
   const response = await fetch(`http://localhost:${server.address().port}/`, { dispatcher })
 
-  t.equal(response.status, 200)
-  t.equal(await response.text(), 'ok')
+  t.assert.equal(response.status, 200)
+  t.assert.equal(await response.text(), 'ok')
 })

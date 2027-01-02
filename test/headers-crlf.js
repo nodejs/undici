@@ -1,13 +1,12 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { once } = require('node:events')
 const { Client } = require('..')
 const { createServer } = require('node:http')
 
 test('CRLF Injection in Nodejs ‘undici’ via host', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, async (req, res) => {
     res.end()
@@ -23,7 +22,7 @@ test('CRLF Injection in Nodejs ‘undici’ via host', async (t) => {
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -41,7 +40,6 @@ test('CRLF Injection in Nodejs ‘undici’ via host', async (t) => {
     })
     await body.dump()
   } catch (err) {
-    t.strictEqual(err.code, 'UND_ERR_INVALID_ARG')
+    t.assert.strictEqual(err.code, 'UND_ERR_INVALID_ARG')
   }
-  await t.completed
 })

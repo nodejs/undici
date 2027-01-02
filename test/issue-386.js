@@ -16,7 +16,6 @@ const { createServer } = require('node:http')
 const net = require('node:net')
 const { Readable, Writable } = require('node:stream')
 const { test } = require('node:test')
-const { tspl } = require('@matteo.collina/tspl')
 
 const { Client, Pool, Agent, interceptors, cacheStores } = require('..')
 
@@ -41,7 +40,7 @@ test('an already aborted signal rejects the request without connecting', async (
   let connections = 0
   client.on('connect', () => connections++)
 
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const reason = new Error('aborted before dispatch')
   const ac = new AbortController()
@@ -49,10 +48,8 @@ test('an already aborted signal rejects the request without connecting', async (
 
   const err = await client.request({ path: '/', method: 'GET', signal: ac.signal }).then(() => null, (err) => err)
 
-  t.equal(err, reason)
-  t.equal(connections, 0)
-
-  await t.completed
+  t.assert.equal(err, reason)
+  t.assert.equal(connections, 0)
 })
 
 test('an already aborted signal is reported instead of a connection error', async (t) => {
@@ -66,7 +63,7 @@ test('an already aborted signal is reported instead of a connection error', asyn
   const client = new Client(`http://localhost:${port}`)
   t.after(() => client.destroy())
 
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const reason = new Error('aborted before dispatch')
   const ac = new AbortController()
@@ -74,9 +71,7 @@ test('an already aborted signal is reported instead of a connection error', asyn
 
   const err = await client.request({ path: '/', method: 'GET', signal: ac.signal }).then(() => null, (err) => err)
 
-  t.equal(err, reason)
-
-  await t.completed
+  t.assert.equal(err, reason)
 })
 
 test('an already aborted signal destroys a stream body', async (t) => {
@@ -85,7 +80,7 @@ test('an already aborted signal destroys a stream body', async (t) => {
   const client = new Client(`http://localhost:${server.address().port}`)
   t.after(() => client.destroy())
 
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const body = new Readable({ read () {} })
   const ac = new AbortController()
@@ -93,10 +88,8 @@ test('an already aborted signal destroys a stream body', async (t) => {
 
   const err = await client.request({ path: '/', method: 'POST', body, signal: ac.signal }).then(() => null, (err) => err)
 
-  t.equal(err?.name, 'AbortError')
-  t.equal(body.destroyed, true)
-
-  await t.completed
+  t.assert.equal(err?.name, 'AbortError')
+  t.assert.equal(body.destroyed, true)
 })
 
 // Fails the test instead of hanging it when the promise does not settle.

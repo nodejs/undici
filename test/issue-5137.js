@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { createServer } = require('node:http2')
 const { once } = require('node:events')
@@ -15,7 +14,7 @@ const { RetryAgent, Client } = require('..')
 // 'close' paths decremented), so after the first timeout the counter went
 // negative and the follow-up retry request was never dispatched.
 test('RetryAgent rejects after exhausting retries on HTTP/2 stream timeout', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
 
   const server = createServer()
   // The client intentionally times out and resets h2c streams in this test.
@@ -70,7 +69,7 @@ test('RetryAgent rejects after exhausting retries on HTTP/2 stream timeout', asy
   after(() => client.close().catch(() => {}))
 
   // The request itself should reject after exhausting retries
-  await t.rejects(client.request({ path: '/', method: 'GET' }), {
+  await t.assert.rejects(client.request({ path: '/', method: 'GET' }), {
     code: 'UND_ERR_HEADERS_TIMEOUT',
     message: /headers timeout/
   })
@@ -78,8 +77,7 @@ test('RetryAgent rejects after exhausting retries on HTTP/2 stream timeout', asy
   await streamCountReached
 
   // Verify that all 3 retries actually reached the server
-  t.equal(streamCount, 3, 'server should have received all 3 request attempts')
+  t.assert.equal(streamCount, 3, 'server should have received all 3 request attempts')
 
-  await t.completed
   await client.close()
 })

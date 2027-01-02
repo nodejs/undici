@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { ok, deepStrictEqual, strictEqual } = require('node:assert')
 const { test, after, describe } = require('node:test')
 const { once } = require('node:events')
@@ -29,7 +28,7 @@ describe('strictContentLength: false', () => {
   })
 
   test('request invalid content-length', async (t) => {
-    t = tspl(t, { plan: 8 })
+    t.plan(8, { wait: true })
 
     const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
       res.end()
@@ -54,7 +53,7 @@ describe('strictContentLength: false', () => {
         body: 'asd'
       }, (err, data) => {
         assertEmitWarningCalledAndReset()
-        t.ifError(err)
+        t.assert.ifError(err)
       })
 
       client.request({
@@ -66,7 +65,7 @@ describe('strictContentLength: false', () => {
         body: 'asdasdasdasdasdasda'
       }, (err, data) => {
         assertEmitWarningCalledAndReset()
-        t.ifError(err)
+        t.assert.ifError(err)
       })
 
       client.request({
@@ -78,7 +77,7 @@ describe('strictContentLength: false', () => {
         body: Buffer.alloc(9)
       }, (err, data) => {
         assertEmitWarningCalledAndReset()
-        t.ifError(err)
+        t.assert.ifError(err)
       })
 
       client.request({
@@ -90,7 +89,7 @@ describe('strictContentLength: false', () => {
         body: Buffer.alloc(11)
       }, (err, data) => {
         assertEmitWarningCalledAndReset()
-        t.ifError(err)
+        t.assert.ifError(err)
       })
 
       client.request({
@@ -100,7 +99,7 @@ describe('strictContentLength: false', () => {
           'content-length': 10
         }
       }, (err, data) => {
-        t.ifError(err)
+        t.assert.ifError(err)
       })
 
       client.request({
@@ -110,7 +109,7 @@ describe('strictContentLength: false', () => {
           'content-length': 0
         }
       }, (err, data) => {
-        t.ifError(err)
+        t.assert.ifError(err)
       })
 
       client.request({
@@ -126,7 +125,7 @@ describe('strictContentLength: false', () => {
           }
         })
       }, (err, data) => {
-        t.ifError(err)
+        t.assert.ifError(err)
       })
 
       client.request({
@@ -142,15 +141,13 @@ describe('strictContentLength: false', () => {
           }
         })
       }, (err, data) => {
-        t.ifError(err)
+        t.assert.ifError(err)
       })
     })
-
-    await t.completed
   })
 
   test('request streaming content-length less than body size', async (t) => {
-    t = tspl(t, { plan: 2 })
+    t.plan(2, { wait: true })
 
     const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
       res.end()
@@ -169,7 +166,7 @@ describe('strictContentLength: false', () => {
       // The body doesn't end where the server expects, so the connection
       // must be closed rather than reused.
       client.on('disconnect', () => {
-        t.ok(true, 'connection closed after the length mismatch')
+        t.assert.ok(true, 'connection closed after the length mismatch')
       })
 
       client.request({
@@ -188,15 +185,13 @@ describe('strictContentLength: false', () => {
         })
       }, (err) => {
         assertEmitWarningCalledAndReset()
-        t.ifError(err)
+        t.assert.ifError(err)
       })
     })
-
-    await t.completed
   })
 
   test('request streaming content-length greater than body size', async (t) => {
-    t = tspl(t, { plan: 2 })
+    t.plan(2, { wait: true })
 
     const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
       res.end()
@@ -215,7 +210,7 @@ describe('strictContentLength: false', () => {
       // The body doesn't end where the server expects, so the connection
       // must be closed rather than reused.
       client.on('disconnect', () => {
-        t.ok(true, 'connection closed after the length mismatch')
+        t.assert.ok(true, 'connection closed after the length mismatch')
       })
 
       client.request({
@@ -234,15 +229,13 @@ describe('strictContentLength: false', () => {
         })
       }, (err) => {
         assertEmitWarningCalledAndReset()
-        t.ifError(err)
+        t.assert.ifError(err)
       })
     })
-
-    await t.completed
   })
 
   test('request streaming data when content-length=0', async (t) => {
-    t = tspl(t, { plan: 2 })
+    t.plan(2, { wait: true })
 
     const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
       res.end()
@@ -261,7 +254,7 @@ describe('strictContentLength: false', () => {
       // The body doesn't end where the server expects, so the connection
       // must be closed rather than reused.
       client.on('disconnect', () => {
-        t.ok(true, 'connection closed after the length mismatch')
+        t.assert.ok(true, 'connection closed after the length mismatch')
       })
 
       client.request({
@@ -280,15 +273,13 @@ describe('strictContentLength: false', () => {
         })
       }, (err) => {
         assertEmitWarningCalledAndReset()
-        t.ifError(err)
+        t.assert.ifError(err)
       })
     })
-
-    await t.completed
   })
 
   test('request async iterating content-length less than body size', async (t) => {
-    t = tspl(t, { plan: 2 })
+    t.plan(2, { wait: true })
 
     const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
       res.end()
@@ -307,7 +298,7 @@ describe('strictContentLength: false', () => {
       // The body doesn't end where the server expects, so the connection
       // must be closed rather than reused.
       client.on('disconnect', () => {
-        t.ok(true, 'connection closed after the length mismatch')
+        t.assert.ok(true, 'connection closed after the length mismatch')
       })
 
       client.request({
@@ -326,15 +317,13 @@ describe('strictContentLength: false', () => {
         }))
       }, (err) => {
         assertEmitWarningCalledAndReset()
-        t.ifError(err)
+        t.assert.ifError(err)
       })
     })
-
-    await t.completed
   })
 
   test('request async iterator content-length greater than body size', async (t) => {
-    t = tspl(t, { plan: 2 })
+    t.plan(2, { wait: true })
 
     const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
       res.end()
@@ -353,7 +342,7 @@ describe('strictContentLength: false', () => {
       // The body doesn't end where the server expects, so the connection
       // must be closed rather than reused.
       client.on('disconnect', () => {
-        t.ok(true, 'connection closed after the length mismatch')
+        t.assert.ok(true, 'connection closed after the length mismatch')
       })
 
       client.request({
@@ -372,14 +361,13 @@ describe('strictContentLength: false', () => {
         }))
       }, (err) => {
         assertEmitWarningCalledAndReset()
-        t.ifError(err)
+        t.assert.ifError(err)
       })
     })
-    await t.completed
   })
 
   test('request async iterator data when content-length=0', async (t) => {
-    t = tspl(t, { plan: 2 })
+    t.plan(2, { wait: true })
 
     const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
       res.end()
@@ -398,7 +386,7 @@ describe('strictContentLength: false', () => {
       // The body doesn't end where the server expects, so the connection
       // must be closed rather than reused.
       client.on('disconnect', () => {
-        t.ok(true, 'connection closed after the length mismatch')
+        t.assert.ok(true, 'connection closed after the length mismatch')
       })
 
       client.request({
@@ -417,10 +405,9 @@ describe('strictContentLength: false', () => {
         }))
       }, (err) => {
         assertEmitWarningCalledAndReset()
-        t.ifError(err)
+        t.assert.ifError(err)
       })
     })
-    await t.completed
   })
 
   // The server reads exactly content-length bytes of body and parses whatever

@@ -1,18 +1,17 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { Client, errors } = require('..')
 const { createServer } = require('node:http')
 
 test('handle headers as array', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
   const headers = ['a', '1', 'b', '2', 'c', '3']
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
-    t.strictEqual(req.headers.a, '1')
-    t.strictEqual(req.headers.b, '2')
-    t.strictEqual(req.headers.c, '3')
+    t.assert.strictEqual(req.headers.a, '1')
+    t.assert.strictEqual(req.headers.b, '2')
+    t.assert.strictEqual(req.headers.c, '3')
     res.end()
   })
   after(() => server.close())
@@ -22,7 +21,7 @@ test('handle headers as array', async (t) => {
 
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -32,19 +31,17 @@ test('handle headers as array', async (t) => {
       headers
     }, () => { })
   })
-
-  await t.completed
 })
 
 test('handle multi-valued headers as array', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
   const headers = ['a', '1', 'b', '2', 'c', '3', 'd', '4', 'd', '5']
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
-    t.strictEqual(req.headers.a, '1')
-    t.strictEqual(req.headers.b, '2')
-    t.strictEqual(req.headers.c, '3')
-    t.strictEqual(req.headers.d, '4, 5')
+    t.assert.strictEqual(req.headers.a, '1')
+    t.assert.strictEqual(req.headers.b, '2')
+    t.assert.strictEqual(req.headers.c, '3')
+    t.assert.strictEqual(req.headers.d, '4, 5')
     res.end()
   })
   after(() => server.close())
@@ -54,7 +51,7 @@ test('handle multi-valued headers as array', async (t) => {
 
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -64,19 +61,17 @@ test('handle multi-valued headers as array', async (t) => {
       headers
     }, () => { })
   })
-
-  await t.completed
 })
 
 test('handle headers with array', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
   const headers = { a: '1', b: '2', c: '3', d: ['4'] }
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
-    t.strictEqual(req.headers.a, '1')
-    t.strictEqual(req.headers.b, '2')
-    t.strictEqual(req.headers.c, '3')
-    t.strictEqual(req.headers.d, '4')
+    t.assert.strictEqual(req.headers.a, '1')
+    t.assert.strictEqual(req.headers.b, '2')
+    t.assert.strictEqual(req.headers.c, '3')
+    t.assert.strictEqual(req.headers.d, '4')
     res.end()
   })
   after(() => server.close())
@@ -86,7 +81,7 @@ test('handle headers with array', async (t) => {
 
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -96,19 +91,17 @@ test('handle headers with array', async (t) => {
       headers
     }, () => { })
   })
-
-  await t.completed
 })
 
 test('handle multi-valued headers', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
   const headers = { a: '1', b: '2', c: '3', d: ['4', '5'] }
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
-    t.strictEqual(req.headers.a, '1')
-    t.strictEqual(req.headers.b, '2')
-    t.strictEqual(req.headers.c, '3')
-    t.strictEqual(req.headers.d, '4, 5')
+    t.assert.strictEqual(req.headers.a, '1')
+    t.assert.strictEqual(req.headers.b, '2')
+    t.assert.strictEqual(req.headers.c, '3')
+    t.assert.strictEqual(req.headers.d, '4, 5')
     res.end()
   })
   after(() => server.close())
@@ -118,7 +111,7 @@ test('handle multi-valued headers', async (t) => {
 
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -128,12 +121,10 @@ test('handle multi-valued headers', async (t) => {
       headers
     }, () => { })
   })
-
-  await t.completed
 })
 
 test('fail if headers array is odd', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
   const headers = ['a', '1', 'b', '2', 'c', '3', 'd']
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => { res.end() })
@@ -144,7 +135,7 @@ test('fail if headers array is odd', async (t) => {
 
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -153,16 +144,14 @@ test('fail if headers array is odd', async (t) => {
       method: 'GET',
       headers
     }, (err) => {
-      t.ok(err instanceof errors.InvalidArgumentError)
-      t.strictEqual(err.message, 'headers array must be even')
+      t.assert.ok(err instanceof errors.InvalidArgumentError)
+      t.assert.strictEqual(err.message, 'headers array must be even')
     })
   })
-
-  await t.completed
 })
 
 test('fail if headers is not an object or an array', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
   const headers = 'not an object or an array'
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => { res.end() })
@@ -173,7 +162,7 @@ test('fail if headers is not an object or an array', async (t) => {
 
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -182,16 +171,14 @@ test('fail if headers is not an object or an array', async (t) => {
       method: 'GET',
       headers
     }, (err) => {
-      t.ok(err instanceof errors.InvalidArgumentError)
-      t.strictEqual(err.message, 'headers must be an object or an array')
+      t.assert.ok(err instanceof errors.InvalidArgumentError)
+      t.assert.strictEqual(err.message, 'headers must be an object or an array')
     })
   })
-
-  await t.completed
 })
 
 test('fail if duplicate content-length headers (different case)', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
   const headers = ['Content-Length', '5', 'content-length', '0']
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => { res.end() })
@@ -206,16 +193,14 @@ test('fail if duplicate content-length headers (different case)', async (t) => {
       headers,
       body: 'hello'
     }, (err) => {
-      t.ok(err instanceof errors.InvalidArgumentError)
-      t.strictEqual(err.message, 'duplicate content-length header')
+      t.assert.ok(err instanceof errors.InvalidArgumentError)
+      t.assert.strictEqual(err.message, 'duplicate content-length header')
     })
   })
-
-  await t.completed
 })
 
 test('fail if duplicate content-length headers (same case)', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
   const headers = ['content-length', '5', 'content-length', '0']
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => { res.end() })
@@ -230,16 +215,14 @@ test('fail if duplicate content-length headers (same case)', async (t) => {
       headers,
       body: 'hello'
     }, (err) => {
-      t.ok(err instanceof errors.InvalidArgumentError)
-      t.strictEqual(err.message, 'duplicate content-length header')
+      t.assert.ok(err instanceof errors.InvalidArgumentError)
+      t.assert.strictEqual(err.message, 'duplicate content-length header')
     })
   })
-
-  await t.completed
 })
 
 test('fail if duplicate host headers (different case)', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
   const headers = ['Host', 'example.com', 'host', 'evil.com']
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => { res.end() })
@@ -253,16 +236,14 @@ test('fail if duplicate host headers (different case)', async (t) => {
       method: 'GET',
       headers
     }, (err) => {
-      t.ok(err instanceof errors.InvalidArgumentError)
-      t.strictEqual(err.message, 'duplicate host header')
+      t.assert.ok(err instanceof errors.InvalidArgumentError)
+      t.assert.strictEqual(err.message, 'duplicate host header')
     })
   })
-
-  await t.completed
 })
 
 test('fail if duplicate host headers (same case)', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
   const headers = ['host', 'example.com', 'host', 'evil.com']
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => { res.end() })
@@ -276,10 +257,8 @@ test('fail if duplicate host headers (same case)', async (t) => {
       method: 'GET',
       headers
     }, (err) => {
-      t.ok(err instanceof errors.InvalidArgumentError)
-      t.strictEqual(err.message, 'duplicate host header')
+      t.assert.ok(err instanceof errors.InvalidArgumentError)
+      t.assert.strictEqual(err.message, 'duplicate host header')
     })
   })
-
-  await t.completed
 })

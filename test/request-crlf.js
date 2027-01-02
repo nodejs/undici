@@ -1,17 +1,16 @@
 'use strict'
 
 const assert = require('node:assert')
-const { tspl } = require('@matteo.collina/tspl')
 const { createServer } = require('node:http')
 const { test, after } = require('node:test')
 const { request, errors } = require('..')
 const { once } = require('node:events')
 
 test('should validate content-type CRLF Injection', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
-    t.fail('should not receive any request')
+    t.assert.fail('should not receive any request')
     res.statusCode = 200
     res.end('hello')
   })
@@ -28,12 +27,11 @@ test('should validate content-type CRLF Injection', async (t) => {
         'content-type': 'application/json\r\n\r\nGET /foo2 HTTP/1.1'
       }
     })
-    t.fail('request should fail')
+    t.assert.fail('request should fail')
   } catch (e) {
-    t.ok(e instanceof errors.InvalidArgumentError)
-    t.strictEqual(e.message, 'invalid content-type header')
+    t.assert.ok(e instanceof errors.InvalidArgumentError)
+    t.assert.strictEqual(e.message, 'invalid content-type header')
   }
-  await t.completed
 })
 
 test('should validate blob body content-type CRLF Injection', async () => {

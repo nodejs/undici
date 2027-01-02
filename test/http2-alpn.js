@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const https = require('node:https')
 const { once } = require('node:events')
@@ -16,7 +15,7 @@ const cert = readFileSync(join(__dirname, 'fixtures', 'cert.pem'), 'utf8')
 const ca = readFileSync(join(__dirname, 'fixtures', 'ca.pem'), 'utf8')
 
 test('Should upgrade to HTTP/2 when HTTPS/1 is available for GET', async (t) => {
-  t = tspl(t, { plan: 10 })
+  t.plan(10, { wait: true })
 
   const body = []
   const httpsBody = []
@@ -65,7 +64,7 @@ test('Should upgrade to HTTP/2 when HTTPS/1 is available for GET', async (t) => 
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -84,11 +83,11 @@ test('Should upgrade to HTTP/2 when HTTPS/1 is available for GET', async (t) => 
 
   await once(response.body, 'end')
 
-  t.equal(response.statusCode, 200)
-  t.equal(response.headers['content-type'], 'application/json; charset=utf-8')
-  t.equal(response.headers['x-custom-request-header'], 'want 2.0')
-  t.equal(response.headers['x-custom-response-header'], 'using 2.0')
-  t.equal(Buffer.concat(body).toString('utf8'), JSON.stringify({
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(response.headers['content-type'], 'application/json; charset=utf-8')
+  t.assert.equal(response.headers['x-custom-request-header'], 'want 2.0')
+  t.assert.equal(response.headers['x-custom-response-header'], 'using 2.0')
+  t.assert.equal(Buffer.concat(body).toString('utf8'), JSON.stringify({
     alpnProtocol: 'h2',
     httpVersion: '2.0'
   }))
@@ -119,20 +118,18 @@ test('Should upgrade to HTTP/2 when HTTPS/1 is available for GET', async (t) => 
     after(() => httpsRequest.destroy())
   })
 
-  t.equal(httpsResponse.statusCode, 200)
-  t.equal(httpsResponse.headers['content-type'], 'application/json; charset=utf-8')
-  t.equal(httpsResponse.headers['x-custom-request-header'], 'want 1.1')
-  t.equal(httpsResponse.headers['x-custom-response-header'], 'using 1.1')
-  t.equal(Buffer.concat(httpsBody).toString('utf8'), JSON.stringify({
+  t.assert.equal(httpsResponse.statusCode, 200)
+  t.assert.equal(httpsResponse.headers['content-type'], 'application/json; charset=utf-8')
+  t.assert.equal(httpsResponse.headers['x-custom-request-header'], 'want 1.1')
+  t.assert.equal(httpsResponse.headers['x-custom-response-header'], 'using 1.1')
+  t.assert.equal(Buffer.concat(httpsBody).toString('utf8'), JSON.stringify({
     alpnProtocol: 'http/1.1',
     httpVersion: '1.1'
   }))
-
-  await t.completed
 })
 
 test('Should upgrade to HTTP/2 when HTTPS/1 is available for POST', async (t) => {
-  t = tspl(t, { plan: 15 })
+  t.plan(15, { wait: true })
 
   const requestChunks = []
   const responseBody = []
@@ -178,9 +175,9 @@ test('Should upgrade to HTTP/2 when HTTPS/1 is available for POST', async (t) =>
   )
 
   server.on('stream', (stream, headers) => {
-    t.equal(headers[':method'], 'POST')
-    t.equal(headers[':path'], '/')
-    t.equal(headers[':scheme'], 'https')
+    t.assert.equal(headers[':method'], 'POST')
+    t.assert.equal(headers[':path'], '/')
+    t.assert.equal(headers[':scheme'], 'https')
 
     const { socket: { alpnProtocol } } = stream.session
 
@@ -219,7 +216,7 @@ test('Should upgrade to HTTP/2 when HTTPS/1 is available for POST', async (t) =>
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -239,12 +236,12 @@ test('Should upgrade to HTTP/2 when HTTPS/1 is available for POST', async (t) =>
 
   await once(response.body, 'end')
 
-  t.equal(response.statusCode, 201)
-  t.equal(response.headers['content-type'], 'text/plain; charset=utf-8')
-  t.equal(response.headers['x-custom-request-header'], 'want 2.0')
-  t.equal(response.headers['x-custom-alpn-protocol'], 'h2')
-  t.equal(Buffer.concat(responseBody).toString('utf-8'), 'hello h2!')
-  t.equal(Buffer.concat(requestChunks).toString('utf-8'), expectedBody)
+  t.assert.equal(response.statusCode, 201)
+  t.assert.equal(response.headers['content-type'], 'text/plain; charset=utf-8')
+  t.assert.equal(response.headers['x-custom-request-header'], 'want 2.0')
+  t.assert.equal(response.headers['x-custom-alpn-protocol'], 'h2')
+  t.assert.equal(Buffer.concat(responseBody).toString('utf-8'), 'hello h2!')
+  t.assert.equal(Buffer.concat(requestChunks).toString('utf-8'), expectedBody)
 
   // make an https request for http/1 to confirm undici is using http/2
   const httpsOptions = {
@@ -281,12 +278,10 @@ test('Should upgrade to HTTP/2 when HTTPS/1 is available for POST', async (t) =>
     after(() => httpsRequest.destroy())
   })
 
-  t.equal(httpsResponse.statusCode, 201)
-  t.equal(httpsResponse.headers['content-type'], 'text/plain; charset=utf-8')
-  t.equal(httpsResponse.headers['x-custom-request-header'], 'want 1.1')
-  t.equal(httpsResponse.headers['x-custom-alpn-protocol'], 'http/1.1')
-  t.equal(Buffer.concat(httpsResponseBody).toString('utf-8'), 'hello http/1!')
-  t.equal(Buffer.concat(httpsRequestChunks).toString('utf-8'), expectedBody)
-
-  await t.completed
+  t.assert.equal(httpsResponse.statusCode, 201)
+  t.assert.equal(httpsResponse.headers['content-type'], 'text/plain; charset=utf-8')
+  t.assert.equal(httpsResponse.headers['x-custom-request-header'], 'want 1.1')
+  t.assert.equal(httpsResponse.headers['x-custom-alpn-protocol'], 'http/1.1')
+  t.assert.equal(Buffer.concat(httpsResponseBody).toString('utf-8'), 'hello http/1!')
+  t.assert.equal(Buffer.concat(httpsRequestChunks).toString('utf-8'), expectedBody)
 })

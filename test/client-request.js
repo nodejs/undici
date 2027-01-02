@@ -2,7 +2,6 @@
 
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after, describe, before } = require('node:test')
 const { Client, errors } = require('..')
 const { createServer } = require('node:http')
@@ -15,7 +14,7 @@ const { NotSupportedError, InvalidArgumentError, AbortError } = require('../lib/
 const { parseFormDataString } = require('./utils/formdata')
 
 test('request dump head', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.setHeader('content-length', 5 * 100)
@@ -33,25 +32,23 @@ test('request dump head', async (t) => {
 
     let dumped = false
     client.on('disconnect', () => {
-      t.strictEqual(dumped, true)
+      t.assert.strictEqual(dumped, true)
     })
     client.request({
       path: '/',
       method: 'HEAD'
     }, (err, { body }) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       body.dump({ limit: 1 }).then(() => {
         dumped = true
-        t.ok(true, 'pass')
+        t.assert.ok(true, 'pass')
       })
     })
   })
-
-  await t.completed
 })
 
 test('request dump big', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.setHeader('content-length', 999999999)
@@ -70,26 +67,24 @@ test('request dump big', async (t) => {
 
     let dumped = false
     client.on('disconnect', () => {
-      t.strictEqual(dumped, true)
+      t.assert.strictEqual(dumped, true)
     })
     client.request({
       path: '/',
       method: 'GET'
     }, (err, { body }) => {
-      t.ifError(err)
-      body.on('data', () => t.fail())
+      t.assert.ifError(err)
+      body.on('data', () => t.assert.fail())
       body.dump().then(() => {
         dumped = true
-        t.ok(true, 'pass')
+        t.assert.ok(true, 'pass')
       })
     })
   })
-
-  await t.completed
 })
 
 test('request dump', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.shouldKeepAlive = false
@@ -107,25 +102,23 @@ test('request dump', async (t) => {
 
     let dumped = false
     client.on('disconnect', () => {
-      t.strictEqual(dumped, true)
+      t.assert.strictEqual(dumped, true)
     })
     client.request({
       path: '/',
       method: 'GET'
     }, (err, { body }) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       body.dump().then(() => {
         dumped = true
-        t.ok(true, 'pass')
+        t.assert.ok(true, 'pass')
       })
     })
   })
-
-  await t.completed
 })
 
 test('request dump with abort signal', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.write('hello')
   })
@@ -142,25 +135,23 @@ test('request dump with abort signal', async (t) => {
       path: '/',
       method: 'GET'
     }, (err, { body }) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       const ac = new AbortController()
       body.dump({ signal: ac.signal }).catch((err) => {
-        t.strictEqual(err.name, 'AbortError')
-        t.strictEqual(err.message, 'This operation was aborted')
+        t.assert.strictEqual(err.name, 'AbortError')
+        t.assert.strictEqual(err.message, 'This operation was aborted')
         // Node.js 26.14.0 no longer captures a stack for the default abort
         // reason, so check that the reason itself is rejected rather than
         // its stack. The stack of a custom reason is checked below.
-        t.strictEqual(err, ac.signal.reason)
+        t.assert.strictEqual(err, ac.signal.reason)
       })
       ac.abort()
     })
   })
-
-  await t.completed
 })
 
 test('request dump with POJO as invalid signal', async (t) => {
-  t = tspl(t, { plan: 9 })
+  t.plan(9, { wait: true })
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.write('hello')
   })
@@ -177,27 +168,25 @@ test('request dump with POJO as invalid signal', async (t) => {
       path: '/',
       method: 'GET'
     }, (err, { body }) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       body.dump({ signal: {} }).catch((err) => {
-        t.strictEqual(err.name, 'InvalidArgumentError')
-        t.strictEqual(err.message, 'signal must be an AbortSignal')
+        t.assert.strictEqual(err.name, 'InvalidArgumentError')
+        t.assert.strictEqual(err.message, 'signal must be an AbortSignal')
         const stackLines = err.stack.split('\n').map((l) => l.trim())
 
-        t.ok(stackLines[0].startsWith('InvalidArgumentError: signal must be an AbortSignal'))
-        t.ok(stackLines[1].startsWith('at BodyReadable.dump'))
-        t.ok(/client-request.js/.test(stackLines[2]))
-        t.ok(stackLines[3].startsWith('at RequestHandler.runInAsyncScope'))
-        t.ok(stackLines[4].startsWith('at RequestHandler.onResponseStart'))
-        t.ok(stackLines[5].startsWith('at Request.onResponseStart'))
+        t.assert.ok(stackLines[0].startsWith('InvalidArgumentError: signal must be an AbortSignal'))
+        t.assert.ok(stackLines[1].startsWith('at BodyReadable.dump'))
+        t.assert.ok(/client-request.js/.test(stackLines[2]))
+        t.assert.ok(stackLines[3].startsWith('at RequestHandler.runInAsyncScope'))
+        t.assert.ok(stackLines[4].startsWith('at RequestHandler.onResponseStart'))
+        t.assert.ok(stackLines[5].startsWith('at Request.onResponseStart'))
       })
     })
   })
-
-  await t.completed
 })
 
 test('request dump with aborted signal', async (t) => {
-  t = tspl(t, { plan: 8 })
+  t.plan(8, { wait: true })
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.write('hello')
   })
@@ -214,30 +203,28 @@ test('request dump with aborted signal', async (t) => {
       path: '/',
       method: 'GET'
     }, (err, { body }) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       const ac = new AbortController()
       ac.abort(new AbortError('This operation was with purpose aborted'))
 
       body.dump({ signal: ac.signal }).catch((err) => {
-        t.strictEqual(err.name, 'AbortError')
-        t.strictEqual(err.message, 'This operation was with purpose aborted')
+        t.assert.strictEqual(err.name, 'AbortError')
+        t.assert.strictEqual(err.message, 'This operation was with purpose aborted')
         const stackLines = err.stack.split('\n').map((l) => l.trim())
 
-        t.ok(stackLines[0].startsWith('AbortError: This operation was with purpose aborted'))
-        t.ok(/client-request.js/.test(stackLines[1]))
-        t.ok(stackLines[2].startsWith('at RequestHandler.runInAsyncScope'))
-        t.ok(stackLines[3].startsWith('at RequestHandler.onResponseStart'))
-        t.ok(stackLines[4].startsWith('at Request.onResponseStart'))
+        t.assert.ok(stackLines[0].startsWith('AbortError: This operation was with purpose aborted'))
+        t.assert.ok(/client-request.js/.test(stackLines[1]))
+        t.assert.ok(stackLines[2].startsWith('at RequestHandler.runInAsyncScope'))
+        t.assert.ok(stackLines[3].startsWith('at RequestHandler.onResponseStart'))
+        t.assert.ok(stackLines[4].startsWith('at Request.onResponseStart'))
       })
       ac.abort()
     })
   })
-
-  await t.completed
 })
 
 test('request hwm', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.write('hello')
   })
@@ -255,17 +242,15 @@ test('request hwm', async (t) => {
       method: 'GET',
       highWaterMark: 1000
     }, (err, { body }) => {
-      t.ifError(err)
-      t.deepStrictEqual(body.readableHighWaterMark, 1000)
+      t.assert.ifError(err)
+      t.assert.deepStrictEqual(body.readableHighWaterMark, 1000)
       body.dump()
     })
   })
-
-  await t.completed
 })
 
 test('request abort before headers', async (t) => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6, { wait: true })
 
   const signal = new EE()
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -287,28 +272,26 @@ test('request abort before headers', async (t) => {
         method: 'GET',
         signal
       }, (err) => {
-        t.ok(err instanceof errors.RequestAbortedError)
-        t.strictEqual(signal.listenerCount('abort'), 0)
+        t.assert.ok(err instanceof errors.RequestAbortedError)
+        t.assert.strictEqual(signal.listenerCount('abort'), 0)
       })
-      t.strictEqual(signal.listenerCount('abort'), 1)
+      t.assert.strictEqual(signal.listenerCount('abort'), 1)
 
       client.request({
         path: '/',
         method: 'GET',
         signal
       }, (err) => {
-        t.ok(err instanceof errors.RequestAbortedError)
-        t.strictEqual(signal.listenerCount('abort'), 0)
+        t.assert.ok(err instanceof errors.RequestAbortedError)
+        t.assert.strictEqual(signal.listenerCount('abort'), 0)
       })
-      t.strictEqual(signal.listenerCount('abort'), 2)
+      t.assert.strictEqual(signal.listenerCount('abort'), 2)
     })
   })
-
-  await t.completed
 })
 
 test('request body destroyed on invalid callback', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
   })
@@ -331,15 +314,13 @@ test('request body destroyed on invalid callback', async (t) => {
         body
       }, null)
     } catch (err) {
-      t.strictEqual(body.destroyed, true)
+      t.assert.strictEqual(body.destroyed, true)
     }
   })
-
-  await t.completed
 })
 
 test('trailers', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.writeHead(200, { Trailer: 'Content-MD5' })
@@ -361,17 +342,15 @@ test('trailers', async (t) => {
     })
 
     body
-      .on('data', () => t.fail())
+      .on('data', () => t.assert.fail())
       .on('end', () => {
-        t.deepStrictEqual(trailers, { 'content-md5': 'test' })
+        t.assert.deepStrictEqual(trailers, { 'content-md5': 'test' })
       })
   })
-
-  await t.completed
 })
 
 test('destroy socket abruptly', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
 
   const server = net.createServer({ joinDuplicateHeaders: true }, (socket) => {
     const lines = [
@@ -401,7 +380,7 @@ test('destroy socket abruptly', async (t) => {
     method: 'GET'
   })
 
-  t.strictEqual(statusCode, 200)
+  t.assert.strictEqual(statusCode, 200)
 
   body.setEncoding('utf8')
 
@@ -411,11 +390,11 @@ test('destroy socket abruptly', async (t) => {
     actual += chunk
   }
 
-  t.strictEqual(actual, 'the body')
+  t.assert.strictEqual(actual, 'the body')
 })
 
 test('destroy socket abruptly with keep-alive', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
 
   const server = net.createServer({ joinDuplicateHeaders: true }, (socket) => {
     const lines = [
@@ -446,7 +425,7 @@ test('destroy socket abruptly with keep-alive', async (t) => {
     method: 'GET'
   })
 
-  t.strictEqual(statusCode, 200)
+  t.assert.strictEqual(statusCode, 200)
 
   body.setEncoding('utf8')
 
@@ -456,14 +435,14 @@ test('destroy socket abruptly with keep-alive', async (t) => {
       // empty on purpose
     }
     /* eslint-enable */
-    t.fail('no error')
+    t.assert.fail('no error')
   } catch (err) {
-    t.ok(true, 'error happened')
+    t.assert.ok(true, 'error happened')
   }
 })
 
 test('request json', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const obj = { asd: true }
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -482,14 +461,12 @@ test('request json', async (t) => {
       path: '/',
       method: 'GET'
     })
-    t.deepStrictEqual(obj, await body.json())
+    t.assert.deepStrictEqual(obj, await body.json())
   })
-
-  await t.completed
 })
 
 test('request long multibyte json', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const obj = { asd: 'あ'.repeat(100000) }
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -508,14 +485,12 @@ test('request long multibyte json', async (t) => {
       path: '/',
       method: 'GET'
     })
-    t.deepStrictEqual(obj, await body.json())
+    t.assert.deepStrictEqual(obj, await body.json())
   })
-
-  await t.completed
 })
 
 test('request text', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const obj = { asd: true }
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -534,71 +509,61 @@ test('request text', async (t) => {
       path: '/',
       method: 'GET'
     })
-    t.strictEqual(JSON.stringify(obj), await body.text())
+    t.assert.strictEqual(JSON.stringify(obj), await body.text())
   })
-
-  await t.completed
 })
 
 describe('headers', () => {
   describe('invalid headers', () => {
     test('invalid header value - array with string with invalid character', async (t) => {
-      t = tspl(t, { plan: 1 })
+      t.plan(1, { wait: true })
 
       const client = new Client('http://localhost:8080')
       after(() => client.destroy())
 
-      t.rejects(client.request({
+      t.assert.rejects(client.request({
         path: '/',
         method: 'GET',
         headers: { name: ['test\0'] }
       }), new InvalidArgumentError('invalid name header'))
-
-      await t.completed
     })
     test('invalid header value - array with POJO', async (t) => {
-      t = tspl(t, { plan: 1 })
+      t.plan(1, { wait: true })
 
       const client = new Client('http://localhost:8080')
       after(() => client.destroy())
 
-      t.rejects(client.request({
+      t.assert.rejects(client.request({
         path: '/',
         method: 'GET',
         headers: { name: [{}] }
       }), new InvalidArgumentError('invalid name header'))
-
-      await t.completed
     })
 
     test('invalid header value - string with invalid character', async (t) => {
-      t = tspl(t, { plan: 1 })
+      t.plan(1, { wait: true })
 
       const client = new Client('http://localhost:8080')
       after(() => client.destroy())
 
-      t.rejects(client.request({
+      t.assert.rejects(client.request({
         path: '/',
         method: 'GET',
         headers: { name: 'test\0' }
       }), new InvalidArgumentError('invalid name header'))
-
-      await t.completed
     })
 
     test('invalid header value - object', async (t) => {
-      t = tspl(t, { plan: 1 })
+      t.plan(1, { wait: true })
 
       const client = new Client('http://localhost:8080')
       after(() => client.destroy())
 
-      t.rejects(client.request({
+      t.assert.rejects(client.request({
         path: '/',
         method: 'GET',
         headers: { name: new Date() }
       }), new InvalidArgumentError('invalid name header'))
-
-      await t.completed
     })
   })
 
@@ -620,7 +585,7 @@ describe('headers', () => {
     })
 
     test('empty host header', async (t) => {
-      t = tspl(t, { plan: 4 })
+      t.plan(4, { wait: true })
 
       const client = new Client(`http://${serverAddress}`)
       after(() => client.destroy())
@@ -633,15 +598,13 @@ describe('headers', () => {
         })
 
         const result = await body.json()
-        t.deepStrictEqual(result, { ...result, ...actual })
+        t.assert.deepStrictEqual(result, { ...result, ...actual })
       }
 
       await testCase({ key: [null] }, { key: '' })
       await testCase({ key: ['test'] }, { key: 'test' })
       await testCase({ key: ['test', 'true'] }, { key: 'test, true' })
       await testCase({ key: ['test', true] }, { key: 'test, true' })
-
-      await t.completed
     })
   })
 
@@ -663,12 +626,12 @@ describe('headers', () => {
     })
 
     test('invalid host header', async (t) => {
-      t = tspl(t, { plan: 1 })
+      t.plan(1, { wait: true })
 
       const client = new Client(`http://${serverAddress}`)
       after(() => client.destroy())
 
-      t.rejects(client.request({
+      t.assert.rejects(client.request({
         path: '/',
         method: 'GET',
         headers: {
@@ -677,12 +640,10 @@ describe('headers', () => {
           ]
         }
       }), new InvalidArgumentError('invalid host header'))
-
-      await t.completed
     })
 
     test('empty host header', async (t) => {
-      t = tspl(t, { plan: 3 })
+      t.plan(3, { wait: true })
 
       const client = new Client(`http://${serverAddress}`)
       after(() => client.destroy())
@@ -693,20 +654,18 @@ describe('headers', () => {
           method: 'GET',
           headers: { host }
         })
-        t.strictEqual(await body.text(), wanted)
+        t.assert.strictEqual(await body.text(), wanted)
       }
 
       await getWithHost('test', 'test')
       await getWithHost(undefined, serverAddress)
       await getWithHost('', '')
-
-      await t.completed
     })
   })
 })
 
 test('request long multibyte text', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const obj = { asd: 'あ'.repeat(100000) }
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -725,14 +684,12 @@ test('request long multibyte text', async (t) => {
       path: '/',
       method: 'GET'
     })
-    t.strictEqual(JSON.stringify(obj), await body.text())
+    t.assert.strictEqual(JSON.stringify(obj), await body.text())
   })
-
-  await t.completed
 })
 
 test('request blob', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const obj = { asd: true }
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -754,15 +711,13 @@ test('request blob', async (t) => {
     })
 
     const blob = await body.blob()
-    t.deepStrictEqual(obj, JSON.parse(await blob.text()))
-    t.strictEqual(blob.type, 'application/json')
+    t.assert.deepStrictEqual(obj, JSON.parse(await blob.text()))
+    t.assert.strictEqual(blob.type, 'application/json')
   })
-
-  await t.completed
 })
 
 test('request arrayBuffer', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const obj = { asd: true }
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -783,15 +738,13 @@ test('request arrayBuffer', async (t) => {
     })
     const ab = await body.arrayBuffer()
 
-    t.deepStrictEqual(Buffer.from(JSON.stringify(obj)), Buffer.from(ab))
-    t.ok(ab instanceof ArrayBuffer)
+    t.assert.deepStrictEqual(Buffer.from(JSON.stringify(obj)), Buffer.from(ab))
+    t.assert.ok(ab instanceof ArrayBuffer)
   })
-
-  await t.completed
 })
 
 test('request bytes', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const obj = { asd: true }
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -812,15 +765,13 @@ test('request bytes', async (t) => {
     })
     const bytes = await body.bytes()
 
-    t.deepStrictEqual(new TextEncoder().encode(JSON.stringify(obj)), bytes)
-    t.ok(bytes instanceof Uint8Array)
+    t.assert.deepStrictEqual(new TextEncoder().encode(JSON.stringify(obj)), bytes)
+    t.assert.ok(bytes instanceof Uint8Array)
   })
-
-  await t.completed
 })
 
 test('request body', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const obj = { asd: true }
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -844,21 +795,19 @@ test('request body', async (t) => {
     for await (const chunk of body.body) {
       x += Buffer.from(chunk)
     }
-    t.strictEqual(JSON.stringify(obj), x)
+    t.assert.strictEqual(JSON.stringify(obj), x)
   })
-
-  await t.completed
 })
 
 test('request post body no missing data', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, async (req, res) => {
     let ret = ''
     for await (const chunk of req) {
       ret += chunk
     }
-    t.strictEqual(ret, 'asd')
+    t.assert.strictEqual(ret, 'asd')
     res.end()
   })
   after(() => {
@@ -881,21 +830,19 @@ test('request post body no missing data', async (t) => {
       })
     })
     await body.text()
-    t.ok(true, 'pass')
+    t.assert.ok(true, 'pass')
   })
-
-  await t.completed
 })
 
 test('request post body no extra data handler', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, async (req, res) => {
     let ret = ''
     for await (const chunk of req) {
       ret += chunk
     }
-    t.strictEqual(ret, 'asd')
+    t.assert.strictEqual(ret, 'asd')
     res.end()
   })
   after(() => {
@@ -914,7 +861,7 @@ test('request post body no extra data handler', async (t) => {
       }
     })
     process.nextTick(() => {
-      t.strictEqual(reqBody.listenerCount('data'), 0)
+      t.assert.strictEqual(reqBody.listenerCount('data'), 0)
     })
     const { body } = await client.request({
       path: '/',
@@ -922,14 +869,12 @@ test('request post body no extra data handler', async (t) => {
       body: reqBody
     })
     await body.text()
-    t.ok(true, 'pass')
+    t.assert.ok(true, 'pass')
   })
-
-  await t.completed
 })
 
 test('request with onInfo callback', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
   const infos = []
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.writeProcessing()
@@ -950,16 +895,14 @@ test('request with onInfo callback', async (t) => {
       method: 'GET',
       onInfo: (x) => { infos.push(x) }
     })
-    t.strictEqual(infos.length, 1)
-    t.strictEqual(infos[0].statusCode, 102)
-    t.ok(true, 'pass')
+    t.assert.strictEqual(infos.length, 1)
+    t.assert.strictEqual(infos[0].statusCode, 102)
+    t.assert.ok(true, 'pass')
   })
-
-  await t.completed
 })
 
 test('request with onInfo callback but socket is destroyed before end of response', async (t) => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5, { wait: true })
   const infos = []
   let response
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -983,21 +926,19 @@ test('request with onInfo callback but socket is destroyed before end of respons
           response.destroy()
         }
       })
-      t.fail()
+      t.assert.fail()
     } catch (e) {
-      t.ok(e)
-      t.strictEqual(e.message, 'other side closed')
+      t.assert.ok(e)
+      t.assert.strictEqual(e.message, 'other side closed')
     }
-    t.strictEqual(infos.length, 1)
-    t.strictEqual(infos[0].statusCode, 102)
-    t.ok(true, 'pass')
+    t.assert.strictEqual(infos.length, 1)
+    t.assert.strictEqual(infos[0].statusCode, 102)
+    t.assert.ok(true, 'pass')
   })
-
-  await t.completed
 })
 
 test('request onInfo callback headers parsing', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4)
   const infos = []
 
   const server = net.createServer({ joinDuplicateHeaders: true }, (socket) => {
@@ -1029,14 +970,14 @@ test('request onInfo callback headers parsing', async (t) => {
     onInfo: (x) => { infos.push(x) }
   })
   await body.dump()
-  t.strictEqual(infos.length, 1)
-  t.strictEqual(infos[0].statusCode, 103)
-  t.deepStrictEqual(infos[0].headers, { link: '</style.css>; rel=preload; as=style' })
-  t.ok(true, 'pass')
+  t.assert.strictEqual(infos.length, 1)
+  t.assert.strictEqual(infos[0].statusCode, 103)
+  t.assert.deepStrictEqual(infos[0].headers, { link: '</style.css>; rel=preload; as=style' })
+  t.assert.ok(true, 'pass')
 })
 
 test('request raw responseHeaders', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4)
   const infos = []
 
   const server = net.createServer({ joinDuplicateHeaders: true }, (socket) => {
@@ -1069,14 +1010,14 @@ test('request raw responseHeaders', async (t) => {
     onInfo: (x) => { infos.push(x) }
   })
   await body.dump()
-  t.strictEqual(infos.length, 1)
-  t.deepStrictEqual(infos[0].headers, ['Link', '</style.css>; rel=preload; as=style'])
-  t.deepStrictEqual(headers, ['Date', 'Sat, 09 Oct 2010 14:28:02 GMT', 'Connection', 'close'])
-  t.ok(true, 'pass')
+  t.assert.strictEqual(infos.length, 1)
+  t.assert.deepStrictEqual(infos[0].headers, ['Link', '</style.css>; rel=preload; as=style'])
+  t.assert.deepStrictEqual(headers, ['Date', 'Sat, 09 Oct 2010 14:28:02 GMT', 'Connection', 'close'])
+  t.assert.ok(true, 'pass')
 })
 
 test('request formData', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const obj = { asd: true }
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -1098,17 +1039,15 @@ test('request formData', async (t) => {
 
     try {
       await body.formData()
-      t.fail('should throw NotSupportedError')
+      t.assert.fail('should throw NotSupportedError')
     } catch (error) {
-      t.ok(error instanceof NotSupportedError)
+      t.assert.ok(error instanceof NotSupportedError)
     }
   })
-
-  await t.completed
 })
 
 test('request text2', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const obj = { asd: true }
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -1132,15 +1071,15 @@ test('request text2', async (t) => {
     body.on('data', chunk => {
       ret += chunk
     }).on('end', () => {
-      t.strictEqual(JSON.stringify(obj), ret)
+      t.assert.strictEqual(JSON.stringify(obj), ret)
     })
-    t.strictEqual(JSON.stringify(obj), await p)
+    t.assert.strictEqual(JSON.stringify(obj), await p)
   })
-
-  await t.completed
 })
 
 test('request with FormData body', async (t) => {
+  t.plan(6, { wait: true })
+
   const { FormData } = require('../')
 
   const fd = new FormData()
@@ -1150,7 +1089,7 @@ test('request with FormData body', async (t) => {
   const server = createServer({ joinDuplicateHeaders: true }, async (req, res) => {
     const contentType = req.headers['content-type']
     // ensure we received a multipart/form-data header
-    t.ok(/^multipart\/form-data; boundary=-+formdata-undici-0\d+$/.test(contentType))
+    t.assert.ok(/^multipart\/form-data; boundary=-+formdata-undici-0\d+$/.test(contentType))
 
     const chunks = []
 
@@ -1163,10 +1102,10 @@ test('request with FormData body', async (t) => {
       contentType
     )
 
-    t.deepStrictEqual(fields[0], { key: 'key', value: 'value' })
-    t.ok(fileMap.has('file'))
-    t.strictEqual(fileMap.get('file').data.toString(), 'Hello, world!')
-    t.deepStrictEqual(fileMap.get('file').info, {
+    t.assert.deepStrictEqual(fields[0], { key: 'key', value: 'value' })
+    t.assert.ok(fileMap.has('file'))
+    t.assert.strictEqual(fileMap.get('file').data.toString(), 'Hello, world!')
+    t.assert.deepStrictEqual(fileMap.get('file').info, {
       filename: 'hello_world.txt',
       encoding: '7bit',
       mimeType: 'application/octet-stream'
@@ -1189,10 +1128,8 @@ test('request with FormData body', async (t) => {
       body: fd
     })
 
-    t.end()
+    t.assert.ok(true, 'pass')
   })
-
-  await t.completed
 })
 
 // https://github.com/nodejs/undici/issues/5520
@@ -1231,7 +1168,7 @@ test('request rejects FormData bodies from another implementation', async (t) =>
 })
 
 test('request post body Buffer from string', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
   const requestBody = Buffer.from('abcdefghijklmnopqrstuvwxyz')
 
   const server = createServer({ joinDuplicateHeaders: true }, async (req, res) => {
@@ -1239,7 +1176,7 @@ test('request post body Buffer from string', async (t) => {
     for await (const chunk of req) {
       ret += chunk
     }
-    t.strictEqual(ret, 'abcdefghijklmnopqrstuvwxyz')
+    t.assert.strictEqual(ret, 'abcdefghijklmnopqrstuvwxyz')
     res.end()
   })
   after(() => {
@@ -1257,14 +1194,12 @@ test('request post body Buffer from string', async (t) => {
       body: requestBody
     })
     await body.text()
-    t.ok(true, 'pass')
+    t.assert.ok(true, 'pass')
   })
-
-  await t.completed
 })
 
 test('request post body Buffer from buffer', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
   const fullBuffer = new TextEncoder().encode('abcdefghijklmnopqrstuvwxyz')
   const requestBody = Buffer.from(fullBuffer.buffer, 8, 16)
 
@@ -1273,7 +1208,7 @@ test('request post body Buffer from buffer', async (t) => {
     for await (const chunk of req) {
       ret += chunk
     }
-    t.strictEqual(ret, 'ijklmnopqrstuvwx')
+    t.assert.strictEqual(ret, 'ijklmnopqrstuvwx')
     res.end()
   })
   after(() => {
@@ -1291,14 +1226,12 @@ test('request post body Buffer from buffer', async (t) => {
       body: requestBody
     })
     await body.text()
-    t.ok(true, 'pass')
+    t.assert.ok(true, 'pass')
   })
-
-  await t.completed
 })
 
 test('request post body Uint8Array', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
   const fullBuffer = new TextEncoder().encode('abcdefghijklmnopqrstuvwxyz')
   const requestBody = new Uint8Array(fullBuffer.buffer, 8, 16)
 
@@ -1307,7 +1240,7 @@ test('request post body Uint8Array', async (t) => {
     for await (const chunk of req) {
       ret += chunk
     }
-    t.strictEqual(ret, 'ijklmnopqrstuvwx')
+    t.assert.strictEqual(ret, 'ijklmnopqrstuvwx')
     res.end()
   })
   after(() => {
@@ -1325,14 +1258,12 @@ test('request post body Uint8Array', async (t) => {
       body: requestBody
     })
     await body.text()
-    t.ok(true, 'pass')
+    t.assert.ok(true, 'pass')
   })
-
-  await t.completed
 })
 
 test('request post body Uint32Array', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
   const fullBuffer = new TextEncoder().encode('abcdefghijklmnopqrstuvwxyz')
   const requestBody = new Uint32Array(fullBuffer.buffer, 8, 4)
 
@@ -1341,7 +1272,7 @@ test('request post body Uint32Array', async (t) => {
     for await (const chunk of req) {
       ret += chunk
     }
-    t.strictEqual(ret, 'ijklmnopqrstuvwx')
+    t.assert.strictEqual(ret, 'ijklmnopqrstuvwx')
     res.end()
   })
   after(() => {
@@ -1359,14 +1290,12 @@ test('request post body Uint32Array', async (t) => {
       body: requestBody
     })
     await body.text()
-    t.ok(true, 'pass')
+    t.assert.ok(true, 'pass')
   })
-
-  await t.completed
 })
 
 test('request post body Float64Array', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
   const fullBuffer = new TextEncoder().encode('abcdefghijklmnopqrstuvwxyz')
   const requestBody = new Float64Array(fullBuffer.buffer, 8, 2)
 
@@ -1375,7 +1304,7 @@ test('request post body Float64Array', async (t) => {
     for await (const chunk of req) {
       ret += chunk
     }
-    t.strictEqual(ret, 'ijklmnopqrstuvwx')
+    t.assert.strictEqual(ret, 'ijklmnopqrstuvwx')
     res.end()
   })
   after(() => {
@@ -1393,14 +1322,12 @@ test('request post body Float64Array', async (t) => {
       body: requestBody
     })
     await body.text()
-    t.ok(true, 'pass')
+    t.assert.ok(true, 'pass')
   })
-
-  await t.completed
 })
 
 test('request post body BigUint64Array', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
   const fullBuffer = new TextEncoder().encode('abcdefghijklmnopqrstuvwxyz')
   const requestBody = new BigUint64Array(fullBuffer.buffer, 8, 2)
 
@@ -1409,7 +1336,7 @@ test('request post body BigUint64Array', async (t) => {
     for await (const chunk of req) {
       ret += chunk
     }
-    t.strictEqual(ret, 'ijklmnopqrstuvwx')
+    t.assert.strictEqual(ret, 'ijklmnopqrstuvwx')
     res.end()
   })
   after(() => {
@@ -1427,14 +1354,12 @@ test('request post body BigUint64Array', async (t) => {
       body: requestBody
     })
     await body.text()
-    t.ok(true, 'pass')
+    t.assert.ok(true, 'pass')
   })
-
-  await t.completed
 })
 
 test('request post body DataView', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
   const fullBuffer = new TextEncoder().encode('abcdefghijklmnopqrstuvwxyz')
   const requestBody = new DataView(fullBuffer.buffer, 8, 16)
 
@@ -1443,7 +1368,7 @@ test('request post body DataView', async (t) => {
     for await (const chunk of req) {
       ret += chunk
     }
-    t.strictEqual(ret, 'ijklmnopqrstuvwx')
+    t.assert.strictEqual(ret, 'ijklmnopqrstuvwx')
     res.end()
   })
   after(() => {
@@ -1461,14 +1386,12 @@ test('request post body DataView', async (t) => {
       body: requestBody
     })
     await body.text()
-    t.ok(true, 'pass')
+    t.assert.ok(true, 'pass')
   })
-
-  await t.completed
 })
 
 test('request multibyte json with setEncoding', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const asd = Buffer.from('あいうえお')
   const data = JSON.stringify({ asd })
@@ -1490,14 +1413,12 @@ test('request multibyte json with setEncoding', async (t) => {
       method: 'GET'
     })
     body.setEncoding('utf8')
-    t.deepStrictEqual(JSON.parse(data), await body.json())
+    t.assert.deepStrictEqual(JSON.parse(data), await body.json())
   })
-
-  await t.completed
 })
 
 test('request multibyte text with setEncoding', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const data = Buffer.from('あいうえお')
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -1518,14 +1439,12 @@ test('request multibyte text with setEncoding', async (t) => {
       method: 'GET'
     })
     body.setEncoding('utf8')
-    t.deepStrictEqual(data.toString('utf8'), await body.text())
+    t.assert.deepStrictEqual(data.toString('utf8'), await body.text())
   })
-
-  await t.completed
 })
 
 test('request multibyte text with setEncoding', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const data = Buffer.from('あいうえお')
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -1546,14 +1465,12 @@ test('request multibyte text with setEncoding', async (t) => {
       method: 'GET'
     })
     body.setEncoding('hex')
-    t.deepStrictEqual(data.toString('hex'), await body.text())
+    t.assert.deepStrictEqual(data.toString('hex'), await body.text())
   })
-
-  await t.completed
 })
 
 test('setEncoding(\'utf8\') handles 3-byte UTF-8 characters split across chunks', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   // CJK character '傳' is 3 bytes: 0xe5, 0x82, 0xb3
   // Build a payload where this character will be split at the chunk boundary
@@ -1597,15 +1514,13 @@ test('setEncoding(\'utf8\') handles 3-byte UTF-8 characters split across chunks'
     }
 
     // Must not contain U+FFFD replacement characters
-    t.strictEqual(result.includes('\ufffd'), false, 'should not contain U+FFFD replacement characters')
-    t.strictEqual(result, text, 'decoded text should match original')
+    t.assert.strictEqual(result.includes('\ufffd'), false, 'should not contain U+FFFD replacement characters')
+    t.assert.strictEqual(result, text, 'decoded text should match original')
   })
-
-  await t.completed
 })
 
 test('#5611 - setEncoding() then .text() does not truncate a body that arrives in several chunks', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   // '傳' is 3 bytes in UTF-8, split across the two chunks below.
   const text = 'abc傳def'
@@ -1643,15 +1558,13 @@ test('#5611 - setEncoding() then .text() does not truncate a body that arrives i
 
     const result = await body.text()
 
-    t.strictEqual(result, text)
-    t.strictEqual(Buffer.byteLength(result), buf.length)
+    t.assert.strictEqual(result, text)
+    t.assert.strictEqual(Buffer.byteLength(result), buf.length)
   })
-
-  await t.completed
 })
 
 test('#3736 - Aborted Response (without consuming body)', async (t) => {
-  const plan = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const controller = new AbortController()
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -1681,13 +1594,11 @@ test('#3736 - Aborted Response (without consuming body)', async (t) => {
 
   controller.abort()
 
-  await plan.rejects(promise, { message: 'This operation was aborted' })
-
-  await plan.completed
+  await t.assert.rejects(promise, { message: 'This operation was aborted' })
 })
 
 test('errorless body.destroy() on fully buffered response does not emit unhandled error', async (t) => {
-  const plan = tspl(t, { plan: 7 })
+  t.plan(7, { wait: true })
 
   const sockets = []
   const server = createServer((req, res) => {
@@ -1714,31 +1625,29 @@ test('errorless body.destroy() on fully buffered response does not emit unhandle
     path: '/',
     method: 'GET'
   })
-  plan.strictEqual(statusCode, 200)
+  t.assert.strictEqual(statusCode, 200)
 
   // Wait for the response to be buffered without reading it.
   if (!body._readableState.ended) {
     await EE.once(client, 'drain')
   }
-  plan.strictEqual(body._readableState.ended, true)
-  plan.strictEqual(body._readableState.endEmitted, false)
+  t.assert.strictEqual(body._readableState.ended, true)
+  t.assert.strictEqual(body._readableState.endEmitted, false)
 
   const closed = new Promise(resolve => body.on('close', resolve))
   body.destroy()
   await closed
 
-  plan.ok(body.errored instanceof errors.RequestAbortedError)
-  plan.strictEqual(disconnected, false)
+  t.assert.ok(body.errored instanceof errors.RequestAbortedError)
+  t.assert.strictEqual(disconnected, false)
 
   const res2 = await client.request({ path: '/', method: 'GET' })
-  plan.strictEqual(await res2.body.text(), 'hello world')
-  plan.strictEqual(sockets[1], sockets[0])
-
-  await plan.completed
+  t.assert.strictEqual(await res2.body.text(), 'hello world')
+  t.assert.strictEqual(sockets[1], sockets[0])
 })
 
 test('errorless body.destroy() on in-flight response does not add duplicate error listeners', async (t) => {
-  const plan = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer((req, res) => {
     res.writeHead(200)
@@ -1769,9 +1678,7 @@ test('errorless body.destroy() on in-flight response does not add duplicate erro
   body.destroy()
   await closed
 
-  plan.ok(body.errored instanceof errors.RequestAbortedError)
-  plan.strictEqual(body.listenerCount('error'), 0)
-  plan.strictEqual(warnings.filter(w => w.name === 'MaxListenersExceededWarning').length, 0)
-
-  await plan.completed
+  t.assert.ok(body.errored instanceof errors.RequestAbortedError)
+  t.assert.strictEqual(body.listenerCount('error'), 0)
+  t.assert.strictEqual(warnings.filter(w => w.name === 'MaxListenersExceededWarning').length, 0)
 })

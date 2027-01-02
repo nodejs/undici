@@ -2,11 +2,10 @@
 
 const { createServer } = require('node:http')
 const { test, after } = require('node:test')
-const { tspl } = require('@matteo.collina/tspl')
 const { request } = require('..')
 
 test('pre abort signal w/ reason', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('asd')
@@ -20,14 +19,13 @@ test('pre abort signal w/ reason', async (t) => {
     try {
       await request(`http://0.0.0.0:${server.address().port}`, { signal: ac.signal })
     } catch (err) {
-      t.equal(err, _err)
+      t.assert.equal(err, _err)
     }
   })
-  await t.completed
 })
 
 test('post abort signal', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('asd')
@@ -44,14 +42,13 @@ test('post abort signal', async (t) => {
         // Do nothing...
       }
     } catch (err) {
-      t.equal(err.name, 'AbortError')
+      t.assert.equal(err.name, 'AbortError')
     }
   })
-  await t.completed
 })
 
 test('post abort signal w/ reason', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('asd')
@@ -69,8 +66,7 @@ test('post abort signal w/ reason', async (t) => {
         // Do nothing...
       }
     } catch (err) {
-      t.equal(err, _err)
+      t.assert.equal(err, _err)
     }
   })
-  await t.completed
 })

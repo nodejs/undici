@@ -6,15 +6,13 @@ const { once } = require('node:events')
 const { setTimeout: sleep } = require('node:timers/promises')
 const { Writable, pipeline, PassThrough, Readable } = require('node:stream')
 
-const { tspl } = require('@matteo.collina/tspl')
-
 const pem = require('@metcoder95/https-pem')
 
 const { Client, errors } = require('..')
 const { kQueue, kRunningIdx } = require('../lib/core/symbols')
 
 test('Dispatcher#Stream', async t => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
   const expectedBody = 'hello from client!'
@@ -27,7 +25,7 @@ test('Dispatcher#Stream', async t => {
       requestBody += chunk
     })
     stream.on('error', err => {
-      t.fail(err)
+      t.assert.fail(err)
     })
 
     stream.respond({ ':status': 200, 'x-custom': 'custom-header' })
@@ -47,15 +45,15 @@ test('Dispatcher#Stream', async t => {
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
   await client.stream(
     { path: '/', opaque: { bufs }, method: 'POST', body: expectedBody },
     ({ statusCode, headers, opaque: { bufs } }) => {
-      t.strictEqual(statusCode, 200)
-      t.strictEqual(headers['x-custom'], 'custom-header')
+      t.assert.strictEqual(statusCode, 200)
+      t.assert.strictEqual(headers['x-custom'], 'custom-header')
 
       return new Writable({
         write (chunk, _encoding, cb) {
@@ -66,14 +64,12 @@ test('Dispatcher#Stream', async t => {
     }
   )
 
-  t.strictEqual(Buffer.concat(bufs).toString('utf-8'), 'hello h2!')
-  t.strictEqual(requestBody, expectedBody)
-
-  await t.completed
+  t.assert.strictEqual(Buffer.concat(bufs).toString('utf-8'), 'hello h2!')
+  t.assert.strictEqual(requestBody, expectedBody)
 })
 
 test('Dispatcher#Pipeline', async t => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5, { wait: true })
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
   const expectedBody = 'hello from client!'
@@ -87,7 +83,7 @@ test('Dispatcher#Pipeline', async t => {
     })
 
     stream.on('error', err => {
-      t.fail(err)
+      t.assert.fail(err)
     })
 
     stream.respond({ ':status': 200, 'x-custom': 'custom-header' })
@@ -107,7 +103,7 @@ test('Dispatcher#Pipeline', async t => {
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -121,8 +117,8 @@ test('Dispatcher#Pipeline', async t => {
     client.pipeline(
       { path: '/', method: 'POST', body: expectedBody },
       ({ statusCode, headers, body }) => {
-        t.strictEqual(statusCode, 200)
-        t.strictEqual(headers['x-custom'], 'custom-header')
+        t.assert.strictEqual(statusCode, 200)
+        t.assert.strictEqual(headers['x-custom'], 'custom-header')
 
         return pipeline(body, new PassThrough(), () => {})
       }
@@ -134,17 +130,15 @@ test('Dispatcher#Pipeline', async t => {
       }
     }),
     err => {
-      t.ifError(err)
-      t.strictEqual(Buffer.concat(bufs).toString('utf-8'), 'hello h2!')
-      t.strictEqual(requestBody, expectedBody)
+      t.assert.ifError(err)
+      t.assert.strictEqual(Buffer.concat(bufs).toString('utf-8'), 'hello h2!')
+      t.assert.strictEqual(requestBody, expectedBody)
     }
   )
-
-  await t.completed
 })
 
 test('Dispatcher#Connect', async t => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5, { wait: true })
 
   const proxy = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
@@ -155,12 +149,12 @@ test('Dispatcher#Connect', async t => {
 
   proxy.on('stream', async (stream, headers) => {
     if (headers[':method'] !== 'CONNECT') {
-      t.fail('Unexpected CONNECT method')
+      t.assert.fail('Unexpected CONNECT method')
       return
     }
 
     stream.on('error', err => {
-      t.fail(err)
+      t.assert.fail(err)
     })
 
     const forward = new Client(`https://localhost:${server.address().port}`, {
@@ -173,7 +167,7 @@ test('Dispatcher#Connect', async t => {
 
     forward.on('disconnect', () => {
       if (!forward.closed && !forward.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -200,11 +194,11 @@ test('Dispatcher#Connect', async t => {
       requestBody += chunk
     })
     stream.once('end', () => {
-      t.strictEqual(requestBody, expectedBody)
+      t.assert.strictEqual(requestBody, expectedBody)
     })
 
     stream.on('error', err => {
-      t.fail(err)
+      t.assert.fail(err)
     })
 
     stream.respond({ ':status': 200, 'x-my-header': headers['x-my-header'] })
@@ -226,24 +220,22 @@ test('Dispatcher#Connect', async t => {
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
   const { statusCode, headers, socket } = await client.connect({ path: '/', headers: { 'x-my-header': 'foo' } })
-  t.strictEqual(statusCode, 200)
-  t.strictEqual(headers['x-my-header'], 'foo')
-  t.strictEqual(socket.closed, false)
+  t.assert.strictEqual(statusCode, 200)
+  t.assert.strictEqual(headers['x-my-header'], 'foo')
+  t.assert.strictEqual(socket.closed, false)
 
   socket.on('data', chunk => { responseBody += chunk })
   socket.once('end', () => {
-    t.strictEqual(responseBody, 'helloworld')
+    t.assert.strictEqual(responseBody, 'helloworld')
   })
   socket.setEncoding('utf-8')
   socket.write(expectedBody)
   socket.end()
-
-  await t.completed
 })
 
 test('Dispatcher#Upgrade - Should throw on non-websocket upgrade', async t => {
@@ -253,7 +245,7 @@ test('Dispatcher#Upgrade - Should throw on non-websocket upgrade', async t => {
     stream.end()
   })
 
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   server.listen(0, async () => {
     const client = new Client(`https://localhost:${server.address().port}`, {
@@ -269,15 +261,13 @@ test('Dispatcher#Upgrade - Should throw on non-websocket upgrade', async t => {
     try {
       await client.upgrade({ path: '/', protocol: 'any' })
     } catch (error) {
-      t.strictEqual(error.message, 'Custom upgrade "any" not supported over HTTP/2')
+      t.assert.strictEqual(error.message, 'Custom upgrade "any" not supported over HTTP/2')
     }
   })
-
-  await t.completed
 })
 
 test('Dispatcher#Upgrade', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3)
 
   const server = createSecureServer({
     ...(await pem.generate({ opts: { keySize: 2048 } })),
@@ -286,7 +276,7 @@ test('Dispatcher#Upgrade', async t => {
 
   server.on('stream', (stream, headers) => {
     stream.on('error', err => {
-      t.fail(err)
+      t.assert.fail(err)
     })
 
     stream.respond({ ':status': 200 }, { endStream: false })
@@ -308,11 +298,9 @@ test('Dispatcher#Upgrade', async t => {
   const { socket } = await client.upgrade({ path: '/', protocol: 'websocket' })
   socket.on('error', () => {})
 
-  t.ok(socket.readable)
-  t.ok(socket.writable)
-  t.strictEqual(socket.closed, false)
-
-  await t.completed
+  t.assert.ok(socket.readable)
+  t.assert.ok(socket.writable)
+  t.assert.strictEqual(socket.closed, false)
 
   socket.end()
   await once(socket, 'close')
@@ -321,7 +309,7 @@ test('Dispatcher#Upgrade', async t => {
 })
 
 test('Dispatcher#Upgrade resumes queued requests after successful WebSocket upgrade', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   let postReachedServer = false
 
@@ -332,7 +320,7 @@ test('Dispatcher#Upgrade resumes queued requests after successful WebSocket upgr
 
   server.on('stream', (stream, headers) => {
     stream.on('error', err => {
-      t.fail(err)
+      t.assert.fail(err)
     })
 
     if (headers[':method'] === 'CONNECT' && headers[':protocol'] === 'websocket') {
@@ -371,23 +359,21 @@ test('Dispatcher#Upgrade resumes queued requests after successful WebSocket upgr
 
   const { socket } = await upgrade
   socket.on('error', () => {})
-  t.strictEqual(socket.closed, false)
+  t.assert.strictEqual(socket.closed, false)
 
   const response = await Promise.race([
     post,
     sleep(1_000).then(() => null)
   ])
 
-  t.ok(postReachedServer)
-  t.strictEqual(response?.statusCode, 200)
+  t.assert.ok(postReachedServer)
+  t.assert.strictEqual(response?.statusCode, 200)
 
   socket.end()
-
-  await t.completed
 })
 
 test('Dispatcher#Upgrade rejects if stream closes before response headers', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createSecureServer({ ...(await pem.generate({ opts: { keySize: 2048 } })), settings: { enableConnectProtocol: true } })
 
@@ -413,14 +399,12 @@ test('Dispatcher#Upgrade rejects if stream closes before response headers', asyn
     sleep(1_000).then(() => new Error('upgrade hung waiting for response headers'))
   ])
 
-  t.ok(err instanceof errors.InformationalError, err.message)
-  t.match(err.message, /HTTP\/2:/)
-
-  await t.completed
+  t.assert.ok(err instanceof errors.InformationalError, err.message)
+  t.assert.match(err.message, /HTTP\/2:/)
 })
 
 test('Dispatcher#Connect rejects if stream closes before response headers', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
 
@@ -446,14 +430,12 @@ test('Dispatcher#Connect rejects if stream closes before response headers', asyn
     sleep(1_000).then(() => new Error('connect hung waiting for response headers'))
   ])
 
-  t.ok(err instanceof errors.InformationalError, err.message)
-  t.match(err.message, /HTTP\/2:/)
-
-  await t.completed
+  t.assert.ok(err instanceof errors.InformationalError, err.message)
+  t.assert.match(err.message, /HTTP\/2:/)
 })
 
 test('Dispatcher#Upgrade rejects websocket upgrade on non-200 HTTP/2 response', async t => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createSecureServer({
     ...(await pem.generate({ opts: { keySize: 2048 } })),
@@ -485,25 +467,23 @@ test('Dispatcher#Upgrade rejects websocket upgrade on non-200 HTTP/2 response', 
 
   try {
     await client.upgrade({ path: '/', protocol: 'websocket' })
-    t.fail('client.upgrade() should reject')
+    t.assert.fail('client.upgrade() should reject')
   } catch (err) {
-    t.ok(err instanceof errors.SocketError)
-    t.strictEqual(err.code, 'UND_ERR_SOCKET')
-    t.strictEqual(err.message, 'bad upgrade')
+    t.assert.ok(err instanceof errors.SocketError)
+    t.assert.strictEqual(err.code, 'UND_ERR_SOCKET')
+    t.assert.strictEqual(err.message, 'bad upgrade')
   }
-
-  await t.completed
 })
 
 test('Dispatcher#destroy', async t => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const promises = []
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
 
   server.on('stream', (stream, headers) => {
     stream.on('error', err => {
-      t.fail(err)
+      t.assert.fail(err)
     })
     stream.resume()
     setTimeout(stream.end.bind(stream), 1500)
@@ -564,16 +544,14 @@ test('Dispatcher#destroy', async t => {
 
   const results = await Promise.allSettled(promises)
 
-  t.strictEqual(results[0].status, 'rejected')
-  t.strictEqual(results[1].status, 'rejected')
-  t.strictEqual(results[2].status, 'rejected')
-  t.strictEqual(results[3].status, 'rejected')
-
-  await t.completed
+  t.assert.strictEqual(results[0].status, 'rejected')
+  t.assert.strictEqual(results[1].status, 'rejected')
+  t.assert.strictEqual(results[2].status, 'rejected')
+  t.assert.strictEqual(results[3].status, 'rejected')
 })
 
 test('Should handle h2 request without body', async t => {
-  t = tspl(t, { plan: 9 })
+  t.plan(9, { wait: true })
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
   const expectedBody = ''
@@ -581,9 +559,9 @@ test('Should handle h2 request without body', async t => {
   const responseBody = []
 
   server.on('stream', async (stream, headers) => {
-    t.strictEqual(headers[':method'], 'POST')
-    t.strictEqual(headers[':path'], '/')
-    t.strictEqual(headers[':scheme'], 'https')
+    t.assert.strictEqual(headers[':method'], 'POST')
+    t.assert.strictEqual(headers[':path'], '/')
+    t.assert.strictEqual(headers[':scheme'], 'https')
 
     stream.respond({
       'content-type': 'text/plain; charset=utf-8',
@@ -592,7 +570,7 @@ test('Should handle h2 request without body', async t => {
     })
 
     stream.on('error', err => {
-      t.fail(err)
+      t.assert.fail(err)
     })
 
     for await (const chunk of stream) {
@@ -615,7 +593,7 @@ test('Should handle h2 request without body', async t => {
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -631,18 +609,16 @@ test('Should handle h2 request without body', async t => {
     responseBody.push(chunk)
   }
 
-  t.strictEqual(response.statusCode, 200)
-  t.strictEqual(response.headers['content-type'], 'text/plain; charset=utf-8')
-  t.strictEqual(response.headers['x-custom-h2'], 'foo')
-  t.strictEqual(Buffer.concat(responseBody).toString('utf-8'), 'hello h2!')
-  t.strictEqual(requestChunks.length, 0)
-  t.strictEqual(Buffer.concat(requestChunks).toString('utf-8'), expectedBody)
-
-  await t.completed
+  t.assert.strictEqual(response.statusCode, 200)
+  t.assert.strictEqual(response.headers['content-type'], 'text/plain; charset=utf-8')
+  t.assert.strictEqual(response.headers['x-custom-h2'], 'foo')
+  t.assert.strictEqual(Buffer.concat(responseBody).toString('utf-8'), 'hello h2!')
+  t.assert.strictEqual(requestChunks.length, 0)
+  t.assert.strictEqual(Buffer.concat(requestChunks).toString('utf-8'), expectedBody)
 })
 
 test('Should clear h2 request stream references before completing a response', async t => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
 
@@ -667,7 +643,7 @@ test('Should clear h2 request stream references before completing a response', a
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -685,8 +661,8 @@ test('Should clear h2 request stream references before completing a response', a
       requestStreamSymbol = symbols.find((symbol) => symbol.description === 'request stream')
       requestStreamCleanupSymbol = symbols.find((symbol) => symbol.description === 'request stream cleanup')
 
-      t.ok(requestStreamSymbol)
-      t.ok(requestStreamCleanupSymbol)
+      t.assert.ok(requestStreamSymbol)
+      t.assert.ok(requestStreamCleanupSymbol)
     },
     onResponseData () {
       return true
@@ -694,19 +670,17 @@ test('Should clear h2 request stream references before completing a response', a
     onResponseEnd () {
       const request = client[kQueue][client[kRunningIdx]]
 
-      t.strictEqual(request[requestStreamSymbol], null)
-      t.strictEqual(request[requestStreamCleanupSymbol], null)
+      t.assert.strictEqual(request[requestStreamSymbol], null)
+      t.assert.strictEqual(request[requestStreamCleanupSymbol], null)
     },
     onResponseError (_controller, err) {
-      t.ifError(err)
+      t.assert.ifError(err)
     }
   })
-
-  await t.completed
 })
 
 test('Should clear h2 request stream references after abort before response', async t => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
 
@@ -748,13 +722,13 @@ test('Should clear h2 request stream references after abort before response', as
         abortRequest = controller.abort.bind(controller)
       },
       onResponseStart () {
-        t.fail('unexpected response')
+        t.assert.fail('unexpected response')
       },
       onResponseData () {
         return true
       },
       onResponseEnd () {
-        t.fail('unexpected response end')
+        t.assert.fail('unexpected response end')
       },
       onResponseError (_controller, err) {
         resolve(err)
@@ -787,21 +761,19 @@ test('Should clear h2 request stream references after abort before response', as
     }
   })
 
-  t.ok(await waitFor(() => request[requestStreamSymbol]))
+  t.assert.ok(await waitFor(() => request[requestStreamSymbol]))
 
   abortRequest = await waitFor(() => abortRequest)
   abortRequest(abortReason)
 
   const err = await responseError
-  t.strictEqual(err, abortReason)
-  t.strictEqual(request[requestStreamSymbol], null)
-  t.strictEqual(request[requestStreamCleanupSymbol], null)
-
-  await t.completed
+  t.assert.strictEqual(err, abortReason)
+  t.assert.strictEqual(request[requestStreamSymbol], null)
+  t.assert.strictEqual(request[requestStreamCleanupSymbol], null)
 })
 
 test('Should destroy the h2 stream on abort', async t => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
 
@@ -837,13 +809,13 @@ test('Should destroy the h2 stream on abort', async t => {
         abortRequest = controller.abort.bind(controller)
       },
       onResponseStart () {
-        t.fail('unexpected response')
+        t.assert.fail('unexpected response')
       },
       onResponseData () {
         return true
       },
       onResponseEnd () {
-        t.fail('unexpected response end')
+        t.assert.fail('unexpected response end')
       },
       onResponseError (_controller, err) {
         resolve(err)
@@ -869,16 +841,14 @@ test('Should destroy the h2 stream on abort', async t => {
   // or defer the destroy: relying on the async 'close' event (or a setImmediate
   // that never runs while the event loop is stalled) leaks the native
   // Http2Stream on a busy, long-lived multiplexed session (#5558).
-  t.strictEqual(stream.destroyed, true)
-  t.strictEqual(await responseError, abortReason)
-
-  await t.completed
+  t.assert.strictEqual(stream.destroyed, true)
+  t.assert.strictEqual(await responseError, abortReason)
 })
 
 test('Should only accept valid ping interval values', async t => {
-  const planner = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
-  planner.throws(() => new Client('https://localhost', {
+  t.assert.throws(() => new Client('https://localhost', {
     connect: {
       rejectUnauthorized: false
     },
@@ -886,7 +856,7 @@ test('Should only accept valid ping interval values', async t => {
     pingInterval: -1
   }))
 
-  planner.throws(() => new Client('https://localhost', {
+  t.assert.throws(() => new Client('https://localhost', {
     connect: {
       rejectUnauthorized: false
     },
@@ -894,15 +864,13 @@ test('Should only accept valid ping interval values', async t => {
     pingInterval: 'foo'
   }))
 
-  planner.throws(() => new Client('https://localhost', {
+  t.assert.throws(() => new Client('https://localhost', {
     connect: {
       rejectUnauthorized: false
     },
     allowH2: true,
     pingInterval: 1.1
   }))
-
-  await planner.completed
 })
 
 test('Should send http2 PING frames', async t => {
@@ -936,7 +904,7 @@ test('Should send http2 PING frames', async t => {
     })
   })
 
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
@@ -955,7 +923,7 @@ test('Should send http2 PING frames', async t => {
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -968,18 +936,16 @@ test('Should send http2 PING frames', async t => {
     onResponseStart () {},
     onResponseData () {},
     onResponseEnd (_controller, trailers) {
-      t.strictEqual(trailers['x-trailer'], 'hello')
+      t.assert.strictEqual(trailers['x-trailer'], 'hello')
     },
     onResponseError (_controller, err) {
-      t.ifError(err)
+      t.assert.ifError(err)
     }
   })
 
   await sleep(600)
   await client.close()
-  t.equal(pingCounter, 5, 'Expected 5 PING frames to be sent')
-
-  await t.completed
+  t.assert.equal(pingCounter, 5, 'Expected 5 PING frames to be sent')
 })
 
 test('Should not send http2 PING frames if interval === 0', async t => {
@@ -1013,7 +979,7 @@ test('Should not send http2 PING frames if interval === 0', async t => {
     })
   })
 
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
@@ -1032,7 +998,7 @@ test('Should not send http2 PING frames if interval === 0', async t => {
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -1045,18 +1011,16 @@ test('Should not send http2 PING frames if interval === 0', async t => {
     onResponseStart () {},
     onResponseData () {},
     onResponseEnd (_controller, trailers) {
-      t.strictEqual(trailers['x-trailer'], 'hello')
+      t.assert.strictEqual(trailers['x-trailer'], 'hello')
     },
     onResponseError (_controller, err) {
-      t.ifError(err)
+      t.assert.ifError(err)
     }
   })
 
   await sleep(500)
   await client.close()
-  t.equal(pingCounter, 0, 'Expected 0 PING frames to be sent')
-
-  await t.completed
+  t.assert.equal(pingCounter, 0, 'Expected 0 PING frames to be sent')
 })
 
 test('Should not send http2 PING frames after connection is closed', async t => {
@@ -1090,7 +1054,7 @@ test('Should not send http2 PING frames after connection is closed', async t => 
     })
   })
 
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
@@ -1110,7 +1074,7 @@ test('Should not send http2 PING frames after connection is closed', async t => 
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -1123,22 +1087,20 @@ test('Should not send http2 PING frames after connection is closed', async t => 
     onResponseStart () {},
     onResponseData () {},
     onResponseEnd (_controller, trailers) {
-      t.strictEqual(trailers['x-trailer'], 'hello')
+      t.assert.strictEqual(trailers['x-trailer'], 'hello')
     },
     onResponseError (_controller, err) {
-      t.ifError(err)
+      t.assert.ifError(err)
     }
   })
 
   await client.close()
   await sleep(500)
-  t.equal(pingCounter, 0, 'Expected 0 PING frames to be sent')
-
-  await t.completed
+  t.assert.equal(pingCounter, 0, 'Expected 0 PING frames to be sent')
 })
 
 test('Should not emit uncaughtException when socket closes after abort', async t => {
-  const assert = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
 
@@ -1189,9 +1151,9 @@ test('Should not emit uncaughtException when socket closes after abort', async t
   // Wait for the request to reject
   try {
     await requestPromise
-    assert.fail('request should have rejected')
+    t.assert.fail('request should have rejected')
   } catch (err) {
-    assert.ok(err, 'request rejected')
+    t.assert.ok(err, 'request rejected')
   }
 
   // Now close the server to trigger socket 'end' event,
@@ -1202,7 +1164,5 @@ test('Should not emit uncaughtException when socket closes after abort', async t
   // Wait for any pending async error handling
   await sleep(500)
 
-  assert.equal(uncaughtErr, null, 'No uncaughtException should have been emitted')
-
-  await assert.completed
+  t.assert.equal(uncaughtErr, null, 'No uncaughtException should have been emitted')
 })

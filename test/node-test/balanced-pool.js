@@ -9,49 +9,48 @@ const { createServer } = require('node:http')
 const https = require('node:https')
 const path = require('node:path')
 const { promisify } = require('node:util')
-const { tspl } = require('@matteo.collina/tspl')
 const { kUrl } = require('../../lib/core/symbols')
 const { kGetDispatcher } = require('../../lib/dispatcher/pool-base')
 
 test('throws when factory is not a function', (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2)
 
   try {
     new BalancedPool(null, { factory: '' }) // eslint-disable-line
   } catch (err) {
-    p.ok(err instanceof errors.InvalidArgumentError)
-    p.strictEqual(err.message, 'factory must be a function.')
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.strictEqual(err.message, 'factory must be a function.')
   }
 })
 
 test('add/remove upstreams', (t) => {
-  const p = tspl(t, { plan: 7 })
+  t.plan(7)
 
   const upstream01 = 'http://localhost:1'
   const upstream02 = 'http://localhost:2'
 
   const pool = new BalancedPool()
-  p.deepStrictEqual(pool.upstreams, [])
+  t.assert.deepStrictEqual(pool.upstreams, [])
 
   // try to remove non-existent upstream
   pool.removeUpstream(upstream01)
-  p.deepStrictEqual(pool.upstreams, [])
+  t.assert.deepStrictEqual(pool.upstreams, [])
 
   pool.addUpstream(upstream01)
-  p.deepStrictEqual(pool.upstreams, [upstream01])
+  t.assert.deepStrictEqual(pool.upstreams, [upstream01])
 
   // try to add the same upstream
   pool.addUpstream(upstream01)
-  p.deepStrictEqual(pool.upstreams, [upstream01])
+  t.assert.deepStrictEqual(pool.upstreams, [upstream01])
 
   pool.addUpstream(upstream02)
-  p.deepStrictEqual(pool.upstreams, [upstream01, upstream02])
+  t.assert.deepStrictEqual(pool.upstreams, [upstream01, upstream02])
 
   pool.removeUpstream(upstream02)
-  p.deepStrictEqual(pool.upstreams, [upstream01])
+  t.assert.deepStrictEqual(pool.upstreams, [upstream01])
 
   pool.removeUpstream(upstream01)
-  p.deepStrictEqual(pool.upstreams, [])
+  t.assert.deepStrictEqual(pool.upstreams, [])
 })
 
 test('does not select dispatcher twice when selected dispatcher backpressures', (t) => {
@@ -105,13 +104,13 @@ test('does not select dispatcher twice when selected dispatcher backpressures', 
 })
 
 test('basic get', async (t) => {
-  const p = tspl(t, { plan: 16 })
+  t.plan(16)
 
   let server1Called = 0
   const server1 = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     server1Called++
-    p.strictEqual('/', req.url)
-    p.strictEqual('GET', req.method)
+    t.assert.strictEqual('/', req.url)
+    t.assert.strictEqual('GET', req.method)
     res.setHeader('content-type', 'text/plain')
     res.end('hello')
   })
@@ -122,8 +121,8 @@ test('basic get', async (t) => {
   let server2Called = 0
   const server2 = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     server2Called++
-    p.strictEqual('/', req.url)
-    p.strictEqual('GET', req.method)
+    t.assert.strictEqual('/', req.url)
+    t.assert.strictEqual('GET', req.method)
     res.setHeader('content-type', 'text/plain')
     res.end('hello')
   })
@@ -138,32 +137,32 @@ test('basic get', async (t) => {
 
   {
     const { statusCode, headers, body } = await client.request({ path: '/', method: 'GET' })
-    p.strictEqual(statusCode, 200)
-    p.strictEqual(headers['content-type'], 'text/plain')
-    p.strictEqual('hello', await body.text())
+    t.assert.strictEqual(statusCode, 200)
+    t.assert.strictEqual(headers['content-type'], 'text/plain')
+    t.assert.strictEqual('hello', await body.text())
   }
 
   {
     const { statusCode, headers, body } = await client.request({ path: '/', method: 'GET' })
-    p.strictEqual(statusCode, 200)
-    p.strictEqual(headers['content-type'], 'text/plain')
-    p.strictEqual('hello', await body.text())
+    t.assert.strictEqual(statusCode, 200)
+    t.assert.strictEqual(headers['content-type'], 'text/plain')
+    t.assert.strictEqual('hello', await body.text())
   }
 
-  p.strictEqual(server1Called, 1)
-  p.strictEqual(server2Called, 1)
+  t.assert.strictEqual(server1Called, 1)
+  t.assert.strictEqual(server2Called, 1)
 
-  p.strictEqual(client.destroyed, false)
-  p.strictEqual(client.closed, false)
+  t.assert.strictEqual(client.destroyed, false)
+  t.assert.strictEqual(client.closed, false)
   await client.close()
-  p.strictEqual(client.destroyed, true)
-  p.strictEqual(client.closed, true)
+  t.assert.strictEqual(client.destroyed, true)
+  t.assert.strictEqual(client.closed, true)
 })
 
 test('connect/disconnect event(s)', async (t) => {
   const clients = 2
 
-  const p = tspl(t, { plan: clients * 5 })
+  t.plan(clients * 5, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.writeHead(200, {
@@ -182,12 +181,12 @@ test('connect/disconnect event(s)', async (t) => {
     t.after(() => pool.close.bind(pool)())
 
     pool.on('connect', (origin, [pool, pool2, client]) => {
-      p.ok(client instanceof Client)
+      t.assert.ok(client instanceof Client)
     })
     pool.on('disconnect', (origin, [pool, pool2, client], error) => {
-      p.ok(client instanceof Client)
-      p.ok(error instanceof errors.InformationalError)
-      p.strictEqual(error.code, 'UND_ERR_INFO')
+      t.assert.ok(client instanceof Client)
+      t.assert.ok(error instanceof errors.InformationalError)
+      t.assert.strictEqual(error.code, 'UND_ERR_INFO')
     })
 
     for (let i = 0; i < clients; i++) {
@@ -195,21 +194,19 @@ test('connect/disconnect event(s)', async (t) => {
         path: '/',
         method: 'GET'
       }, (err, { headers, body }) => {
-        p.ifError(err)
+        t.assert.ifError(err)
         body.resume()
       })
     }
   })
-
-  await p.completed
 })
 
 test('busy', async (t) => {
-  const p = tspl(t, { plan: 8 * 6 + 2 + 1 })
+  t.plan(8 * 6 + 2 + 1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
-    p.strictEqual('/', req.url)
-    p.strictEqual('GET', req.method)
+    t.assert.strictEqual('/', req.url)
+    t.assert.strictEqual('GET', req.method)
     res.setHeader('content-type', 'text/plain')
     res.end('hello')
   })
@@ -221,34 +218,32 @@ test('busy', async (t) => {
       pipelining: 2
     })
     client.on('drain', () => {
-      p.ok(1)
+      t.assert.ok(1)
     })
     client.on('connect', () => {
-      p.ok(1)
+      t.assert.ok(1)
     })
     t.after(client.destroy.bind(client))
 
     for (let n = 1; n <= 8; ++n) {
       client.request({ path: '/', method: 'GET' }, (err, { statusCode, headers, body }) => {
-        p.ifError(err)
-        p.strictEqual(statusCode, 200)
-        p.strictEqual(headers['content-type'], 'text/plain')
+        t.assert.ifError(err)
+        t.assert.strictEqual(statusCode, 200)
+        t.assert.strictEqual(headers['content-type'], 'text/plain')
         const bufs = []
         body.on('data', (buf) => {
           bufs.push(buf)
         })
         body.on('end', () => {
-          p.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+          t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
         })
       })
     }
   })
-
-  await p.completed
 })
 
 test('factory option with basic get request', async (t) => {
-  const p = tspl(t, { plan: 12 })
+  t.plan(12)
 
   let factoryCalled = 0
   const opts = {
@@ -263,8 +258,8 @@ test('factory option with basic get request', async (t) => {
   let serverCalled = 0
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     serverCalled++
-    p.strictEqual('/', req.url)
-    p.strictEqual('GET', req.method)
+    t.assert.strictEqual('/', req.url)
+    t.assert.strictEqual('GET', req.method)
     res.setHeader('content-type', 'text/plain')
     res.end('hello')
   })
@@ -274,42 +269,42 @@ test('factory option with basic get request', async (t) => {
 
   client.addUpstream(`http://localhost:${server.address().port}`)
 
-  p.deepStrictEqual(client.upstreams, [`http://localhost:${server.address().port}`])
+  t.assert.deepStrictEqual(client.upstreams, [`http://localhost:${server.address().port}`])
 
   t.after(client.destroy.bind(client))
 
   {
     const { statusCode, headers, body } = await client.request({ path: '/', method: 'GET' })
-    p.strictEqual(statusCode, 200)
-    p.strictEqual(headers['content-type'], 'text/plain')
-    p.strictEqual('hello', await body.text())
+    t.assert.strictEqual(statusCode, 200)
+    t.assert.strictEqual(headers['content-type'], 'text/plain')
+    t.assert.strictEqual('hello', await body.text())
   }
 
-  p.strictEqual(serverCalled, 1)
-  p.strictEqual(factoryCalled, 1)
+  t.assert.strictEqual(serverCalled, 1)
+  t.assert.strictEqual(factoryCalled, 1)
 
-  p.strictEqual(client.destroyed, false)
-  p.strictEqual(client.closed, false)
+  t.assert.strictEqual(client.destroyed, false)
+  t.assert.strictEqual(client.closed, false)
   await client.close()
-  p.strictEqual(client.destroyed, true)
-  p.strictEqual(client.closed, true)
+  t.assert.strictEqual(client.destroyed, true)
+  t.assert.strictEqual(client.closed, true)
 })
 
 test('throws when upstream is missing', async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2)
 
   const pool = new BalancedPool()
 
   try {
     await pool.request({ path: '/', method: 'GET' })
   } catch (e) {
-    p.ok(e instanceof errors.BalancedPoolMissingUpstreamError)
-    p.strictEqual(e.message, 'No upstream has been added to the BalancedPool')
+    t.assert.ok(e instanceof errors.BalancedPoolMissingUpstreamError)
+    t.assert.strictEqual(e.message, 'No upstream has been added to the BalancedPool')
   }
 })
 
 test('getUpstream returns the correct Pool for given upstream', (t) => {
-  const p = tspl(t, { plan: 4 })
+  t.plan(4)
 
   const upstream1 = 'http://localhost:3001'
   const upstream2 = 'http://localhost:3002'
@@ -321,37 +316,37 @@ test('getUpstream returns the correct Pool for given upstream', (t) => {
   const pool1 = pool.getUpstream(upstream1)
   const pool2 = pool.getUpstream(upstream2)
 
-  p.ok(pool1 instanceof Pool)
-  p.ok(pool2 instanceof Pool)
+  t.assert.ok(pool1 instanceof Pool)
+  t.assert.ok(pool2 instanceof Pool)
   const { kUrl } = require('../../lib/core/symbols')
-  p.strictEqual(pool1[kUrl].origin, upstream1)
-  p.strictEqual(pool2[kUrl].origin, upstream2)
+  t.assert.strictEqual(pool1[kUrl].origin, upstream1)
+  t.assert.strictEqual(pool2[kUrl].origin, upstream2)
 })
 
 test('getUpstream returns undefined for non-existent upstream', (t) => {
-  const p = tspl(t, { plan: 1 })
+  t.plan(1)
 
   const pool = new BalancedPool()
   pool.addUpstream('http://localhost:3001')
 
   const result = pool.getUpstream('http://localhost:9999')
-  p.strictEqual(result, undefined)
+  t.assert.strictEqual(result, undefined)
 })
 
 test('getUpstream returns undefined for closed/destroyed upstream', (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2)
 
   const upstream = 'http://localhost:3001'
   const pool = new BalancedPool()
   pool.addUpstream(upstream)
 
   const upstreamPool = pool.getUpstream(upstream)
-  p.ok(upstreamPool instanceof Pool)
+  t.assert.ok(upstreamPool instanceof Pool)
 
   upstreamPool.destroy()
 
   const result = pool.getUpstream(upstream)
-  p.strictEqual(result, undefined)
+  t.assert.strictEqual(result, undefined)
 })
 
 function getErrorPort (err) {
@@ -379,7 +374,7 @@ function getErrorPort (err) {
 }
 
 test('getErrorPort resolves the port of an aggregated connection error', async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   // Nothing listens on port 1. Because the upstream is `localhost`, both ::1 and
   // 127.0.0.1 are attempted and the refusals arrive wrapped in an AggregateError
@@ -389,13 +384,11 @@ test('getErrorPort resolves the port of an aggregated connection error', async (
 
   try {
     await pool.request({ path: '/', method: 'GET' })
-    p.fail('request should have been refused')
+    t.assert.fail('request should have been refused')
   } catch (err) {
-    p.strictEqual(err.code, 'ECONNREFUSED')
-    p.strictEqual(getErrorPort(err), 1)
+    t.assert.strictEqual(err.code, 'ECONNREFUSED')
+    t.assert.strictEqual(getErrorPort(err), 1)
   }
-
-  await p.completed
 })
 
 class TestServer {

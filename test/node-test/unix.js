@@ -6,18 +6,17 @@ const http = require('node:http')
 const https = require('node:https')
 const pem = require('@metcoder95/https-pem')
 const fs = require('node:fs')
-const { tspl } = require('@matteo.collina/tspl')
 
 const skip = process.platform === 'win32'
 
 test('http unix get', { skip }, async (t) => {
   let client
-  const p = tspl(t, { plan: 7 })
+  t.plan(7, { wait: true })
 
   const server = http.createServer({ joinDuplicateHeaders: true }, (req, res) => {
-    p.equal('/', req.url)
-    p.equal('GET', req.method)
-    p.equal('localhost', req.headers.host)
+    t.assert.equal('/', req.url)
+    t.assert.equal('GET', req.method)
+    t.assert.equal('localhost', req.headers.host)
     res.setHeader('Content-Type', 'text/plain')
     res.end('hello')
   })
@@ -42,31 +41,29 @@ test('http unix get', { skip }, async (t) => {
     })
 
     client.request({ path: '/', method: 'GET' }, (err, data) => {
-      p.ifError(err)
+      t.assert.ifError(err)
       const { statusCode, headers, body } = data
-      p.equal(statusCode, 200)
-      p.equal(headers['content-type'], 'text/plain')
+      t.assert.equal(statusCode, 200)
+      t.assert.equal(headers['content-type'], 'text/plain')
       const bufs = []
       body.on('data', (buf) => {
         bufs.push(buf)
       })
       body.on('end', () => {
-        p.equal('hello', Buffer.concat(bufs).toString('utf8'))
+        t.assert.equal('hello', Buffer.concat(bufs).toString('utf8'))
       })
     })
   })
-
-  await p.completed
 })
 
 test('http unix get pool', { skip }, async (t) => {
   let client
-  const p = tspl(t, { plan: 7 })
+  t.plan(7, { wait: true })
 
   const server = http.createServer({ joinDuplicateHeaders: true }, (req, res) => {
-    p.equal('/', req.url)
-    p.equal('GET', req.method)
-    p.equal('localhost', req.headers.host)
+    t.assert.equal('/', req.url)
+    t.assert.equal('GET', req.method)
+    t.assert.equal('localhost', req.headers.host)
     res.setHeader('Content-Type', 'text/plain')
     res.end('hello')
   })
@@ -91,30 +88,28 @@ test('http unix get pool', { skip }, async (t) => {
     })
 
     client.request({ path: '/', method: 'GET' }, (err, data) => {
-      p.ifError(err)
+      t.assert.ifError(err)
       const { statusCode, headers, body } = data
-      p.equal(statusCode, 200)
-      p.equal(headers['content-type'], 'text/plain')
+      t.assert.equal(statusCode, 200)
+      t.assert.equal(headers['content-type'], 'text/plain')
       const bufs = []
       body.on('data', (buf) => {
         bufs.push(buf)
       })
       body.on('end', () => {
-        p.equal('hello', Buffer.concat(bufs).toString('utf8'))
+        t.assert.equal('hello', Buffer.concat(bufs).toString('utf8'))
       })
     })
   })
-
-  await p.completed
 })
 
 test('https get with tls opts', { skip }, async (t) => {
   let client
-  const p = tspl(t, { plan: 6 })
+  t.plan(6, { wait: true })
 
   const server = https.createServer({ ...pem, joinDuplicateHeaders: true }, (req, res) => {
-    p.equal('/', req.url)
-    p.equal('GET', req.method)
+    t.assert.equal('/', req.url)
+    t.assert.equal('GET', req.method)
     res.setHeader('content-type', 'text/plain')
     res.end('hello')
   })
@@ -142,18 +137,17 @@ test('https get with tls opts', { skip }, async (t) => {
     })
 
     client.request({ path: '/', method: 'GET' }, (err, data) => {
-      p.ifError(err)
+      t.assert.ifError(err)
       const { statusCode, headers, body } = data
-      p.equal(statusCode, 200)
-      p.equal(headers['content-type'], 'text/plain')
+      t.assert.equal(statusCode, 200)
+      t.assert.equal(headers['content-type'], 'text/plain')
       const bufs = []
       body.on('data', (buf) => {
         bufs.push(buf)
       })
       body.on('end', () => {
-        p.equal('hello', Buffer.concat(bufs).toString('utf8'))
+        t.assert.equal('hello', Buffer.concat(bufs).toString('utf8'))
       })
     })
   })
-  await p.completed
 })

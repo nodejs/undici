@@ -3,14 +3,13 @@
 const { test, after } = require('node:test')
 const { EventEmitter, once } = require('node:events')
 const { createSecureServer } = require('node:http2')
-const { tspl } = require('@matteo.collina/tspl')
 
 const pem = require('@metcoder95/https-pem')
 
 const { Client } = require('..')
 
 test('invalid HTTP/2 session stream creation is requeued on a fresh session', async (t) => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5, { wait: true })
 
   const http2 = require('node:http2')
   const originalConnect = http2.connect
@@ -84,17 +83,15 @@ test('invalid HTTP/2 session stream creation is requeued on a fresh session', as
   })
   await once(response.body, 'end')
 
-  t.strictEqual(response.statusCode, 200)
-  t.strictEqual(Buffer.concat(chunks).toString(), 'ok')
-  t.strictEqual(streams, 1)
-  t.strictEqual(connectCalls, 2)
-  t.strictEqual(session.destroyed, true)
-
-  await t.completed
+  t.assert.strictEqual(response.statusCode, 200)
+  t.assert.strictEqual(Buffer.concat(chunks).toString(), 'ok')
+  t.assert.strictEqual(streams, 1)
+  t.assert.strictEqual(connectCalls, 2)
+  t.assert.strictEqual(session.destroyed, true)
 })
 
 test('truncated HTTP/2 server session resets the client session', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
   const serverSockets = []
@@ -140,7 +137,7 @@ test('truncated HTTP/2 server session resets the client session', async (t) => {
 
   first.body.resume()
   const [err] = await once(first.body, 'error')
-  t.ok(err.code === 'UND_ERR_SOCKET' || err.code === 'ECONNRESET')
+  t.assert.ok(err.code === 'UND_ERR_SOCKET' || err.code === 'ECONNRESET')
 
   const response = await client.request({ path: '/second', method: 'GET' })
   const chunks = []
@@ -149,9 +146,7 @@ test('truncated HTTP/2 server session resets the client session', async (t) => {
   })
   await once(response.body, 'end')
 
-  t.strictEqual(response.statusCode, 200)
-  t.strictEqual(Buffer.concat(chunks).toString(), 'ok')
-  t.strictEqual(streams, 2)
-
-  await t.completed
+  t.assert.strictEqual(response.statusCode, 200)
+  t.assert.strictEqual(Buffer.concat(chunks).toString(), 'ok')
+  t.assert.strictEqual(streams, 2)
 })

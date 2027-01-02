@@ -6,17 +6,16 @@ const { Client, errors } = require('../..')
 const { createServer } = require('node:http')
 const { createReadStream } = require('node:fs')
 const { Readable } = require('node:stream')
-const { tspl } = require('@matteo.collina/tspl')
 const { wrapWithAsyncIterable } = require('../utils/async-iterators')
 const { closeServerAsPromise } = require('../utils/node-http')
 
 test('Abort before sending request (no body)', async (t) => {
-  const p = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   let count = 0
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     if (count === 1) {
-      p.fail('The second request should never be executed')
+      t.assert.fail('The second request should never be executed')
     }
     count += 1
     res.end('hello')
@@ -30,19 +29,19 @@ test('Abort before sending request (no body)', async (t) => {
     t.after(client.destroy.bind(client))
 
     client.request({ path: '/', method: 'GET' }, (err, response) => {
-      p.ifError(err)
+      t.assert.ifError(err)
       const bufs = []
       response.body.on('data', (buf) => {
         bufs.push(buf)
       })
       response.body.on('end', () => {
-        p.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+        t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
       })
     })
 
     const body = new Readable({ read () { } })
     body.on('error', (err) => {
-      p.ok(err instanceof errors.RequestAbortedError)
+      t.assert.ok(err instanceof errors.RequestAbortedError)
     })
     client.request({
       path: '/',
@@ -50,17 +49,15 @@ test('Abort before sending request (no body)', async (t) => {
       signal: ee,
       body
     }, (err, response) => {
-      p.ok(err instanceof errors.RequestAbortedError)
+      t.assert.ok(err instanceof errors.RequestAbortedError)
     })
 
     ee.emit('abort')
   })
-
-  await p.completed
 })
 
 test('Abort before sending request (no body) async iterator', async (t) => {
-  const p = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   let count = 0
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -79,13 +76,13 @@ test('Abort before sending request (no body) async iterator', async (t) => {
     t.after(client.destroy.bind(client))
 
     client.request({ path: '/', method: 'GET' }, (err, response) => {
-      p.ifError(err)
+      t.assert.ifError(err)
       const bufs = []
       response.body.on('data', (buf) => {
         bufs.push(buf)
       })
       response.body.on('end', () => {
-        p.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+        t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
       })
     })
 
@@ -96,17 +93,15 @@ test('Abort before sending request (no body) async iterator', async (t) => {
       signal: ee,
       body
     }, (err, response) => {
-      p.ok(err instanceof errors.RequestAbortedError)
+      t.assert.ok(err instanceof errors.RequestAbortedError)
     })
 
     ee.emit('abort')
   })
-
-  await p.completed
 })
 
 test('Abort while waiting response (no body)', async (t) => {
-  const p = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const ee = new EventEmitter()
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -121,15 +116,13 @@ test('Abort while waiting response (no body)', async (t) => {
     t.after(client.destroy.bind(client))
 
     client.request({ path: '/', method: 'GET', signal: ee }, (err, response) => {
-      p.ok(err instanceof errors.RequestAbortedError)
+      t.assert.ok(err instanceof errors.RequestAbortedError)
     })
   })
-
-  await p.completed
 })
 
 test('Abort while waiting response (write headers started) (no body)', async (t) => {
-  const p = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const ee = new EventEmitter()
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -145,15 +138,13 @@ test('Abort while waiting response (write headers started) (no body)', async (t)
     t.after(client.destroy.bind(client))
 
     client.request({ path: '/', method: 'GET', signal: ee }, (err, response) => {
-      p.ok(err instanceof errors.RequestAbortedError)
+      t.assert.ok(err instanceof errors.RequestAbortedError)
     })
   })
-
-  await p.completed
 })
 
 test('Abort while waiting response (write headers and write body started) (no body)', async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const ee = new EventEmitter()
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -167,21 +158,20 @@ test('Abort while waiting response (write headers and write body started) (no bo
     t.after(client.destroy.bind(client))
 
     client.request({ path: '/', method: 'GET', signal: ee }, (err, response) => {
-      p.ifError(err)
+      t.assert.ifError(err)
       response.body.on('data', () => {
         ee.emit('abort')
       })
       response.body.on('error', err => {
-        p.ok(err instanceof errors.RequestAbortedError)
+        t.assert.ok(err instanceof errors.RequestAbortedError)
       })
     })
   })
-  await p.completed
 })
 
 function waitingWithBody (body, type) {
   test(`Abort while waiting response (with body ${type})`, async (t) => {
-    const p = tspl(t, { plan: 1 })
+    t.plan(1, { wait: true })
 
     const ee = new EventEmitter()
     const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -196,10 +186,9 @@ function waitingWithBody (body, type) {
       t.after(client.destroy.bind(client))
 
       client.request({ path: '/', method: 'POST', body, signal: ee }, (err, response) => {
-        p.ok(err instanceof errors.RequestAbortedError)
+        t.assert.ok(err instanceof errors.RequestAbortedError)
       })
     })
-    await p.completed
   })
 }
 
@@ -210,7 +199,7 @@ waitingWithBody(wrapWithAsyncIterable(createReadStream(__filename)), 'async-iter
 
 function writeHeadersStartedWithBody (body, type) {
   test(`Abort while waiting response (write headers started) (with body ${type})`, async (t) => {
-    const p = tspl(t, { plan: 1 })
+    t.plan(1, { wait: true })
 
     const ee = new EventEmitter()
     const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -226,10 +215,9 @@ function writeHeadersStartedWithBody (body, type) {
       t.after(client.destroy.bind(client))
 
       client.request({ path: '/', method: 'POST', body, signal: ee }, (err, response) => {
-        p.ok(err instanceof errors.RequestAbortedError)
+        t.assert.ok(err instanceof errors.RequestAbortedError)
       })
     })
-    await p.completed
   })
 }
 
@@ -240,7 +228,7 @@ writeHeadersStartedWithBody(wrapWithAsyncIterable(createReadStream(__filename)),
 
 function writeBodyStartedWithBody (body, type) {
   test(`Abort while waiting response (write headers and write body started) (with body ${type})`, async (t) => {
-    const p = tspl(t, { plan: 2 })
+    t.plan(2, { wait: true })
 
     const ee = new EventEmitter()
     const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -254,16 +242,15 @@ function writeBodyStartedWithBody (body, type) {
       t.after(client.destroy.bind(client))
 
       client.request({ path: '/', method: 'POST', body, signal: ee }, (err, response) => {
-        p.ifError(err)
+        t.assert.ifError(err)
         response.body.on('data', () => {
           ee.emit('abort')
         })
         response.body.on('error', err => {
-          p.ok(err instanceof errors.RequestAbortedError)
+          t.assert.ok(err instanceof errors.RequestAbortedError)
         })
       })
     })
-    await p.completed
   })
 }
 

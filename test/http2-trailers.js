@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { createSecureServer } = require('node:http2')
 const { once } = require('node:events')
@@ -10,7 +9,7 @@ const pem = require('@metcoder95/https-pem')
 const { Client } = require('..')
 
 test('Should handle http2 trailers', async t => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const server = createSecureServer(pem)
   let client = null
@@ -48,7 +47,7 @@ test('Should handle http2 trailers', async t => {
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -58,10 +57,8 @@ test('Should handle http2 trailers', async t => {
     body: 'hello'
   })
 
-  t.strictEqual(statusCode, 200)
-  t.strictEqual(headers['content-type'], 'text/plain; charset=utf-8')
-  t.strictEqual(await body.text(), 'hello h2!')
-  t.deepStrictEqual(trailers, { 'x-trailer': 'hello' })
-
-  await t.completed
+  t.assert.strictEqual(statusCode, 200)
+  t.assert.strictEqual(headers['content-type'], 'text/plain; charset=utf-8')
+  t.assert.strictEqual(await body.text(), 'hello h2!')
+  t.assert.deepStrictEqual(trailers, { 'x-trailer': 'hello' })
 })

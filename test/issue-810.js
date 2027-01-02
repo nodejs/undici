@@ -1,13 +1,12 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { once } = require('node:events')
 const { Client, errors } = require('..')
 const net = require('node:net')
 
 test('https://github.com/mcollina/undici/issues/810', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   let x = 0
   const server = net.createServer(socket => {
@@ -33,25 +32,24 @@ test('https://github.com/mcollina/undici/issues/810', async (t) => {
     path: '/',
     method: 'GET'
   }, (err, data) => {
-    t.ifError(err)
+    t.assert.ifError(err)
     data.body.resume().on('end', () => {
       // t.fail() FIX: Should fail.
-      t.ok(true, 'pass')
+      t.assert.ok(true, 'pass')
     }).on('error', err => (
-      t.ok(err instanceof errors.HTTPParserError)
+      t.assert.ok(err instanceof errors.HTTPParserError)
     ))
   })
   client.request({
     path: '/',
     method: 'GET'
   }, (err, data) => {
-    t.ok(err instanceof errors.HTTPParserError)
+    t.assert.ok(err instanceof errors.HTTPParserError)
   })
-  await t.completed
 })
 
 test('https://github.com/mcollina/undici/issues/810 no pipelining', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = net.createServer(socket => {
     socket.write('HTTP/1.1 200 OK\r\n')
@@ -69,17 +67,16 @@ test('https://github.com/mcollina/undici/issues/810 no pipelining', async (t) =>
     path: '/',
     method: 'GET'
   }, (err, data) => {
-    t.ifError(err)
+    t.assert.ifError(err)
     data.body.resume().on('end', () => {
       // t.fail() FIX: Should fail.
-      t.ok(true, 'pass')
+      t.assert.ok(true, 'pass')
     })
   })
-  await t.completed
 })
 
 test('https://github.com/mcollina/undici/issues/810 pipelining', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = net.createServer(socket => {
     socket.write('HTTP/1.1 200 OK\r\n')
@@ -99,17 +96,16 @@ test('https://github.com/mcollina/undici/issues/810 pipelining', async (t) => {
     path: '/',
     method: 'GET'
   }, (err, data) => {
-    t.ifError(err)
+    t.assert.ifError(err)
     data.body.resume().on('end', () => {
       // t.fail() FIX: Should fail.
-      t.ok(true, 'pass')
+      t.assert.ok(true, 'pass')
     })
   })
-  await t.completed
 })
 
 test('https://github.com/mcollina/undici/issues/810 pipelining 2', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = net.createServer(socket => {
     socket.write('HTTP/1.1 200 OK\r\n')
@@ -129,10 +125,10 @@ test('https://github.com/mcollina/undici/issues/810 pipelining 2', async (t) => 
     path: '/',
     method: 'GET'
   }, (err, data) => {
-    t.ifError(err)
+    t.assert.ifError(err)
     data.body.resume().on('end', () => {
       // t.fail() FIX: Should fail.
-      t.ok(true, 'pass')
+      t.assert.ok(true, 'pass')
     })
   })
 
@@ -140,7 +136,6 @@ test('https://github.com/mcollina/undici/issues/810 pipelining 2', async (t) => 
     path: '/',
     method: 'GET'
   }, (err, data) => {
-    t.ok(err instanceof errors.HTTPParserError)
+    t.assert.ok(err instanceof errors.HTTPParserError)
   })
-  await t.completed
 })

@@ -7,54 +7,47 @@ const { test } = require('node:test')
 const { Worker } = require('node:worker_threads')
 const diagnosticsChannel = require('node:diagnostics_channel')
 
-const { tspl } = require('@matteo.collina/tspl')
 const pem = require('@metcoder95/https-pem')
 
 const { H2CClient, Client, Agent, Pool, request } = require('..')
 
 test('Should throw if no h2c origin', async t => {
-  const planner = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
-  planner.throws(() => new H2CClient('https://localhost/'))
-
-  await planner.completed
+  t.assert.throws(() => new H2CClient('https://localhost/'))
 })
 
 test('Should throw if pipelining greater than concurrent streams', async t => {
-  const planner = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
-  planner.throws(() => new H2CClient('http://localhost/', { pipelining: 10, maxConcurrentStreams: 5 }))
-
-  await planner.completed
+  t.assert.throws(() => new H2CClient('http://localhost/', { pipelining: 10, maxConcurrentStreams: 5 }))
 })
 
 test('Should throw if bad maxConcurrentStreams has been passed', async t => {
-  const planner = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
-  planner.throws(() => new H2CClient('http://localhost/', { maxConcurrentStreams: {} }), {
+  t.assert.throws(() => new H2CClient('http://localhost/', { maxConcurrentStreams: {} }), {
     message: 'maxConcurrentStreams must be a positive integer, greater than 0'
   })
 
-  planner.throws(() => new H2CClient('http://localhost/', { maxConcurrentStreams: 0 }), {
+  t.assert.throws(() => new H2CClient('http://localhost/', { maxConcurrentStreams: 0 }), {
     message: 'maxConcurrentStreams must be a positive integer, greater than 0'
   })
 
-  planner.throws(() => new H2CClient('http://localhost/', { maxConcurrentStreams: 1.5 }), {
+  t.assert.throws(() => new H2CClient('http://localhost/', { maxConcurrentStreams: 1.5 }), {
     message: 'maxConcurrentStreams must be a positive integer, greater than 0'
   })
-
-  await planner.completed
 })
 
 test('Should support h2c connection', async t => {
-  const planner = tspl(t, { plan: 6 })
+  t.plan(6)
   let authority = ''
 
   const server = createServer((req, res) => {
-    planner.equal(req.headers[':authority'], authority)
-    planner.equal(req.headers[':method'], 'GET')
-    planner.equal(req.headers[':path'], '/')
-    planner.equal(req.headers[':scheme'], 'http')
+    t.assert.equal(req.headers[':authority'], authority)
+    t.assert.equal(req.headers[':method'], 'GET')
+    t.assert.equal(req.headers[':path'], '/')
+    t.assert.equal(req.headers[':scheme'], 'http')
     res.writeHead(200)
     res.end('Hello, world!')
   })
@@ -69,12 +62,12 @@ test('Should support h2c connection', async t => {
 
   const response = await client
     .request({ path: '/', method: 'GET' })
-  planner.equal(response.statusCode, 200)
-  planner.equal(await response.body.text(), 'Hello, world!')
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'Hello, world!')
 })
 
 test('Should support h2c connection with body', async t => {
-  const planner = tspl(t, { plan: 3 })
+  t.plan(3)
   const bodyChunks = []
 
   const server = createServer((req, res) => {
@@ -99,13 +92,13 @@ test('Should support h2c connection with body', async t => {
     method: 'POST',
     body: 'Hello, world!'
   })
-  planner.equal(response.statusCode, 200)
-  planner.equal(await response.body.text(), 'Hello, world!')
-  planner.equal(Buffer.concat(bodyChunks).toString(), 'Hello, world!')
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'Hello, world!')
+  t.assert.equal(Buffer.concat(bodyChunks).toString(), 'Hello, world!')
 })
 
 test('Should queue h2c requests above the remote max concurrent streams setting', async t => {
-  const planner = tspl(t, { plan: 3 })
+  t.plan(3)
   let activeStreams = 0
   let maxActiveStreams = 0
   const paths = []
@@ -146,22 +139,22 @@ test('Should queue h2c requests above the remote max concurrent streams setting'
     }
   }))
 
-  planner.strictEqual(maxActiveStreams, 1)
+  t.assert.strictEqual(maxActiveStreams, 1)
   // All five requests reach the server and never exceed its advertised limit.
   // The client now dispatches optimistically before the server's SETTINGS
   // frame confirms maxConcurrentStreams (see #6202), so the extras are refused
   // with REFUSED_STREAM and retried; HTTP/2 multiplexes on independent streams
   // and gives no cross-stream ordering guarantee, so assert on the set of paths
   // rather than their server-side arrival order.
-  planner.deepStrictEqual([...paths].sort(), ['/0', '/1', '/2', '/3', '/4'])
-  planner.deepStrictEqual(responses, Array.from({ length: 5 }, () => ({
+  t.assert.deepStrictEqual([...paths].sort(), ['/0', '/1', '/2', '/3', '/4'])
+  t.assert.deepStrictEqual(responses, Array.from({ length: 5 }, () => ({
     statusCode: 200,
     body: 'Hello, world!'
   })))
 })
 
 test('Should not dispatch a non-replayable body before SETTINGS while a request is running', async t => {
-  const planner = tspl(t, { plan: 3 })
+  t.plan(3)
   let maxActiveStreams = 0
   let activeStreams = 0
 
@@ -195,9 +188,9 @@ test('Should not dispatch a non-replayable body before SETTINGS while a request 
     client.request({ path: '/post', method: 'POST', body: Readable.from(['upload']) }).then(({ body }) => body.text())
   ])
 
-  planner.strictEqual(get, '/get')
-  planner.strictEqual(post, '/post')
-  planner.strictEqual(maxActiveStreams, 1)
+  t.assert.strictEqual(get, '/get')
+  t.assert.strictEqual(post, '/post')
+  t.assert.strictEqual(maxActiveStreams, 1)
 })
 
 test('Should dispatch requests together on a new connection before SETTINGS arrive', async t => {
@@ -210,7 +203,7 @@ test('Should dispatch requests together on a new connection before SETTINGS arri
   // for BUSY_MS once the first request's headers go out. Without the fix the
   // second request waits for that busy spell to end before SETTINGS can be
   // processed; with it, both requests are sent in the same tick.
-  const planner = tspl(t, { plan: 2 })
+  t.plan(2)
   const BUSY_MS = 50
 
   const SERVER = `
@@ -254,13 +247,13 @@ test('Should dispatch requests together on a new connection before SETTINGS arri
   }))
   await new Promise((resolve) => setTimeout(resolve, 20))
 
-  planner.strictEqual(arrivals.length, 2)
+  t.assert.strictEqual(arrivals.length, 2)
   const gap = Math.abs(arrivals[1].at - arrivals[0].at)
-  planner.ok(gap < BUSY_MS / 2, `second request arrived ${gap.toFixed(1)} ms after the first`)
+  t.assert.ok(gap < BUSY_MS / 2, `second request arrived ${gap.toFixed(1)} ms after the first`)
 })
 
 test('Should reject request if not h2c supported', async t => {
-  const planner = tspl(t, { plan: 1 })
+  t.plan(1)
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }), (req, res) => {
     res.writeHead(200)
@@ -274,7 +267,7 @@ test('Should reject request if not h2c supported', async t => {
   t.after(() => client.destroy())
   t.after(() => server.close())
 
-  await planner.rejects(
+  await t.assert.rejects(
     client.request({ path: '/', method: 'GET' }),
     {
       name: 'SocketError',
@@ -297,7 +290,7 @@ test('Should reject request if not h2c supported', async t => {
 })
 
 test('Connect to h2c server over a unix domain socket', { skip: process.platform === 'win32' }, async t => {
-  const planner = tspl(t, { plan: 6 })
+  t.plan(6)
   const { mkdtemp, rm } = require('node:fs/promises')
   const { join } = require('node:path')
   const { tmpdir } = require('node:os')
@@ -311,10 +304,10 @@ test('Connect to h2c server over a unix domain socket', { skip: process.platform
   const authority = 'localhost'
 
   const server = createServer((req, res) => {
-    planner.equal(req.headers[':authority'], authority)
-    planner.equal(req.headers[':method'], 'GET')
-    planner.equal(req.headers[':path'], '/')
-    planner.equal(req.headers[':scheme'], 'http')
+    t.assert.equal(req.headers[':authority'], authority)
+    t.assert.equal(req.headers[':method'], 'GET')
+    t.assert.equal(req.headers[':path'], '/')
+    t.assert.equal(req.headers[':scheme'], 'http')
     res.writeHead(200)
     res.end('Hello, world!')
   })
@@ -326,8 +319,8 @@ test('Connect to h2c server over a unix domain socket', { skip: process.platform
   })
 
   const response = await client.request({ path: '/', method: 'GET' })
-  planner.equal(response.statusCode, 200)
-  planner.equal(await response.body.text(), 'Hello, world!')
+  t.assert.equal(response.statusCode, 200)
+  t.assert.equal(await response.body.text(), 'Hello, world!')
 
   t.after(async () => {
     await rm(tmpDir, { recursive: true })
@@ -337,15 +330,15 @@ test('Connect to h2c server over a unix domain socket', { skip: process.platform
 })
 
 test('Should pass custom connect function to Client', async t => {
-  const planner = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const connectError = new Error('custom connect error')
   const socketPath = '/var/run/test.sock'
   const client = new H2CClient('http://localhost', {
     socketPath,
     connect (opts, cb) {
-      planner.strictEqual(opts.socketPath, socketPath)
-      planner.strictEqual(opts.allowH2, true)
+      t.assert.strictEqual(opts.socketPath, socketPath)
+      t.assert.strictEqual(opts.allowH2, true)
       cb(connectError, null)
     }
   })
@@ -356,16 +349,14 @@ test('Should pass custom connect function to Client', async t => {
     path: '/',
     method: 'GET'
   }, (err) => {
-    planner.strictEqual(err, connectError)
+    t.assert.strictEqual(err, connectError)
   })
-
-  await planner.completed
 })
 
 test('Should throw if bad useH2c has been passed', async t => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
-  t.throws(() => {
+  t.assert.throws(() => {
     // eslint-disable-next-line
     new Client('https://localhost:1000', {
       useH2c: 'true'
@@ -373,12 +364,10 @@ test('Should throw if bad useH2c has been passed', async t => {
   }, {
     message: 'useH2c must be a valid boolean value'
   })
-
-  await t.completed
 })
 
 test('Pool with useH2c and connections > 1 should not raise HTTPParserError', async t => {
-  const planner = tspl(t, { plan: 6 })
+  t.plan(6, { wait: true })
 
   const server = createServer((req, res) => {
     res.writeHead(200)
@@ -400,15 +389,13 @@ test('Pool with useH2c and connections > 1 should not raise HTTPParserError', as
   ])
 
   for (const response of responses) {
-    planner.equal(response.statusCode, 200)
-    planner.equal(await response.body.text(), 'Hello, world!')
+    t.assert.equal(response.statusCode, 200)
+    t.assert.equal(await response.body.text(), 'Hello, world!')
   }
-
-  await planner.completed
 })
 
 test('Agent with useH2c and connections > 1 should not raise HTTPParserError', async t => {
-  const planner = tspl(t, { plan: 6 })
+  t.plan(6, { wait: true })
 
   const server = createServer((req, res) => {
     res.writeHead(200)
@@ -430,9 +417,7 @@ test('Agent with useH2c and connections > 1 should not raise HTTPParserError', a
   ])
 
   for (const response of responses) {
-    planner.equal(response.statusCode, 200)
-    planner.equal(await response.body.text(), 'Hello, world!')
+    t.assert.equal(response.statusCode, 200)
+    t.assert.equal(await response.body.text(), 'Hello, world!')
   }
-
-  await planner.completed
 })

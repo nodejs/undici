@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { createServer } = require('node:http')
 const { promisify } = require('node:util')
@@ -11,47 +10,47 @@ const {
 } = require('..')
 
 test('throws when connection is infinite', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
 
   try {
     new RoundRobinPool(null, { connections: 0 / 0 }) // eslint-disable-line
   } catch (e) {
-    t.ok(e instanceof errors.InvalidArgumentError)
-    t.strictEqual(e.message, 'invalid connections')
+    t.assert.ok(e instanceof errors.InvalidArgumentError)
+    t.assert.strictEqual(e.message, 'invalid connections')
   }
 })
 
 test('throws when connections is negative', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
 
   try {
     new RoundRobinPool(null, { connections: -1 }) // eslint-disable-line
   } catch (e) {
-    t.ok(e instanceof errors.InvalidArgumentError)
-    t.strictEqual(e.message, 'invalid connections')
+    t.assert.ok(e instanceof errors.InvalidArgumentError)
+    t.assert.strictEqual(e.message, 'invalid connections')
   }
 })
 
 test('throws when factory is not a function', (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2)
 
   try {
     new RoundRobinPool('http://localhost', { factory: '' }) // eslint-disable-line
   } catch (err) {
-    p.ok(err instanceof errors.InvalidArgumentError)
-    p.strictEqual(err.message, 'factory must be a function.')
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.strictEqual(err.message, 'factory must be a function.')
   }
 })
 
 test('passes socketPath to custom connect function', async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const connectError = new Error('custom connect error')
   const socketPath = '/var/run/test.sock'
   const pool = new RoundRobinPool('http://localhost', {
     socketPath,
     connect (opts, cb) {
-      p.strictEqual(opts.socketPath, socketPath)
+      t.assert.strictEqual(opts.socketPath, socketPath)
       cb(connectError, null)
     }
   })
@@ -61,18 +60,16 @@ test('passes socketPath to custom connect function', async (t) => {
     path: '/',
     method: 'GET'
   }, (err) => {
-    p.strictEqual(err, connectError)
+    t.assert.strictEqual(err, connectError)
   })
-
-  await p.completed
 })
 
 test('basic get', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const server = createServer((req, res) => {
-    t.strictEqual('/', req.url)
-    t.strictEqual('GET', req.method)
+    t.assert.strictEqual('/', req.url)
+    t.assert.strictEqual('GET', req.method)
     res.setHeader('content-type', 'text/plain')
     res.end('hello')
   })
@@ -88,16 +85,14 @@ test('basic get', async (t) => {
   after(() => pool.close())
 
   const { statusCode, body } = await pool.request({ path: '/', method: 'GET' })
-  t.strictEqual(statusCode, 200)
+  t.assert.strictEqual(statusCode, 200)
 
   const text = await body.text()
-  t.strictEqual(text, 'hello')
-
-  await t.completed
+  t.assert.strictEqual(text, 'hello')
 })
 
 test('replaces stale client when connections limit is reached', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
 
   const server = createServer((req, res) => {
     res.end('ok')
@@ -121,7 +116,7 @@ test('replaces stale client when connections limit is reached', async (t) => {
     return statusCode
   }
 
-  t.strictEqual(await request(), 200)
+  t.assert.strictEqual(await request(), 200)
   await new Promise(resolve => setTimeout(resolve, 20))
 
   const statusCode = await Promise.race([
@@ -130,13 +125,13 @@ test('replaces stale client when connections limit is reached', async (t) => {
       setTimeout(() => reject(new Error('second request hung')), 1000)
     })
   ])
-  t.strictEqual(statusCode, 200)
+  t.assert.strictEqual(statusCode, 200)
 })
 
 test('connect/disconnect event(s)', async (t) => {
   const clients = 2
 
-  const p = tspl(t, { plan: clients * 5 })
+  t.plan(clients * 5, { wait: true })
 
   const server = createServer((req, res) => {
     res.writeHead(200, {
@@ -155,12 +150,12 @@ test('connect/disconnect event(s)', async (t) => {
     t.after(() => pool.close())
 
     pool.on('connect', (origin, [pool, client]) => {
-      p.ok(client instanceof Client)
+      t.assert.ok(client instanceof Client)
     })
     pool.on('disconnect', (origin, [pool, client], error) => {
-      p.ok(client instanceof Client)
-      p.ok(error instanceof errors.InformationalError)
-      p.strictEqual(error.code, 'UND_ERR_INFO')
+      t.assert.ok(client instanceof Client)
+      t.assert.ok(error instanceof errors.InformationalError)
+      t.assert.strictEqual(error.code, 'UND_ERR_INFO')
     })
 
     for (let i = 0; i < clients; i++) {
@@ -168,21 +163,19 @@ test('connect/disconnect event(s)', async (t) => {
         path: '/',
         method: 'GET'
       }, (err, { body }) => {
-        p.ifError(err)
+        t.assert.ifError(err)
         body.resume()
       })
     }
   })
-
-  await p.completed
 })
 
 test('busy', async (t) => {
-  const p = tspl(t, { plan: 8 * 6 + 2 + 1 })
+  t.plan(8 * 6 + 2 + 1, { wait: true })
 
   const server = createServer((req, res) => {
-    p.strictEqual('/', req.url)
-    p.strictEqual('GET', req.method)
+    t.assert.strictEqual('/', req.url)
+    t.assert.strictEqual('GET', req.method)
     res.setHeader('content-type', 'text/plain')
     res.end('hello')
   })
@@ -194,34 +187,32 @@ test('busy', async (t) => {
       pipelining: 2
     })
     client.on('drain', () => {
-      p.ok(1)
+      t.assert.ok(1)
     })
     client.on('connect', () => {
-      p.ok(1)
+      t.assert.ok(1)
     })
     t.after(client.destroy.bind(client))
 
     for (let n = 1; n <= 8; ++n) {
       client.request({ path: '/', method: 'GET' }, (err, { statusCode, headers, body }) => {
-        p.ifError(err)
-        p.strictEqual(statusCode, 200)
-        p.strictEqual(headers['content-type'], 'text/plain')
+        t.assert.ifError(err)
+        t.assert.strictEqual(statusCode, 200)
+        t.assert.strictEqual(headers['content-type'], 'text/plain')
         const bufs = []
         body.on('data', (buf) => {
           bufs.push(buf)
         })
         body.on('end', () => {
-          p.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+          t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
         })
       })
     }
   })
-
-  await p.completed
 })
 
 test('factory option with basic get request', async (t) => {
-  const p = tspl(t, { plan: 8 })
+  t.plan(8)
 
   let factoryCalled = 0
   const opts = {
@@ -245,21 +236,21 @@ test('factory option with basic get request', async (t) => {
   t.after(client.destroy.bind(client))
 
   const { statusCode, headers, body } = await client.request({ path: '/', method: 'GET' })
-  p.strictEqual(statusCode, 200)
-  p.strictEqual(headers['content-type'], 'text/plain')
-  p.strictEqual('hello', await body.text())
+  t.assert.strictEqual(statusCode, 200)
+  t.assert.strictEqual(headers['content-type'], 'text/plain')
+  t.assert.strictEqual('hello', await body.text())
 
-  p.ok(factoryCalled >= 1) // May create one or more clients
+  t.assert.ok(factoryCalled >= 1) // May create one or more clients
 
-  p.strictEqual(client.destroyed, false)
-  p.strictEqual(client.closed, false)
+  t.assert.strictEqual(client.destroyed, false)
+  t.assert.strictEqual(client.closed, false)
   await client.close()
-  p.strictEqual(client.destroyed, true)
-  p.strictEqual(client.closed, true)
+  t.assert.strictEqual(client.destroyed, true)
+  t.assert.strictEqual(client.closed, true)
 })
 
 test('round-robin distribution with multiple requests', async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   let totalRequests = 0
   const clientRequests = new Map() // Track requests per client connection
@@ -294,7 +285,7 @@ test('round-robin distribution with multiple requests', async (t) => {
   }
   await Promise.all(requests)
 
-  p.strictEqual(totalRequests, 30)
+  t.assert.strictEqual(totalRequests, 30)
 
   // Check that multiple connections were used (not all requests on one connection)
   // With round-robin, we should have close to equal distribution
@@ -305,13 +296,11 @@ test('round-robin distribution with multiple requests', async (t) => {
 
   // With round-robin and concurrent requests forcing multiple connections:
   // should see relatively even distribution (ratio < 2.5)
-  p.ok(ratio < 2.5, `Distribution ratio ${ratio.toFixed(2)}x should be < 2.5 (counts: ${requestCounts.join(', ')})`)
-
-  await p.completed
+  t.assert.ok(ratio < 2.5, `Distribution ratio ${ratio.toFixed(2)}x should be < 2.5 (counts: ${requestCounts.join(', ')})`)
 })
 
 test('round-robin wraps around correctly', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   let requestCount = 0
   const server = createServer((req, res) => {
@@ -335,14 +324,12 @@ test('round-robin wraps around correctly', async (t) => {
     await body.text()
   }
 
-  t.strictEqual(requestCount, 5)
-  t.ok(pool.stats.connected <= 2)
-
-  await t.completed
+  t.assert.strictEqual(requestCount, 5)
+  t.assert.ok(pool.stats.connected <= 2)
 })
 
 test('close/destroy behavior', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const server = createServer((req, res) => {
     res.end('ok')
@@ -353,19 +340,17 @@ test('close/destroy behavior', async (t) => {
 
   const pool = new RoundRobinPool(`http://localhost:${server.address().port}`)
 
-  t.strictEqual(pool.destroyed, false)
-  t.strictEqual(pool.closed, false)
+  t.assert.strictEqual(pool.destroyed, false)
+  t.assert.strictEqual(pool.closed, false)
 
   await pool.close()
 
-  t.strictEqual(pool.destroyed, true)
-  t.strictEqual(pool.closed, true)
-
-  await t.completed
+  t.assert.strictEqual(pool.destroyed, true)
+  t.assert.strictEqual(pool.closed, true)
 })
 
 test('verifies round-robin kGetDispatcher cycling algorithm', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const server = createServer((req, res) => {
     res.end('ok')
@@ -409,13 +394,11 @@ test('verifies round-robin kGetDispatcher cycling algorithm', async (t) => {
   await Promise.all(responses.map(({ body }) => body.text()))
 
   // Verify core round-robin behavior
-  t.strictEqual(clientIdCounter, 3, 'Should create exactly 3 clients')
-  t.deepStrictEqual(clientOrder.slice(0, 3), [0, 1, 2], 'First 3 dispatches create clients 0,1,2 in order')
-  t.ok(clientOrder.every(id => id < 3), 'All dispatches use one of the 3 clients')
+  t.assert.strictEqual(clientIdCounter, 3, 'Should create exactly 3 clients')
+  t.assert.deepStrictEqual(clientOrder.slice(0, 3), [0, 1, 2], 'First 3 dispatches create clients 0,1,2 in order')
+  t.assert.ok(clientOrder.every(id => id < 3), 'All dispatches use one of the 3 clients')
 
   // Verify all clients were used (proves cycling)
   const uniqueClients = new Set(clientOrder)
-  t.strictEqual(uniqueClients.size, 3, 'All 3 clients used (cycling verified)')
-
-  await t.completed
+  t.assert.strictEqual(uniqueClients.size, 3, 'All 3 clients used (cycling verified)')
 })

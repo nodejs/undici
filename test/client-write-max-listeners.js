@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { once } = require('node:events')
 const { Client } = require('..')
@@ -8,7 +7,7 @@ const { createServer } = require('node:http')
 const { Readable } = require('node:stream')
 
 test('socket close listener does not leak', async (t) => {
-  t = tspl(t, { plan: 32 })
+  t.plan(32, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true })
 
@@ -28,13 +27,13 @@ test('socket close listener does not leak', async (t) => {
   }
 
   const onRequest = (err, data) => {
-    t.ifError(err)
-    data.body.on('end', () => t.ok(true, 'pass')).resume()
+    t.assert.ifError(err)
+    data.body.on('end', () => t.assert.ok(true, 'pass')).resume()
   }
 
   function onWarning (warning) {
     if (warning.name === 'MaxListenersExceededWarning') {
-      t.fail()
+      t.assert.fail()
     }
   }
   process.on('warning', onWarning)
@@ -50,13 +49,11 @@ test('socket close listener does not leak', async (t) => {
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
   for (let n = 0; n < 16; ++n) {
     client.request({ path: '/', method: 'GET', body: makeBody() }, onRequest)
   }
-
-  await t.completed
 })

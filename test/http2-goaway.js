@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { constants, createSecureServer } = require('node:http2')
 const { once, EventEmitter } = require('node:events')
@@ -77,7 +76,7 @@ for (const method of ['GET', 'POST']) {
 }
 
 test('#3046 - GOAWAY Frame', async t => {
-  t = tspl(t, { plan: 8 })
+  t.plan(8, { wait: true })
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
 
@@ -112,14 +111,14 @@ test('#3046 - GOAWAY Frame', async t => {
   after(() => client.close())
 
   client.on('connectionError', () => {
-    t.fail('unexpected connectionError')
+    t.assert.fail('unexpected connectionError')
   })
 
   client.on('disconnect', (url, disconnectClient, err) => {
-    t.ok(url instanceof URL)
-    t.deepStrictEqual(disconnectClient, [client])
-    t.strictEqual(err.message, 'HTTP/2: "GOAWAY" frame received with code 0')
-    t.strictEqual(err.code, 'UND_ERR_INFO')
+    t.assert.ok(url instanceof URL)
+    t.assert.deepStrictEqual(disconnectClient, [client])
+    t.assert.strictEqual(err.message, 'HTTP/2: "GOAWAY" frame received with code 0')
+    t.assert.strictEqual(err.code, 'UND_ERR_INFO')
   })
 
   const response = await client.request({
@@ -130,16 +129,14 @@ test('#3046 - GOAWAY Frame', async t => {
     }
   })
 
-  t.strictEqual(response.headers['content-type'], 'text/plain; charset=utf-8')
-  t.strictEqual(response.headers['x-custom-h2'], 'hello')
-  t.strictEqual(response.statusCode, 200)
-  t.strictEqual(await response.body.text(), 'Hello World')
-
-  await t.completed
+  t.assert.strictEqual(response.headers['content-type'], 'text/plain; charset=utf-8')
+  t.assert.strictEqual(response.headers['x-custom-h2'], 'hello')
+  t.assert.strictEqual(response.statusCode, 200)
+  t.assert.strictEqual(await response.body.text(), 'Hello World')
 })
 
 test('#3753 - Handle GOAWAY Gracefully', async (t) => {
-  t = tspl(t, { plan: 30 })
+  t.plan(30, { wait: true })
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
   let counter = 0
@@ -191,29 +188,27 @@ test('#3753 - Handle GOAWAY Gracefully', async (t) => {
       }
     }, (err, response) => {
       if (err) {
-        t.strictEqual(err.message, 'HTTP/2: "GOAWAY" frame received with code 0')
-        t.strictEqual(err.code, 'UND_ERR_INFO')
+        t.assert.strictEqual(err.message, 'HTTP/2: "GOAWAY" frame received with code 0')
+        t.assert.strictEqual(err.code, 'UND_ERR_INFO')
       } else {
-        t.strictEqual(response.statusCode, 200)
+        t.assert.strictEqual(response.statusCode, 200)
         ;(async function () {
           let body
           try {
             body = await response.body.text()
           } catch (err) {
-            t.fail(err)
+            t.assert.fail(err)
             return
           }
-          t.strictEqual(body, 'hello world')
+          t.assert.strictEqual(body, 'hello world')
         })()
       }
     })
   }
-
-  await t.completed
 })
 
 test('#5468 - requeue multiplexed requests after mid-burst GOAWAY', async (t) => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
   let firstStream = false
@@ -263,12 +258,10 @@ test('#5468 - requeue multiplexed requests after mid-burst GOAWAY', async (t) =>
     }
   }))
 
-  t.strictEqual(codes.UND_ERR_INFO, undefined)
-  t.ok((codes.ERR_HTTP2_SESSION_ERROR || 0) <= 2)
-  t.ok(ok >= requests - 2)
-  t.ok(streams >= requests - 1)
-
-  await t.completed
+  t.assert.strictEqual(codes.UND_ERR_INFO, undefined)
+  t.assert.ok((codes.ERR_HTTP2_SESSION_ERROR || 0) <= 2)
+  t.assert.ok(ok >= requests - 2)
+  t.assert.ok(streams >= requests - 1)
 })
 
 test('Agent keeps a Pool with requests requeued after GOAWAY', async (t) => {
@@ -358,7 +351,7 @@ test('Agent keeps a Pool with requests requeued after GOAWAY', async (t) => {
 })
 
 test('#5089 - Handle GOAWAY Gracefully', async (t) => {
-  t = tspl(t, { plan: 7 })
+  t.plan(7, { wait: true })
 
   const server = createSecureServer({
     ...await pem.generate({
@@ -414,14 +407,14 @@ test('#5089 - Handle GOAWAY Gracefully', async (t) => {
   after(() => client.close())
 
   client.on('connectionError', () => {
-    t.fail('unexpected connectionError')
+    t.assert.fail('unexpected connectionError')
   })
 
   client.once('disconnect', (url, disconnectClient, err) => {
-    t.ok(url instanceof URL)
-    t.deepStrictEqual(disconnectClient, [client])
-    t.strictEqual(err.message, 'HTTP/2: "GOAWAY" frame received with code 0')
-    t.strictEqual(err.code, 'UND_ERR_INFO')
+    t.assert.ok(url instanceof URL)
+    t.assert.deepStrictEqual(disconnectClient, [client])
+    t.assert.strictEqual(err.message, 'HTTP/2: "GOAWAY" frame received with code 0')
+    t.assert.strictEqual(err.code, 'UND_ERR_INFO')
   })
 
   const results = await Promise.all(Array.from({ length: 6 }, () => client.request({
@@ -437,15 +430,13 @@ test('#5089 - Handle GOAWAY Gracefully', async (t) => {
     }
   })))
 
-  t.deepStrictEqual([...sessionCounts.values()], [2, 4])
-  t.deepStrictEqual(results.map((result) => result.statusCode), Array(6).fill(200))
-  t.deepStrictEqual(results.map((result) => result.body), Array(6).fill('hello world'))
-
-  await t.completed
+  t.assert.deepStrictEqual([...sessionCounts.values()], [2, 4])
+  t.assert.deepStrictEqual(results.map((result) => result.statusCode), Array(6).fill(200))
+  t.assert.deepStrictEqual(results.map((result) => result.body), Array(6).fill('hello world'))
 })
 
 test('#5453 - request onto a GOAWAY-rejected session is requeued on a fresh session', async (t) => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5, { wait: true })
 
   const http2 = require('node:http2')
   const originalConnect = http2.connect
@@ -504,17 +495,15 @@ test('#5453 - request onto a GOAWAY-rejected session is requeued on a fresh sess
   response.body.on('data', chunk => chunks.push(chunk))
   await once(response.body, 'end')
 
-  t.strictEqual(response.statusCode, 200)
-  t.strictEqual(Buffer.concat(chunks).toString(), 'ok')
-  t.strictEqual(streams, 1)
-  t.strictEqual(connectCalls, 2)
-  t.strictEqual(session.destroyed, true)
-
-  await t.completed
+  t.assert.strictEqual(response.statusCode, 200)
+  t.assert.strictEqual(Buffer.concat(chunks).toString(), 'ok')
+  t.assert.strictEqual(streams, 1)
+  t.assert.strictEqual(connectCalls, 2)
+  t.assert.strictEqual(session.destroyed, true)
 })
 
 test('a request whose response already started fails instead of being replayed after GOAWAY', { timeout: 10000 }, async (t) => {
-  const p = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
   let secondStream = null
@@ -546,7 +535,7 @@ test('a request whose response already started fails instead of being replayed a
 
   // Stream 1 completes, so the GOAWAY below can name a lower stream id.
   const first = await client.request({ path: '/first', method: 'GET' })
-  p.strictEqual(await first.body.text(), 'ok')
+  t.assert.strictEqual(await first.body.text(), 'ok')
 
   // Stream 3 has received its response headers when this resolves.
   const second = await client.request({ path: '/second', method: 'GET' })
@@ -556,12 +545,10 @@ test('a request whose response already started fails instead of being replayed a
   // GOAWAY error rather than replay a response it has already started.
   secondStream.session.goaway(constants.NGHTTP2_NO_ERROR, 1)
 
-  await p.rejects(second.body.text(), { code: 'UND_ERR_INFO' })
-  p.strictEqual(secondRequests, 1)
+  await t.assert.rejects(second.body.text(), { code: 'UND_ERR_INFO' })
+  t.assert.strictEqual(secondRequests, 1)
 
   // After the GOAWAY, a new request still succeeds on a fresh connection.
   const third = await client.request({ path: '/third', method: 'GET' })
-  p.strictEqual(await third.body.text(), 'ok')
-
-  await p.completed
+  t.assert.strictEqual(await third.body.text(), 'ok')
 })

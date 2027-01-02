@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test } = require('node:test')
 const { createSecureServer } = require('node:http2')
 const { once } = require('node:events')
@@ -24,7 +23,7 @@ function teardown (t, server, getClient) {
 }
 
 test('Should support H2 connection', async t => {
-  const assert = tspl(t, { plan: 9 })
+  t.plan(9, { wait: true })
 
   const body = []
   const server = createSecureServer(pem)
@@ -32,11 +31,11 @@ test('Should support H2 connection', async t => {
   let client = null
 
   server.on('stream', (stream, headers, _flags, rawHeaders) => {
-    assert.strictEqual(headers['x-my-header'], 'foo')
-    assert.strictEqual(headers[':method'], 'GET')
-    assert.strictEqual(headers[':scheme'], 'https')
-    assert.strictEqual(headers[':path'], '/')
-    assert.strictEqual(headers[':authority'], authority)
+    t.assert.strictEqual(headers['x-my-header'], 'foo')
+    t.assert.strictEqual(headers[':method'], 'GET')
+    t.assert.strictEqual(headers[':scheme'], 'https')
+    t.assert.strictEqual(headers[':path'], '/')
+    t.assert.strictEqual(headers[':authority'], authority)
     stream.respond({
       'content-type': 'text/plain; charset=utf-8',
       'x-custom-h2': 'hello',
@@ -57,7 +56,7 @@ test('Should support H2 connection', async t => {
     allowH2: true
   })
 
-  guardAgainstUnexpectedDisconnect(assert, client)
+  guardAgainstUnexpectedDisconnect(t.assert, client)
 
   const response = await client.request({
     path: '/',
@@ -73,28 +72,26 @@ test('Should support H2 connection', async t => {
 
   await once(response.body, 'end')
 
-  assert.strictEqual(response.statusCode, 200)
-  assert.strictEqual(response.headers['content-type'], 'text/plain; charset=utf-8')
-  assert.strictEqual(response.headers['x-custom-h2'], 'hello')
-  assert.strictEqual(Buffer.concat(body).toString('utf8'), 'hello h2!')
-
-  await assert.completed
+  t.assert.strictEqual(response.statusCode, 200)
+  t.assert.strictEqual(response.headers['content-type'], 'text/plain; charset=utf-8')
+  t.assert.strictEqual(response.headers['x-custom-h2'], 'hello')
+  t.assert.strictEqual(Buffer.concat(body).toString('utf8'), 'hello h2!')
 })
 
 test('Should support H2 connection(multiple requests)', async t => {
-  const assert = tspl(t, { plan: 21 })
+  t.plan(21, { wait: true })
 
   const server = createSecureServer(pem)
   let client = null
 
   server.on('stream', async (stream, headers, _flags, rawHeaders) => {
-    assert.strictEqual(headers['x-my-header'], 'foo')
-    assert.strictEqual(headers[':method'], 'POST')
+    t.assert.strictEqual(headers['x-my-header'], 'foo')
+    t.assert.strictEqual(headers[':method'], 'POST')
     const reqData = []
     stream.on('data', chunk => reqData.push(chunk.toString()))
     await once(stream, 'end')
     const reqBody = reqData.join('')
-    assert.strictEqual(reqBody.length > 0, true)
+    t.assert.strictEqual(reqBody.length > 0, true)
     stream.respond({
       'content-type': 'text/plain; charset=utf-8',
       'x-custom-h2': 'hello',
@@ -114,7 +111,7 @@ test('Should support H2 connection(multiple requests)', async t => {
     allowH2: true
   })
 
-  guardAgainstUnexpectedDisconnect(assert, client)
+  guardAgainstUnexpectedDisconnect(t.assert, client)
 
   for (let i = 0; i < 3; i++) {
     const sendBody = `seq ${i}`
@@ -135,27 +132,25 @@ test('Should support H2 connection(multiple requests)', async t => {
 
     await once(response.body, 'end')
 
-    assert.strictEqual(response.statusCode, 200)
-    assert.strictEqual(response.headers['content-type'], 'text/plain; charset=utf-8')
-    assert.strictEqual(response.headers['x-custom-h2'], 'hello')
-    assert.strictEqual(Buffer.concat(body).toString('utf8'), `hello h2! ${sendBody}`)
+    t.assert.strictEqual(response.statusCode, 200)
+    t.assert.strictEqual(response.headers['content-type'], 'text/plain; charset=utf-8')
+    t.assert.strictEqual(response.headers['x-custom-h2'], 'hello')
+    t.assert.strictEqual(Buffer.concat(body).toString('utf8'), `hello h2! ${sendBody}`)
   }
-
-  await assert.completed
 })
 
 test('Should support H2 connection (headers as array)', async t => {
-  const assert = tspl(t, { plan: 8 })
+  t.plan(8, { wait: true })
 
   const body = []
   const server = createSecureServer(pem)
   let client = null
 
   server.on('stream', (stream, headers) => {
-    assert.strictEqual(headers['x-my-header'], 'foo, bar')
-    assert.strictEqual(headers['x-my-drink'], 'coffee, tea, water')
-    assert.strictEqual(headers['x-other'], 'value')
-    assert.strictEqual(headers[':method'], 'GET')
+    t.assert.strictEqual(headers['x-my-header'], 'foo, bar')
+    t.assert.strictEqual(headers['x-my-drink'], 'coffee, tea, water')
+    t.assert.strictEqual(headers['x-other'], 'value')
+    t.assert.strictEqual(headers[':method'], 'GET')
     stream.respond({
       'content-type': 'text/plain; charset=utf-8',
       'x-custom-h2': 'hello',
@@ -175,7 +170,7 @@ test('Should support H2 connection (headers as array)', async t => {
     allowH2: true
   })
 
-  guardAgainstUnexpectedDisconnect(assert, client)
+  guardAgainstUnexpectedDisconnect(t.assert, client)
 
   const response = await client.request({
     path: '/',
@@ -195,16 +190,14 @@ test('Should support H2 connection (headers as array)', async t => {
 
   await once(response.body, 'end')
 
-  assert.strictEqual(response.statusCode, 200)
-  assert.strictEqual(response.headers['content-type'], 'text/plain; charset=utf-8')
-  assert.strictEqual(response.headers['x-custom-h2'], 'hello')
-  assert.strictEqual(Buffer.concat(body).toString('utf8'), 'hello h2!')
-
-  await assert.completed
+  t.assert.strictEqual(response.statusCode, 200)
+  t.assert.strictEqual(response.headers['content-type'], 'text/plain; charset=utf-8')
+  t.assert.strictEqual(response.headers['x-custom-h2'], 'hello')
+  t.assert.strictEqual(Buffer.concat(body).toString('utf8'), 'hello h2!')
 })
 
 test('Should support multiple header values with semicolon separator', async t => {
-  const assert = tspl(t, { plan: 9 * 2 })
+  t.plan(9 * 2, { wait: true })
 
   const body = []
   const body2 = []
@@ -217,11 +210,11 @@ test('Should support multiple header values with semicolon separator', async t =
   let seq = 0
   server.on('stream', (stream, headers) => {
     const n = ++seq
-    assert.strictEqual(headers['x-my-header'], 'foo, bar')
-    assert.strictEqual(headers['x-my-drink'], 'coffee, tea, water')
-    assert.strictEqual(headers['x-other'], 'value')
-    assert.strictEqual(headers.cookie, expectedCookieHeaders.join('; '))
-    assert.strictEqual(headers[':method'], 'GET')
+    t.assert.strictEqual(headers['x-my-header'], 'foo, bar')
+    t.assert.strictEqual(headers['x-my-drink'], 'coffee, tea, water')
+    t.assert.strictEqual(headers['x-other'], 'value')
+    t.assert.strictEqual(headers.cookie, expectedCookieHeaders.join('; '))
+    t.assert.strictEqual(headers[':method'], 'GET')
     stream.respond({
       'content-type': 'text/plain; charset=utf-8',
       'x-custom-h2': 'hello',
@@ -241,7 +234,7 @@ test('Should support multiple header values with semicolon separator', async t =
     allowH2: true
   })
 
-  guardAgainstUnexpectedDisconnect(assert, client)
+  guardAgainstUnexpectedDisconnect(t.assert, client)
 
   const response = await client.request({
     path: '/',
@@ -262,10 +255,10 @@ test('Should support multiple header values with semicolon separator', async t =
 
   await once(response.body, 'end')
 
-  assert.strictEqual(response.statusCode, 200)
-  assert.strictEqual(response.headers['content-type'], 'text/plain; charset=utf-8')
-  assert.strictEqual(response.headers['x-custom-h2'], 'hello')
-  assert.strictEqual(Buffer.concat(body).toString('utf8'), 'hello h2! 1')
+  t.assert.strictEqual(response.statusCode, 200)
+  t.assert.strictEqual(response.headers['content-type'], 'text/plain; charset=utf-8')
+  t.assert.strictEqual(response.headers['x-custom-h2'], 'hello')
+  t.assert.strictEqual(Buffer.concat(body).toString('utf8'), 'hello h2! 1')
 
   const response2 = await client.request({
     path: '/',
@@ -288,26 +281,24 @@ test('Should support multiple header values with semicolon separator', async t =
 
   await once(response2.body, 'end')
 
-  assert.strictEqual(response2.statusCode, 200)
-  assert.strictEqual(response2.headers['content-type'], 'text/plain; charset=utf-8')
-  assert.strictEqual(response2.headers['x-custom-h2'], 'hello')
-  assert.strictEqual(Buffer.concat(body2).toString('utf8'), 'hello h2! 2')
-
-  await assert.completed
+  t.assert.strictEqual(response2.statusCode, 200)
+  t.assert.strictEqual(response2.headers['content-type'], 'text/plain; charset=utf-8')
+  t.assert.strictEqual(response2.headers['x-custom-h2'], 'hello')
+  t.assert.strictEqual(Buffer.concat(body2).toString('utf8'), 'hello h2! 2')
 })
 
 test('Should support H2 connection(POST Buffer)', async t => {
-  const assert = tspl(t, { plan: 6 })
+  t.plan(6, { wait: true })
 
   const server = createSecureServer({ key: pem.key, cert: pem.cert, allowHTTP1: false })
   let client = null
 
   server.on('stream', async (stream, headers, _flags, rawHeaders) => {
-    assert.strictEqual(headers[':method'], 'POST')
+    t.assert.strictEqual(headers[':method'], 'POST')
     const reqData = []
     stream.on('data', chunk => reqData.push(chunk.toString()))
     await once(stream, 'end')
-    assert.strictEqual(reqData.join(''), 'hello!')
+    t.assert.strictEqual(reqData.join(''), 'hello!')
     stream.respond({
       'content-type': 'text/plain; charset=utf-8',
       'x-custom-h2': 'hello',
@@ -327,7 +318,7 @@ test('Should support H2 connection(POST Buffer)', async t => {
     allowH2: true
   })
 
-  guardAgainstUnexpectedDisconnect(assert, client)
+  guardAgainstUnexpectedDisconnect(t.assert, client)
 
   const sendBody = 'hello!'
   const body = []
@@ -343,10 +334,8 @@ test('Should support H2 connection(POST Buffer)', async t => {
 
   await once(response.body, 'end')
 
-  assert.strictEqual(response.statusCode, 200)
-  assert.strictEqual(response.headers['content-type'], 'text/plain; charset=utf-8')
-  assert.strictEqual(response.headers['x-custom-h2'], 'hello')
-  assert.strictEqual(Buffer.concat(body).toString('utf8'), 'hello h2!')
-
-  await assert.completed
+  t.assert.strictEqual(response.statusCode, 200)
+  t.assert.strictEqual(response.headers['content-type'], 'text/plain; charset=utf-8')
+  t.assert.strictEqual(response.headers['x-custom-h2'], 'hello')
+  t.assert.strictEqual(Buffer.concat(body).toString('utf8'), 'hello h2!')
 })

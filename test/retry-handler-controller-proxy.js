@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test } = require('node:test')
 
 const { RetryHandler } = require('..')
@@ -35,7 +34,7 @@ function activeConnectionController () {
 }
 
 test('controller proxy returns safe defaults and is a no-op before a connection is active', (t) => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6)
 
   const handler = new RetryHandler(baseOpts, {
     dispatch: () => {},
@@ -45,14 +44,14 @@ test('controller proxy returns safe defaults and is a no-op before a connection 
   // No dispatch has happened yet, so the proxy has no active connection to
   // forward to. Reads must fall back to safe defaults instead of throwing.
   const proxy = handler.controllerProxy
-  t.strictEqual(proxy.paused, false)
-  t.strictEqual(proxy.aborted, false)
-  t.strictEqual(proxy.reason, null)
-  t.strictEqual(proxy.rawHeaders, null)
-  t.strictEqual(proxy.rawTrailers, null)
+  t.assert.strictEqual(proxy.paused, false)
+  t.assert.strictEqual(proxy.aborted, false)
+  t.assert.strictEqual(proxy.reason, null)
+  t.assert.strictEqual(proxy.rawHeaders, null)
+  t.assert.strictEqual(proxy.rawTrailers, null)
 
   // Methods must be inert (not throw) while there is nothing to forward to.
-  t.doesNotThrow(() => {
+  t.assert.doesNotThrow(() => {
     proxy.pause()
     proxy.resume()
     proxy.abort(new Error('ignored'))
@@ -62,7 +61,7 @@ test('controller proxy returns safe defaults and is a no-op before a connection 
 })
 
 test('controller proxy reapplies a persistent pause to a replacement connection', (t) => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6)
 
   const createController = () => {
     const calls = []
@@ -93,22 +92,22 @@ test('controller proxy reapplies a persistent pause to a replacement connection'
   const proxy = handler.controllerProxy
 
   proxy.pause()
-  t.strictEqual(proxy.paused, true)
-  t.deepStrictEqual(first.calls, ['pause'])
+  t.assert.strictEqual(proxy.paused, true)
+  t.assert.deepStrictEqual(first.calls, ['pause'])
 
   handler.headersSent = true
   const second = createController()
   handler.onRequestStart(second, {})
-  t.strictEqual(proxy.paused, true)
-  t.deepStrictEqual(second.calls, ['pause'])
+  t.assert.strictEqual(proxy.paused, true)
+  t.assert.deepStrictEqual(second.calls, ['pause'])
 
   proxy.resume()
-  t.strictEqual(proxy.paused, false)
-  t.deepStrictEqual(second.calls, ['pause', 'resume'])
+  t.assert.strictEqual(proxy.paused, false)
+  t.assert.deepStrictEqual(second.calls, ['pause', 'resume'])
 })
 
 test('controller proxy forwards reads/writes to the active connection and stays stable across callbacks', (t) => {
-  t = tspl(t, { plan: 11 })
+  t.plan(11)
 
   let downstreamController = null
   let upgradeController = null
@@ -135,38 +134,38 @@ test('controller proxy forwards reads/writes to the active connection and stays 
 
   // The downstream handler must receive the proxy, never the raw per-connection
   // controller, so flow-control survives the next resume.
-  t.notStrictEqual(downstreamController, connection)
+  t.assert.notStrictEqual(downstreamController, connection)
 
   // Reads forward to the active connection's controller.
-  t.deepStrictEqual(downstreamController.rawHeaders, ['content-length', '2'])
-  t.deepStrictEqual(downstreamController.rawTrailers, ['x-trailer', 'value'])
-  t.strictEqual(downstreamController.paused, true)
-  t.strictEqual(downstreamController.aborted, true)
-  t.strictEqual(downstreamController.reason, connection.reason)
+  t.assert.deepStrictEqual(downstreamController.rawHeaders, ['content-length', '2'])
+  t.assert.deepStrictEqual(downstreamController.rawTrailers, ['x-trailer', 'value'])
+  t.assert.strictEqual(downstreamController.paused, true)
+  t.assert.strictEqual(downstreamController.aborted, true)
+  t.assert.strictEqual(downstreamController.reason, connection.reason)
 
   // Writes forward to the active connection's controller too.
   downstreamController.pause()
   downstreamController.resume()
   downstreamController.abort('stop')
-  t.deepStrictEqual(connection.calls, ['pause', 'resume', ['abort', 'stop']])
+  t.assert.deepStrictEqual(connection.calls, ['pause', 'resume', ['abort', 'stop']])
 
   // Decompress (and other interceptors) rewrite rawHeaders/rawTrailers on the
   // controller they were given. Those assignments must reach the active
   // connection instead of throwing on a getter-only proxy.
   downstreamController.rawHeaders = ['x-foo', 'bar']
   downstreamController.rawTrailers = ['x-end', '1']
-  t.deepStrictEqual(connection.rawHeaders, ['x-foo', 'bar'])
-  t.deepStrictEqual(connection.rawTrailers, ['x-end', '1'])
+  t.assert.deepStrictEqual(connection.rawHeaders, ['x-foo', 'bar'])
+  t.assert.deepStrictEqual(connection.rawTrailers, ['x-end', '1'])
 
   // An upgrade on the same dispatch is forwarded through the very same proxy
   // instance (not the raw controller), keeping the downstream wiring stable.
   handler.onRequestUpgrade(connection, 101, { upgrade: 'websocket' }, 'SOCKET')
-  t.strictEqual(upgradeController, downstreamController)
-  t.deepStrictEqual(upgradeArgs, [101, { upgrade: 'websocket' }, 'SOCKET'])
+  t.assert.strictEqual(upgradeController, downstreamController)
+  t.assert.deepStrictEqual(upgradeArgs, [101, { upgrade: 'websocket' }, 'SOCKET'])
 })
 
 test('controller proxy is forwarded downstream on a 206 whose content-range is unparseable', (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3)
 
   let startController = null
   const startArgs = []
@@ -189,13 +188,13 @@ test('controller proxy is forwarded downstream on a 206 whose content-range is u
   // through the proxy, not the raw per-connection controller.
   handler.onResponseStart(connection, 206, { 'content-range': 'invalid' }, 'Partial Content')
 
-  t.strictEqual(startController, handler.controllerProxy)
-  t.strictEqual(startArgs[0], 206)
-  t.deepStrictEqual(startArgs[1], { 'content-range': 'invalid' })
+  t.assert.strictEqual(startController, handler.controllerProxy)
+  t.assert.strictEqual(startArgs[0], 206)
+  t.assert.deepStrictEqual(startArgs[1], { 'content-range': 'invalid' })
 })
 
 test('controller proxy carries a synchronous dispatch failure to the downstream handler', (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2)
 
   const dispatchError = new Error('dispatch failed synchronously')
   let errController = null
@@ -218,6 +217,6 @@ test('controller proxy carries a synchronous dispatch failure to the downstream 
   // surfaced to the downstream handler through the proxy.
   handler.retry()
 
-  t.strictEqual(errController, handler.controllerProxy)
-  t.strictEqual(receivedErr, dispatchError)
+  t.assert.strictEqual(errController, handler.controllerProxy)
+  t.assert.strictEqual(receivedErr, dispatchError)
 })

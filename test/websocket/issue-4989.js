@@ -15,7 +15,6 @@ const { test } = require('node:test')
 const { once } = require('node:events')
 const { createSecureServer } = require('node:http2')
 
-const { tspl } = require('@matteo.collina/tspl')
 const { WebSocketServer } = require('ws')
 const { key, cert } = require('@metcoder95/https-pem')
 
@@ -27,7 +26,7 @@ process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
 require('../..')
 
 test('globalThis.WebSocket connects to h2+http1.1 server after undici import', async (t) => {
-  const planner = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   // HTTP/2 server with HTTP/1.1 fallback.
   // Advertises h2 in ALPN but does NOT enable Extended CONNECT (RFC 8441).
@@ -60,10 +59,10 @@ test('globalThis.WebSocket connects to h2+http1.1 server after undici import', a
   await Promise.race([
     new Promise((resolve, reject) => {
       ws.addEventListener('open', () => {
-        planner.ok(true, 'connection opened')
+        t.assert.ok(true, 'connection opened')
       })
       ws.addEventListener('message', (evt) => {
-        planner.strictEqual(evt.data, 'hello')
+        t.assert.strictEqual(evt.data, 'hello')
         ws.close()
         resolve()
       })
@@ -75,6 +74,4 @@ test('globalThis.WebSocket connects to h2+http1.1 server after undici import', a
       setTimeout(() => reject(new Error('Timeout after 5s')), 5000)
     )
   ])
-
-  await planner.completed
 })

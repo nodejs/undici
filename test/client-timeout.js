@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { Client, errors } = require('..')
 const EventEmitter = require('node:events')
@@ -35,7 +34,7 @@ test('parser reuses WeakRef when replacing timeout callbacks', async (t) => {
     global.WeakRef = OriginalWeakRef
   })
 
-  t = tspl(t, { plan: 1 })
+  t.plan(1)
 
   let weakRefCount = 0
 
@@ -62,11 +61,11 @@ test('parser reuses WeakRef when replacing timeout callbacks', async (t) => {
   parser.setTimeout(400, 1)
   parser.destroy()
 
-  t.strictEqual(weakRefCount, 1)
+  t.assert.strictEqual(weakRefCount, 1)
 })
 
 test('refresh timeout on pause', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.flushHeaders()
@@ -98,16 +97,14 @@ test('refresh timeout on pause', async (t) => {
 
       },
       onResponseError (_controller, err) {
-        t.ok(err instanceof errors.BodyTimeoutError)
+        t.assert.ok(err instanceof errors.BodyTimeoutError)
       }
     })
   })
-
-  await t.completed
 })
 
 test('start headers timeout after request body', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const clock = FakeTimers.install({ shouldClearNativeTimers: true })
   after(() => clock.uninstall())
@@ -155,17 +152,15 @@ test('start headers timeout after request body', async (t) => {
 
       },
       onResponseError (_controller, err) {
-        t.equal(body.readableEnded, true)
-        t.ok(err instanceof errors.HeadersTimeoutError)
+        t.assert.equal(body.readableEnded, true)
+        t.assert.ok(err instanceof errors.HeadersTimeoutError)
       }
     })
   })
-
-  await t.completed
 })
 
 test('start headers timeout after async iterator request body', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const clock = FakeTimers.install({ shouldClearNativeTimers: true })
   after(() => clock.uninstall())
@@ -215,16 +210,14 @@ test('start headers timeout after async iterator request body', async (t) => {
 
       },
       onResponseError (_controller, err) {
-        t.ok(err instanceof errors.HeadersTimeoutError)
+        t.assert.ok(err instanceof errors.HeadersTimeoutError)
       }
     })
   })
-
-  await t.completed
 })
 
 test('parser resume with no body timeout', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('asd')
@@ -239,7 +232,7 @@ test('parser resume with no body timeout', async (t) => {
 
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -257,13 +250,11 @@ test('parser resume with no body timeout', async (t) => {
 
       },
       onResponseEnd () {
-        t.ok(true, 'pass')
+        t.assert.ok(true, 'pass')
       },
       onResponseError (_controller, err) {
-        t.ifError(err)
+        t.assert.ifError(err)
       }
     })
   })
-
-  await t.completed
 })

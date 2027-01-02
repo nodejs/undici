@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { once } = require('node:events')
 const { Client } = require('..')
 const { createServer } = require('node:http')
@@ -8,7 +7,7 @@ const { Readable } = require('node:stream')
 const { test, after } = require('node:test')
 
 test('socket back-pressure', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true })
   let bytesWritten = 0
@@ -39,26 +38,25 @@ test('socket back-pressure', async (t) => {
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
   client.request({ path: '/', method: 'GET', opaque: 'asd' }, (err, data) => {
-    t.ifError(err)
+    t.assert.ifError(err)
     data.body
       .resume()
       .once('data', () => {
         data.body.pause()
         // TODO: Try to avoid timeout.
         setTimeout(() => {
-          t.ok(data.body._readableState.length < bytesWritten - data.body._readableState.highWaterMark)
+          t.assert.ok(data.body._readableState.length < bytesWritten - data.body._readableState.highWaterMark)
           src.push(null)
           data.body.resume()
         }, 1e3)
       })
       .on('end', () => {
-        t.ok(true, 'pass')
+        t.assert.ok(true, 'pass')
       })
   })
-  await t.completed
 })

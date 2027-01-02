@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { describe, test, after } = require('node:test')
 const { WebSocketServer } = require('ws')
 const { WebSocket } = require('../..')
@@ -130,7 +129,7 @@ describe('Close', () => {
   })
 
   test('calling close twice will only trigger the close event once', async (t) => {
-    t = tspl(t, { plan: 1 })
+    t.plan(1, { wait: true })
 
     const server = new WebSocketServer({ port: 0 })
 
@@ -138,7 +137,7 @@ describe('Close', () => {
 
     server.on('connection', (ws) => {
       ws.on('close', (code) => {
-        t.strictEqual(code, 1000)
+        t.assert.strictEqual(code, 1000)
       })
     })
 
@@ -147,7 +146,5 @@ describe('Close', () => {
       ws.close(1000)
       ws.close(1000)
     })
-
-    await t.completed
   })
 })

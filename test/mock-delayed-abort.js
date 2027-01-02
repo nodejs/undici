@@ -3,10 +3,9 @@
 const { test } = require('node:test')
 const { MockAgent, interceptors } = require('..')
 const DecoratorHandler = require('../lib/handler/decorator-handler')
-const { tspl } = require('@matteo.collina/tspl')
 
 test('MockAgent with delayed response and AbortSignal should not cause uncaught errors', async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2)
 
   const agent = new MockAgent()
   t.after(() => agent.close())
@@ -30,19 +29,19 @@ test('MockAgent with delayed response and AbortSignal should not cause uncaught 
       method: 'GET',
       signal: ac.signal
     })
-    p.fail('Should have thrown an error')
+    t.assert.fail('Should have thrown an error')
   } catch (err) {
-    p.ok(err.message === 'Request aborted' || err.name === 'AbortError', 'Error should be related to abort')
+    t.assert.ok(err.message === 'Request aborted' || err.name === 'AbortError', 'Error should be related to abort')
   }
 
   // Wait for the delayed response to fire - should not cause any uncaught errors
   await new Promise(resolve => setTimeout(resolve, 150))
 
-  p.ok(true, 'No uncaught errors after delayed response')
+  t.assert.ok(true, 'No uncaught errors after delayed response')
 })
 
 test('MockAgent with delayed response and composed interceptor (decompress) should not cause uncaught errors', async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2)
 
   // The decompress interceptor has assertions that fail if onResponseStart is called after onError
   const agent = new MockAgent().compose(interceptors.decompress())
@@ -67,26 +66,26 @@ test('MockAgent with delayed response and composed interceptor (decompress) shou
       method: 'GET',
       signal: ac.signal
     })
-    p.fail('Should have thrown an error')
+    t.assert.fail('Should have thrown an error')
   } catch (err) {
-    p.ok(err.message === 'Request aborted' || err.name === 'AbortError', 'Error should be related to abort')
+    t.assert.ok(err.message === 'Request aborted' || err.name === 'AbortError', 'Error should be related to abort')
   }
 
   // Wait for the delayed response to fire - should not cause any uncaught errors
   await new Promise(resolve => setTimeout(resolve, 150))
 
-  p.ok(true, 'No uncaught errors after delayed response')
+  t.assert.ok(true, 'No uncaught errors after delayed response')
 })
 
 test('MockAgent with delayed response and DecoratorHandler should not call onResponseStart after onError', async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2)
 
   class TestDecoratorHandler extends DecoratorHandler {
     #onErrorCalled = false
 
     onResponseStart (controller, statusCode, headers, statusMessage) {
       if (this.#onErrorCalled) {
-        p.fail('onResponseStart should not be called after onError')
+        t.assert.fail('onResponseStart should not be called after onError')
       }
       return super.onResponseStart(controller, statusCode, headers, statusMessage)
     }
@@ -125,13 +124,13 @@ test('MockAgent with delayed response and DecoratorHandler should not call onRes
       method: 'GET',
       signal: ac.signal
     })
-    p.fail('Should have thrown an error')
+    t.assert.fail('Should have thrown an error')
   } catch (err) {
-    p.ok(err.message === 'Request aborted' || err.name === 'AbortError', 'Error should be related to abort')
+    t.assert.ok(err.message === 'Request aborted' || err.name === 'AbortError', 'Error should be related to abort')
   }
 
   // Wait for the delayed response to fire
   await new Promise(resolve => setTimeout(resolve, 150))
 
-  p.ok(true, 'Decorator handler invariants maintained')
+  t.assert.ok(true, 'Decorator handler invariants maintained')
 })

@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { Client, Pool } = require('..')
 const { createServer } = require('node:http')
@@ -8,11 +7,11 @@ const { readFileSync, createReadStream } = require('node:fs')
 const { wrapWithAsyncIterable } = require('./utils/async-iterators')
 
 test('basic get, async await support', async (t) => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
-    t.strictEqual('/', req.url)
-    t.strictEqual('GET', req.method)
+    t.assert.strictEqual('/', req.url)
+    t.assert.strictEqual('GET', req.method)
     res.setHeader('content-type', 'text/plain')
     res.end('hello')
   })
@@ -24,27 +23,25 @@ test('basic get, async await support', async (t) => {
 
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
     try {
       const { statusCode, headers, body } = await client.request({ path: '/', method: 'GET' })
-      t.strictEqual(statusCode, 200)
-      t.strictEqual(headers['content-type'], 'text/plain')
+      t.assert.strictEqual(statusCode, 200)
+      t.assert.strictEqual(headers['content-type'], 'text/plain')
       const bufs = []
       body.on('data', (buf) => {
         bufs.push(buf)
       })
       body.on('end', () => {
-        t.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+        t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
       })
     } catch (err) {
-      t.fail(err)
+      t.assert.fail(err)
     }
   })
-
-  await t.completed
 })
 
 function postServer (t, expected) {
@@ -65,11 +62,11 @@ function postServer (t, expected) {
 }
 
 test('basic POST with string, async await support', async (t) => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5, { wait: true })
 
   const expected = readFileSync(__filename, 'utf8')
 
-  const server = createServer({ joinDuplicateHeaders: true }, postServer(t, expected))
+  const server = createServer({ joinDuplicateHeaders: true }, postServer(t.assert, expected))
   after(() => server.close())
 
   server.listen(0, async () => {
@@ -78,34 +75,32 @@ test('basic POST with string, async await support', async (t) => {
 
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
     try {
       const { statusCode, body } = await client.request({ path: '/', method: 'POST', body: expected })
-      t.strictEqual(statusCode, 200)
+      t.assert.strictEqual(statusCode, 200)
       const bufs = []
       body.on('data', (buf) => {
         bufs.push(buf)
       })
       body.on('end', () => {
-        t.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+        t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
       })
     } catch (err) {
-      t.fail(err)
+      t.assert.fail(err)
     }
   })
-
-  await t.completed
 })
 
 test('basic POST with Buffer, async await support', async (t) => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5, { wait: true })
 
   const expected = readFileSync(__filename)
 
-  const server = createServer({ joinDuplicateHeaders: true }, postServer(t, expected.toString()))
+  const server = createServer({ joinDuplicateHeaders: true }, postServer(t.assert, expected.toString()))
   after(() => server.close())
 
   server.listen(0, async () => {
@@ -114,34 +109,32 @@ test('basic POST with Buffer, async await support', async (t) => {
 
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
     try {
       const { statusCode, body } = await client.request({ path: '/', method: 'POST', body: expected })
-      t.strictEqual(statusCode, 200)
+      t.assert.strictEqual(statusCode, 200)
       const bufs = []
       body.on('data', (buf) => {
         bufs.push(buf)
       })
       body.on('end', () => {
-        t.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+        t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
       })
     } catch (err) {
-      t.fail(err)
+      t.assert.fail(err)
     }
   })
-
-  await t.completed
 })
 
 test('basic POST with stream, async await support', async (t) => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5, { wait: true })
 
   const expected = readFileSync(__filename, 'utf8')
 
-  const server = createServer({ joinDuplicateHeaders: true }, postServer(t, expected))
+  const server = createServer({ joinDuplicateHeaders: true }, postServer(t.assert, expected))
   after(() => server.close())
 
   server.listen(0, async () => {
@@ -150,7 +143,7 @@ test('basic POST with stream, async await support', async (t) => {
 
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -163,28 +156,26 @@ test('basic POST with stream, async await support', async (t) => {
         },
         body: createReadStream(__filename)
       })
-      t.strictEqual(statusCode, 200)
+      t.assert.strictEqual(statusCode, 200)
       const bufs = []
       body.on('data', (buf) => {
         bufs.push(buf)
       })
       body.on('end', () => {
-        t.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+        t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
       })
     } catch (err) {
-      t.fail(err)
+      t.assert.fail(err)
     }
   })
-
-  await t.completed
 })
 
 test('basic POST with async-iterator, async await support', async (t) => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5, { wait: true })
 
   const expected = readFileSync(__filename, 'utf8')
 
-  const server = createServer({ joinDuplicateHeaders: true }, postServer(t, expected))
+  const server = createServer({ joinDuplicateHeaders: true }, postServer(t.assert, expected))
   after(() => server.close())
 
   server.listen(0, async () => {
@@ -193,7 +184,7 @@ test('basic POST with async-iterator, async await support', async (t) => {
 
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -206,25 +197,23 @@ test('basic POST with async-iterator, async await support', async (t) => {
         },
         body: wrapWithAsyncIterable(createReadStream(__filename))
       })
-      t.strictEqual(statusCode, 200)
+      t.assert.strictEqual(statusCode, 200)
       const bufs = []
       body.on('data', (buf) => {
         bufs.push(buf)
       })
       body.on('end', () => {
-        t.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+        t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
       })
     } catch (err) {
-      t.fail(err)
+      t.assert.fail(err)
     }
   })
-
-  await t.completed
 })
 
 test('20 times GET with pipelining 10, async await support', async (t) => {
   const num = 20
-  t = tspl(t, { plan: 2 * num + 1 })
+  t.plan(2 * num + 1, { wait: true })
 
   const sleep = ms => new Promise((resolve, reject) => {
     setTimeout(resolve, ms)
@@ -243,7 +232,7 @@ test('20 times GET with pipelining 10, async await support', async (t) => {
   // needed to check for a warning on the maxListeners on the socket
   function onWarning (warning) {
     if (warning.name === 'MaxListenersExceededWarning') {
-      t.fail()
+      t.assert.fail()
     }
   }
   process.on('warning', onWarning)
@@ -259,7 +248,7 @@ test('20 times GET with pipelining 10, async await support', async (t) => {
 
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -268,15 +257,13 @@ test('20 times GET with pipelining 10, async await support', async (t) => {
     }
 
     async function makeRequest (i) {
-      await makeRequestAndExpectUrl(client, i, t)
+      await makeRequestAndExpectUrl(client, i, t.assert)
       count--
       if (i === num - 1) {
-        t.ok(countGreaterThanOne, 'seen more than one parallel request')
+        t.assert.ok(countGreaterThanOne, 'seen more than one parallel request')
       }
     }
   })
-
-  await t.completed
 })
 
 async function makeRequestAndExpectUrl (client, i, t) {
@@ -297,11 +284,11 @@ async function makeRequestAndExpectUrl (client, i, t) {
 }
 
 test('pool, async await support', async (t) => {
-  t = tspl(t, { plan: 5 })
+  t.plan(5, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
-    t.strictEqual('/', req.url)
-    t.strictEqual('GET', req.method)
+    t.assert.strictEqual('/', req.url)
+    t.assert.strictEqual('GET', req.method)
     res.setHeader('content-type', 'text/plain')
     res.end('hello')
   })
@@ -313,25 +300,23 @@ test('pool, async await support', async (t) => {
 
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
     try {
       const { statusCode, headers, body } = await client.request({ path: '/', method: 'GET' })
-      t.strictEqual(statusCode, 200)
-      t.strictEqual(headers['content-type'], 'text/plain')
+      t.assert.strictEqual(statusCode, 200)
+      t.assert.strictEqual(headers['content-type'], 'text/plain')
       const bufs = []
       body.on('data', (buf) => {
         bufs.push(buf)
       })
       body.on('end', () => {
-        t.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+        t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
       })
     } catch (err) {
-      t.fail(err)
+      t.assert.fail(err)
     }
   })
-
-  await t.completed
 })

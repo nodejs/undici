@@ -8,11 +8,10 @@ const { Client, Pool, errors } = require('../..')
 const stream = require('node:stream')
 const { createSecureServer } = require('node:http2')
 const pem = require('@metcoder95/https-pem')
-const { tspl } = require('@matteo.collina/tspl')
 const { closeServerAsPromise, closeClientAndServerAsPromise } = require('../utils/node-http')
 
 test('dispatch invalid opts', (t) => {
-  const p = tspl(t, { plan: 14 })
+  t.plan(14)
 
   const client = new Client('http://localhost:5000')
 
@@ -23,8 +22,8 @@ test('dispatch invalid opts', (t) => {
       upgrade: 1
     }, null)
   } catch (err) {
-    p.ok(err instanceof errors.InvalidArgumentError)
-    p.strictEqual(err.message, 'handler must be an object')
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.strictEqual(err.message, 'handler must be an object')
   }
 
   try {
@@ -34,8 +33,8 @@ test('dispatch invalid opts', (t) => {
       upgrade: 1
     }, 'asd')
   } catch (err) {
-    p.ok(err instanceof errors.InvalidArgumentError)
-    p.strictEqual(err.message, 'handler must be an object')
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.strictEqual(err.message, 'handler must be an object')
   }
 
   client.dispatch({
@@ -44,8 +43,8 @@ test('dispatch invalid opts', (t) => {
     upgrade: 1
   }, {
     onResponseError (_controller, err) {
-      p.ok(err instanceof errors.InvalidArgumentError)
-      p.strictEqual(err.message, 'upgrade must be a string')
+      t.assert.ok(err instanceof errors.InvalidArgumentError)
+      t.assert.strictEqual(err.message, 'upgrade must be a string')
     }
   })
 
@@ -55,8 +54,8 @@ test('dispatch invalid opts', (t) => {
     headersTimeout: 'asd'
   }, {
     onResponseError (_controller, err) {
-      p.ok(err instanceof errors.InvalidArgumentError)
-      p.strictEqual(err.message, 'invalid headersTimeout')
+      t.assert.ok(err instanceof errors.InvalidArgumentError)
+      t.assert.strictEqual(err.message, 'invalid headersTimeout')
     }
   })
 
@@ -66,8 +65,8 @@ test('dispatch invalid opts', (t) => {
     bodyTimeout: 'asd'
   }, {
     onResponseError (_controller, err) {
-      p.ok(err instanceof errors.InvalidArgumentError)
-      p.strictEqual(err.message, 'invalid bodyTimeout')
+      t.assert.ok(err instanceof errors.InvalidArgumentError)
+      t.assert.strictEqual(err.message, 'invalid bodyTimeout')
     }
   })
 
@@ -78,30 +77,30 @@ test('dispatch invalid opts', (t) => {
     bodyTimeout: 'asd'
   }, {
     onResponseError (_controller, err) {
-      p.ok(err instanceof errors.InvalidArgumentError)
-      p.strictEqual(err.message, 'invalid bodyTimeout')
+      t.assert.ok(err instanceof errors.InvalidArgumentError)
+      t.assert.strictEqual(err.message, 'invalid bodyTimeout')
     }
   })
 
   client.dispatch(null, {
     onResponseError (_controller, err) {
-      p.ok(err instanceof errors.InvalidArgumentError)
-      p.strictEqual(err.message, 'opts must be an object.')
+      t.assert.ok(err instanceof errors.InvalidArgumentError)
+      t.assert.strictEqual(err.message, 'opts must be an object.')
     }
   })
 })
 
 test('basic dispatch get', async (t) => {
-  const p = tspl(t, { plan: 11 })
+  t.plan(11, { wait: true })
 
   const server = http.createServer({ joinDuplicateHeaders: true }, (req, res) => {
-    p.strictEqual('/', req.url)
-    p.strictEqual('GET', req.method)
-    p.strictEqual(`localhost:${server.address().port}`, req.headers.host)
-    p.strictEqual(undefined, req.headers.foo)
-    p.strictEqual('bar', req.headers.bar)
-    p.strictEqual('', req.headers.baz)
-    p.strictEqual(undefined, req.headers['content-length'])
+    t.assert.strictEqual('/', req.url)
+    t.assert.strictEqual('GET', req.method)
+    t.assert.strictEqual(`localhost:${server.address().port}`, req.headers.host)
+    t.assert.strictEqual(undefined, req.headers.foo)
+    t.assert.strictEqual('bar', req.headers.bar)
+    t.assert.strictEqual('', req.headers.baz)
+    t.assert.strictEqual(undefined, req.headers['content-length'])
     res.end('hello')
   })
   t.after(closeServerAsPromise(server))
@@ -126,35 +125,33 @@ test('basic dispatch get', async (t) => {
       },
       onResponseStart (controller, statusCode) {
         const rawHeaders = controller.rawHeaders
-        p.strictEqual(statusCode, 200)
-        p.strictEqual(Array.isArray(rawHeaders), true)
+        t.assert.strictEqual(statusCode, 200)
+        t.assert.strictEqual(Array.isArray(rawHeaders), true)
       },
       onResponseData (_controller, buf) {
         bufs.push(buf)
       },
       onResponseEnd (controller) {
-        p.deepStrictEqual(controller.rawTrailers, [])
-        p.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+        t.assert.deepStrictEqual(controller.rawTrailers, [])
+        t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
       },
       onResponseError () {
-        p.ok(0)
+        t.assert.ok(0)
       }
     })
   })
-
-  await p.completed
 })
 
 test('trailers dispatch get', async (t) => {
-  const p = tspl(t, { plan: 12 })
+  t.plan(12, { wait: true })
 
   const server = http.createServer({ joinDuplicateHeaders: true }, (req, res) => {
-    p.strictEqual('/', req.url)
-    p.strictEqual('GET', req.method)
-    p.strictEqual(`localhost:${server.address().port}`, req.headers.host)
-    p.strictEqual(undefined, req.headers.foo)
-    p.strictEqual('bar', req.headers.bar)
-    p.strictEqual(undefined, req.headers['content-length'])
+    t.assert.strictEqual('/', req.url)
+    t.assert.strictEqual('GET', req.method)
+    t.assert.strictEqual(`localhost:${server.address().port}`, req.headers.host)
+    t.assert.strictEqual(undefined, req.headers.foo)
+    t.assert.strictEqual('bar', req.headers.bar)
+    t.assert.strictEqual(undefined, req.headers['content-length'])
     res.addTrailers({ 'Content-MD5': 'test' })
     res.setHeader('Content-Type', 'text/plain')
     res.setHeader('Trailer', 'Content-MD5')
@@ -181,11 +178,11 @@ test('trailers dispatch get', async (t) => {
       },
       onResponseStart (controller, statusCode) {
         const rawHeaders = controller.rawHeaders
-        p.strictEqual(statusCode, 200)
-        p.strictEqual(Array.isArray(rawHeaders), true)
+        t.assert.strictEqual(statusCode, 200)
+        t.assert.strictEqual(Array.isArray(rawHeaders), true)
         {
           const contentTypeIdx = rawHeaders.findIndex(x => x.toString() === 'Content-Type')
-          p.strictEqual(rawHeaders[contentTypeIdx + 1].toString(), 'text/plain')
+          t.assert.strictEqual(rawHeaders[contentTypeIdx + 1].toString(), 'text/plain')
         }
       },
       onResponseData (_controller, buf) {
@@ -193,24 +190,22 @@ test('trailers dispatch get', async (t) => {
       },
       onResponseEnd (controller) {
         const rawTrailers = controller.rawTrailers
-        p.strictEqual(Array.isArray(rawTrailers), true)
+        t.assert.strictEqual(Array.isArray(rawTrailers), true)
         {
           const contentMD5Idx = rawTrailers.findIndex(x => x.toString() === 'Content-MD5')
-          p.strictEqual(rawTrailers[contentMD5Idx + 1].toString(), 'test')
+          t.assert.strictEqual(rawTrailers[contentMD5Idx + 1].toString(), 'test')
         }
-        p.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
+        t.assert.strictEqual('hello', Buffer.concat(bufs).toString('utf8'))
       },
       onResponseError () {
-        p.ok(0)
+        t.assert.ok(0)
       }
     })
   })
-
-  await p.completed
 })
 
 test('dispatch onResponseStart error', async (t) => {
-  const p = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = http.createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end()
@@ -232,22 +227,20 @@ test('dispatch onResponseStart error', async (t) => {
         throw _err
       },
       onResponseData (_controller, buf) {
-        p.ok(0)
+        t.assert.ok(0)
       },
       onResponseEnd (_controller, _trailers) {
-        p.ok(0)
+        t.assert.ok(0)
       },
       onResponseError (_controller, err) {
-        p.strictEqual(err, _err)
+        t.assert.strictEqual(err, _err)
       }
     })
   })
-
-  await p.completed
 })
 
 test('dispatch onResponseEnd error', async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = http.createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end()
@@ -266,25 +259,23 @@ test('dispatch onResponseEnd error', async (t) => {
       onRequestStart () {
       },
       onResponseStart (_controller, statusCode, _headers) {
-        p.ok(1)
+        t.assert.ok(1)
       },
       onResponseData (_controller, buf) {
-        p.ok(0)
+        t.assert.ok(0)
       },
       onResponseEnd (_controller, _trailers) {
         throw _err
       },
       onResponseError (_controller, err) {
-        p.strictEqual(err, _err)
+        t.assert.strictEqual(err, _err)
       }
     })
   })
-
-  await p.completed
 })
 
 test('dispatch onResponseData error', async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = http.createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('ad')
@@ -303,25 +294,23 @@ test('dispatch onResponseData error', async (t) => {
       onRequestStart () {
       },
       onResponseStart (_controller, statusCode, _headers) {
-        p.ok(1)
+        t.assert.ok(1)
       },
       onResponseData (_controller, buf) {
         throw _err
       },
       onResponseEnd (_controller, _trailers) {
-        p.ok(0)
+        t.assert.ok(0)
       },
       onResponseError (_controller, err) {
-        p.strictEqual(err, _err)
+        t.assert.strictEqual(err, _err)
       }
     })
   })
-
-  await p.completed
 })
 
 test('dispatch onRequestStart error', async (t) => {
-  const p = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = http.createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('ad')
@@ -341,28 +330,26 @@ test('dispatch onRequestStart error', async (t) => {
         throw _err
       },
       onResponseStart (_controller, statusCode, _headers) {
-        p.ok(0)
+        t.assert.ok(0)
       },
       onResponseData (_controller, buf) {
-        p.ok(0)
+        t.assert.ok(0)
       },
       onResponseEnd (_controller, _trailers) {
-        p.ok(0)
+        t.assert.ok(0)
       },
       onResponseError (_controller, err) {
-        p.strictEqual(err, _err)
+        t.assert.strictEqual(err, _err)
       }
     })
   })
-
-  await p.completed
 })
 
 test('connect call onRequestUpgrade once', async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = http.createServer({ joinDuplicateHeaders: true }, (c) => {
-    p.ok(0)
+    t.assert.ok(0)
   })
   server.on('connect', (req, socket, firstBodyChunk) => {
     socket.write('HTTP/1.1 200 Connection established\r\n\r\n')
@@ -394,36 +381,34 @@ test('connect call onRequestUpgrade once', async (t) => {
         t.ok(true, 'should not throw')
       },
       onRequestUpgrade (_controller, statusCode, _headers, socket) {
-        p.strictEqual(count++, 0)
+        t.assert.strictEqual(count++, 0)
 
         socket.on('data', (d) => {
           recvData += d
         })
 
         socket.on('end', () => {
-          p.strictEqual(recvData.toString(), 'Body')
+          t.assert.strictEqual(recvData.toString(), 'Body')
         })
 
         socket.write('Body')
         socket.end()
       },
       onResponseData (_controller, buf) {
-        p.ok(0)
+        t.assert.ok(0)
       },
       onResponseEnd (_controller, _trailers) {
-        p.ok(0)
+        t.assert.ok(0)
       },
       onResponseError () {
-        p.ok(0)
+        t.assert.ok(0)
       }
     })
   })
-
-  await p.completed
 })
 
 test('dispatch onResponseStart missing', async (t) => {
-  const p = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = http.createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('ad')
@@ -441,22 +426,20 @@ test('dispatch onResponseStart missing', async (t) => {
       onRequestStart () {
       },
       onResponseData (_controller, buf) {
-        p.ok(0, 'should not throw')
+        t.assert.ok(0, 'should not throw')
       },
       onResponseEnd (_controller, _trailers) {
-        p.ok(0, 'should not throw')
+        t.assert.ok(0, 'should not throw')
       },
       onResponseError (_controller, err) {
-        p.strictEqual(err.code, 'UND_ERR_INVALID_ARG')
+        t.assert.strictEqual(err.code, 'UND_ERR_INVALID_ARG')
       }
     })
   })
-
-  await p.completed
 })
 
 test('dispatch onResponseData missing', async (t) => {
-  const p = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = http.createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('ad')
@@ -474,22 +457,20 @@ test('dispatch onResponseData missing', async (t) => {
       onRequestStart () {
       },
       onResponseStart (_controller, statusCode, _headers) {
-        p.ok(0, 'should not throw')
+        t.assert.ok(0, 'should not throw')
       },
       onResponseEnd (_controller, _trailers) {
-        p.ok(0, 'should not throw')
+        t.assert.ok(0, 'should not throw')
       },
       onResponseError (_controller, err) {
-        p.strictEqual(err.code, 'UND_ERR_INVALID_ARG')
+        t.assert.strictEqual(err.code, 'UND_ERR_INVALID_ARG')
       }
     })
   })
-
-  await p.completed
 })
 
 test('dispatch onResponseEnd missing', async (t) => {
-  const p = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = http.createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('ad')
@@ -507,22 +488,20 @@ test('dispatch onResponseEnd missing', async (t) => {
       onRequestStart () {
       },
       onResponseStart (_controller, statusCode, _headers) {
-        p.ok(0)
+        t.assert.ok(0)
       },
       onResponseData (_controller, buf) {
-        p.ok(0)
+        t.assert.ok(0)
       },
       onResponseError (_controller, err) {
-        p.strictEqual(err.code, 'UND_ERR_INVALID_ARG')
+        t.assert.strictEqual(err.code, 'UND_ERR_INVALID_ARG')
       }
     })
   })
-
-  await p.completed
 })
 
 test('dispatch onResponseError missing', async (t) => {
-  const p = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = http.createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('ad')
@@ -541,25 +520,23 @@ test('dispatch onResponseError missing', async (t) => {
         onRequestStart () {
         },
         onResponseStart (_controller, statusCode, _headers) {
-          p.ok(0)
+          t.assert.ok(0)
         },
         onResponseData (_controller, buf) {
-          p.ok(0)
+          t.assert.ok(0)
         },
         onResponseEnd (_controller, _trailers) {
-          p.ok(0)
+          t.assert.ok(0)
         }
       })
     } catch (err) {
-      p.strictEqual(err.code, 'UND_ERR_INVALID_ARG')
+      t.assert.strictEqual(err.code, 'UND_ERR_INVALID_ARG')
     }
   })
-
-  await p.completed
 })
 
 test('dispatch CONNECT onRequestUpgrade missing', async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = http.createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('ad')
@@ -580,17 +557,15 @@ test('dispatch CONNECT onRequestUpgrade missing', async (t) => {
       onResponseStart (_controller, statusCode, _headers) {
       },
       onResponseError (_controller, err) {
-        p.strictEqual(err.code, 'UND_ERR_INVALID_ARG')
-        p.strictEqual(err.message, 'invalid onRequestUpgrade method')
+        t.assert.strictEqual(err.code, 'UND_ERR_INVALID_ARG')
+        t.assert.strictEqual(err.message, 'invalid onRequestUpgrade method')
       }
     })
   })
-
-  await p.completed
 })
 
 test('dispatch upgrade onRequestUpgrade missing', async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = http.createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('ad')
@@ -611,17 +586,15 @@ test('dispatch upgrade onRequestUpgrade missing', async (t) => {
       onResponseStart (_controller, statusCode, _headers) {
       },
       onResponseError (_controller, err) {
-        p.strictEqual(err.code, 'UND_ERR_INVALID_ARG')
-        p.strictEqual(err.message, 'invalid onRequestUpgrade method')
+        t.assert.strictEqual(err.code, 'UND_ERR_INVALID_ARG')
+        t.assert.strictEqual(err.message, 'invalid onRequestUpgrade method')
       }
     })
   })
-
-  await p.completed
 })
 
 test('dispatch pool onResponseError missing', async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = http.createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('ad')
@@ -640,16 +613,14 @@ test('dispatch pool onResponseError missing', async (t) => {
       }, {
       })
     } catch (err) {
-      p.strictEqual(err.code, 'UND_ERR_INVALID_ARG')
-      p.strictEqual(err.message, 'upgrade must be a string')
+      t.assert.strictEqual(err.code, 'UND_ERR_INVALID_ARG')
+      t.assert.strictEqual(err.message, 'upgrade must be a string')
     }
   })
-
-  await p.completed
 })
 
 test('dispatch onBodySent not a function', async (t) => {
-  const p = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
   const server = http.createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('ad')
   })
@@ -668,17 +639,15 @@ test('dispatch onBodySent not a function', async (t) => {
       onResponseStart () {},
       onResponseData () {},
       onResponseError (_controller, err) {
-        p.strictEqual(err.code, 'UND_ERR_INVALID_ARG')
-        p.strictEqual(err.message, 'invalid onBodySent method')
+        t.assert.strictEqual(err.code, 'UND_ERR_INVALID_ARG')
+        t.assert.strictEqual(err.message, 'invalid onBodySent method')
       }
     })
   })
-
-  await p.completed
 })
 
 test('dispatch onBodySent buffer', async (t) => {
-  const p = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = http.createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('ad')
@@ -695,10 +664,10 @@ test('dispatch onBodySent buffer', async (t) => {
       body
     }, {
       onBodySent (chunk) {
-        p.strictEqual(chunk.toString(), body)
+        t.assert.strictEqual(chunk.toString(), body)
       },
       onRequestSent () {
-        p.ok(1)
+        t.assert.ok(1)
       },
       onResponseError (_controller, err) {
         throw err
@@ -707,16 +676,14 @@ test('dispatch onBodySent buffer', async (t) => {
       onResponseStart () {},
       onResponseData () {},
       onResponseEnd () {
-        p.ok(1)
+        t.assert.ok(1)
       }
     })
   })
-
-  await p.completed
 })
 
 test('dispatch onBodySent stream', async (t) => {
-  const p = tspl(t, { plan: 8 })
+  t.plan(8, { wait: true })
   const server = http.createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.end('ad')
   })
@@ -735,11 +702,11 @@ test('dispatch onBodySent stream', async (t) => {
       body
     }, {
       onBodySent (chunk) {
-        p.strictEqual(chunks[currentChunk++], chunk)
+        t.assert.strictEqual(chunks[currentChunk++], chunk)
         sentBytes += Buffer.byteLength(chunk)
       },
       onRequestSent () {
-        p.ok(1)
+        t.assert.ok(1)
       },
       onResponseError (_controller, err) {
         throw err
@@ -748,14 +715,12 @@ test('dispatch onBodySent stream', async (t) => {
       onResponseStart () {},
       onResponseData () {},
       onResponseEnd () {
-        p.strictEqual(currentChunk, chunks.length)
-        p.strictEqual(sentBytes, toSendBytes)
-        p.ok(1)
+        t.assert.strictEqual(currentChunk, chunks.length)
+        t.assert.strictEqual(sentBytes, toSendBytes)
+        t.assert.ok(1)
       }
     })
   })
-
-  await p.completed
 })
 
 test('dispatch onBodySent async-iterable', (t, done) => {
@@ -831,7 +796,7 @@ test('dispatches in expected order', async (t) => {
   })
   t.after(closeServerAsPromise(server))
 
-  const p = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   server.listen(0, () => {
     const client = new Pool(`http://localhost:${server.address().port}`)
@@ -862,15 +827,13 @@ test('dispatches in expected order', async (t) => {
       },
       onResponseEnd () {
         dispatches.push('onResponseEnd')
-        p.deepStrictEqual(dispatches, ['onRequestStart', 'onBodySent', 'onResponseStarted', 'onResponseStart', 'onResponseData', 'onResponseEnd'])
+        t.assert.deepStrictEqual(dispatches, ['onRequestStart', 'onBodySent', 'onResponseStarted', 'onResponseStart', 'onResponseData', 'onResponseEnd'])
       },
       onResponseError (_controller, err) {
-        p.ifError(err)
+        t.assert.ifError(err)
       }
     })
   })
-
-  await p.completed
 })
 
 test('onResponseStarted is called with interceptor', async (t) => {
@@ -879,7 +842,7 @@ test('onResponseStarted is called with interceptor', async (t) => {
   })
   t.after(closeServerAsPromise(server))
 
-  const p = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   server.listen(0, () => {
     const pool = new Pool(`http://localhost:${server.address().port}`)
@@ -900,16 +863,14 @@ test('onResponseStarted is called with interceptor', async (t) => {
       onResponseStart () {},
       onResponseData () {},
       onResponseEnd () {
-        p.strictEqual(responseStartedCalled, true)
-        p.ok(true)
+        t.assert.strictEqual(responseStartedCalled, true)
+        t.assert.ok(true)
       },
       onResponseError (_controller, err) {
-        p.ifError(err)
+        t.assert.ifError(err)
       }
     })
   })
-
-  await p.completed
 })
 
 test('dispatches in expected order for http2', async (t) => {
@@ -922,7 +883,7 @@ test('dispatches in expected order for http2', async (t) => {
     stream.end('ended')
   })
 
-  const p = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   server.listen(0, () => {
     const client = new Pool(`https://localhost:${server.address().port}`, {
@@ -958,19 +919,17 @@ test('dispatches in expected order for http2', async (t) => {
       },
       onResponseEnd () {
         dispatches.push('onResponseEnd')
-        p.deepStrictEqual(dispatches, ['onRequestStart', 'onBodySent', 'onResponseStarted', 'onResponseStart', 'onResponseData', 'onResponseEnd'])
+        t.assert.deepStrictEqual(dispatches, ['onRequestStart', 'onBodySent', 'onResponseStarted', 'onResponseStart', 'onResponseData', 'onResponseEnd'])
       },
       onResponseError (_controller, err) {
-        p.ifError(err)
+        t.assert.ifError(err)
       }
     })
   })
-
-  await p.completed
 })
 
 test('Issue#3065 - fix bad destroy handling', async (t) => {
-  const p = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
   const server = https.createServer({ ...pem, joinDuplicateHeaders: true }, (req, res) => {
     res.writeHead(200, { 'content-type': 'text/plain' })
     res.end('ended')
@@ -990,8 +949,8 @@ test('Issue#3065 - fix bad destroy handling', async (t) => {
 
     client.once('disconnect', (...args) => {
       const [,, err] = args
-      p.strictEqual(err.code, 'UND_ERR_INFO')
-      p.strictEqual(err.message, 'servername changed')
+      t.assert.strictEqual(err.code, 'UND_ERR_INFO')
+      t.assert.strictEqual(err.message, 'servername changed')
     })
 
     client.dispatch({
@@ -1016,10 +975,10 @@ test('Issue#3065 - fix bad destroy handling', async (t) => {
       },
       onResponseEnd () {
         dispatches.push('onResponseEnd')
-        p.deepStrictEqual(dispatches, ['onRequestStart', 'onBodySent', 'onResponseStarted', 'onResponseStart', 'onResponseData', 'onResponseEnd'])
+        t.assert.deepStrictEqual(dispatches, ['onRequestStart', 'onBodySent', 'onResponseStarted', 'onResponseStart', 'onResponseData', 'onResponseEnd'])
       },
       onResponseError (_controller, err) {
-        p.ifError(err)
+        t.assert.ifError(err)
       }
     })
 
@@ -1046,20 +1005,18 @@ test('Issue#3065 - fix bad destroy handling', async (t) => {
       },
       onResponseEnd () {
         dispatches2.push('onResponseEnd')
-        p.deepStrictEqual(dispatches2, ['onRequestStart', 'onBodySent', 'onResponseStarted', 'onResponseStart', 'onResponseData', 'onResponseEnd'])
+        t.assert.deepStrictEqual(dispatches2, ['onRequestStart', 'onBodySent', 'onResponseStarted', 'onResponseStart', 'onResponseData', 'onResponseEnd'])
       },
       onResponseError (_controller, err) {
-        p.ifError(err)
+        t.assert.ifError(err)
       }
     })
   })
-
-  await p.completed
 })
 
 test('Issue#3065 - fix bad destroy handling (h2)', async (t) => {
   // Due to we handle the session, the request for h2 will fail on servername change
-  const p = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
   const server = createSecureServer(pem)
   server.on('stream', (stream) => {
     stream.respond({
@@ -1084,8 +1041,8 @@ test('Issue#3065 - fix bad destroy handling (h2)', async (t) => {
 
     client.once('disconnect', (...args) => {
       const [,, err] = args
-      p.strictEqual(err.code, 'UND_ERR_INFO')
-      p.strictEqual(err.message, 'servername changed')
+      t.assert.strictEqual(err.code, 'UND_ERR_INFO')
+      t.assert.strictEqual(err.message, 'servername changed')
     })
 
     client.dispatch({
@@ -1110,10 +1067,10 @@ test('Issue#3065 - fix bad destroy handling (h2)', async (t) => {
       },
       onResponseEnd () {
         dispatches.push('onResponseEnd')
-        p.deepStrictEqual(dispatches, ['onRequestStart', 'onBodySent', 'onResponseStarted', 'onResponseStart1', 'onResponseData', 'onResponseEnd'])
+        t.assert.deepStrictEqual(dispatches, ['onRequestStart', 'onBodySent', 'onResponseStarted', 'onResponseStart1', 'onResponseData', 'onResponseEnd'])
       },
       onResponseError (_controller, err) {
-        p.ifError(err)
+        t.assert.ifError(err)
       }
     })
 
@@ -1140,13 +1097,11 @@ test('Issue#3065 - fix bad destroy handling (h2)', async (t) => {
       },
       onResponseEnd () {
         dispatches2.push('onResponseEnd')
-        p.deepStrictEqual(dispatches2, ['onRequestStart', 'onBodySent', 'onResponseStarted', 'onResponseStart2', 'onResponseData', 'onResponseEnd'])
+        t.assert.deepStrictEqual(dispatches2, ['onRequestStart', 'onBodySent', 'onResponseStarted', 'onResponseStart2', 'onResponseData', 'onResponseEnd'])
       },
       onResponseError (_controller, err) {
-        p.ifError(err)
+        t.assert.ifError(err)
       }
     })
   })
-
-  await p.completed
 })

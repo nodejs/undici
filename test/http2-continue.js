@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { createSecureServer } = require('node:http2')
 const { once } = require('node:events')
@@ -10,16 +9,16 @@ const pem = require('@metcoder95/https-pem')
 const { Client } = require('..')
 
 test('Should handle h2 continue', async t => {
-  t = tspl(t, { plan: 7 })
+  t.plan(7, { wait: true })
 
   const requestBody = []
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }), () => {})
   const responseBody = []
 
   server.on('checkContinue', (request, response) => {
-    t.strictEqual(request.headers.expect, '100-continue')
-    t.strictEqual(request.headers['x-my-header'], 'foo')
-    t.strictEqual(request.headers[':method'], 'POST')
+    t.assert.strictEqual(request.headers.expect, '100-continue')
+    t.assert.strictEqual(request.headers['x-my-header'], 'foo')
+    t.assert.strictEqual(request.headers[':method'], 'POST')
     response.writeContinue()
 
     request.on('data', chunk => requestBody.push(chunk))
@@ -45,7 +44,7 @@ test('Should handle h2 continue', async t => {
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -64,22 +63,20 @@ test('Should handle h2 continue', async t => {
 
   await once(response.body, 'end')
 
-  t.strictEqual(response.statusCode, 200)
-  t.strictEqual(response.headers['content-type'], 'text/plain; charset=utf-8')
-  t.strictEqual(response.headers['x-custom-h2'], 'foo')
-  t.strictEqual(Buffer.concat(responseBody).toString('utf-8'), 'hello h2!')
-
-  await t.completed
+  t.assert.strictEqual(response.statusCode, 200)
+  t.assert.strictEqual(response.headers['content-type'], 'text/plain; charset=utf-8')
+  t.assert.strictEqual(response.headers['x-custom-h2'], 'foo')
+  t.assert.strictEqual(Buffer.concat(responseBody).toString('utf-8'), 'hello h2!')
 })
 
 test('Should deliver an early final response to an Expect: 100-continue request without sending the body', async t => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   let requestBodyBytes = 0
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }), () => {})
 
   server.on('checkContinue', (request, response) => {
-    t.strictEqual(request.headers.expect, '100-continue')
+    t.assert.strictEqual(request.headers.expect, '100-continue')
     request.on('data', chunk => { requestBodyBytes += chunk.length })
 
     // Answer from the header fields alone; do not send 100 (Continue).
@@ -100,7 +97,7 @@ test('Should deliver an early final response to an Expect: 100-continue request 
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -114,9 +111,7 @@ test('Should deliver an early final response to an Expect: 100-continue request 
     expectContinue: true
   })
 
-  t.strictEqual(response.statusCode, 401)
-  t.strictEqual(await response.body.text(), 'denied')
-  t.strictEqual(requestBodyBytes, 0)
-
-  await t.completed
+  t.assert.strictEqual(response.statusCode, 401)
+  t.assert.strictEqual(await response.body.text(), 'denied')
+  t.assert.strictEqual(requestBodyBytes, 0)
 })

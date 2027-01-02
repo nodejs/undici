@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { createServer } = require('node:http')
 const { Writable } = require('node:stream')
@@ -26,7 +25,7 @@ const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
 // run borp with --timeout). Note: `node --test --test-timeout=0` disables that
 // timeout, so run this under the npm test scripts.
 test('RetryAgent resumes a backpressured body after a mid-stream connection drop', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   let requests = 0
   const server = createServer((req, res) => {
@@ -52,7 +51,7 @@ test('RetryAgent resumes a backpressured body after a mid-stream connection drop
   after(() => dispatcher.close())
 
   const { statusCode, body } = await request(`http://localhost:${server.address().port}`, { dispatcher })
-  t.strictEqual(statusCode, 200)
+  t.assert.strictEqual(statusCode, 200)
 
   // Slow consumer -> sustained backpressure on the resumed connection (the trigger).
   let received = 0
@@ -63,10 +62,8 @@ test('RetryAgent resumes a backpressured body after a mid-stream connection drop
 
   await pipeline(body, slow) // before the fix this never resolves
 
-  t.strictEqual(received, TOTAL)
-  t.ok(requests >= 2, 'the download was actually resumed on a new connection')
-
-  await t.completed
+  t.assert.strictEqual(received, TOTAL)
+  t.assert.ok(requests >= 2, 'the download was actually resumed on a new connection')
 })
 
 // Companion check on the abort path. A flowing consumer keeps the resumed
@@ -75,7 +72,7 @@ test('RetryAgent resumes a backpressured body after a mid-stream connection drop
 // the live connection; before it, it hit the dead original and the resumed
 // socket leaked. Bounded so a regression fails fast instead of waiting.
 test('RetryAgent aborts the resumed connection (not the dead original) after a drop', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   let resumeSocket = null
   let onResume
@@ -106,7 +103,7 @@ test('RetryAgent aborts the resumed connection (not the dead original) after a d
 
   const ac = new AbortController()
   const { statusCode, body } = await request(`http://localhost:${server.address().port}`, { dispatcher, signal: ac.signal })
-  t.strictEqual(statusCode, 200)
+  t.assert.strictEqual(statusCode, 200)
 
   body.on('data', () => {}).on('error', () => {}) // flowing consumer; swallow the abort error
 
@@ -121,7 +118,5 @@ test('RetryAgent aborts the resumed connection (not the dead original) after a d
   const wasClosed = await Promise.race([closed.then(() => true), bound])
   clearTimeout(timer)
 
-  t.ok(wasClosed, 'aborting closed the resumed connection, not the dead original')
-
-  await t.completed
+  t.assert.ok(wasClosed, 'aborting closed the resumed connection, not the dead original')
 })

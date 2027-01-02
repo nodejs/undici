@@ -1,14 +1,13 @@
 'use strict'
 
 const { test, after } = require('node:test')
-const { tspl } = require('@matteo.collina/tspl')
 const { Client } = require('../..')
 const { createServer } = require('node:http')
 
 const { closeServerAsPromise } = require('../utils/node-http')
 
 test('client does not hang when connector throws synchronously', async (t) => {
-  const p = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   // We need a server just so the URL resolves, but we'll never actually
   // connect because our custom connector throws before that.
@@ -27,22 +26,20 @@ test('client does not hang when connector throws synchronously', async (t) => {
 
     // First request should get the error from the throwing connector
     client.request({ path: '/', method: 'GET' }, (err) => {
-      p.ok(err instanceof Error)
-      p.strictEqual(err.message, 'connector boom')
+      t.assert.ok(err instanceof Error)
+      t.assert.strictEqual(err.message, 'connector boom')
 
       // Second request should also get an error and not hang
       client.request({ path: '/', method: 'GET' }, (err) => {
-        p.ok(err instanceof Error)
-        p.strictEqual(err.message, 'connector boom')
+        t.assert.ok(err instanceof Error)
+        t.assert.strictEqual(err.message, 'connector boom')
       })
     })
   })
-
-  await p.completed
 })
 
 test('client recovers after connector stops throwing', async (t) => {
-  const p = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     res.writeHead(200)
@@ -68,18 +65,16 @@ test('client recovers after connector stops throwing', async (t) => {
 
     // First request fails because connector throws
     client.request({ path: '/', method: 'GET' }, (err) => {
-      p.ok(err instanceof Error)
-      p.strictEqual(err.message, 'connector boom')
+      t.assert.ok(err instanceof Error)
+      t.assert.strictEqual(err.message, 'connector boom')
 
       // Now stop throwing so the next request can succeed
       shouldThrow = false
 
       client.request({ path: '/', method: 'GET' }, (err, data) => {
-        p.ifError(err)
-        p.strictEqual(data.statusCode, 200)
+        t.assert.ifError(err)
+        t.assert.strictEqual(data.statusCode, 200)
       })
     })
   })
-
-  await p.completed
 })

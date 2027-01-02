@@ -1,6 +1,5 @@
 'use strict'
 
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { Client, errors } = require('..')
 const net = require('node:net')
@@ -12,11 +11,11 @@ const { kBusy } = require('../lib/core/symbols')
 const SWITCHING_PROTOCOLS = 'HTTP/1.1 101 Switching Protocols\r\n'
 
 test('basic upgrade', async (t) => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6, { wait: true })
 
   const server = net.createServer({ joinDuplicateHeaders: true }, (c) => {
     c.on('data', (d) => {
-      t.ok(/upgrade: websocket/i.test(d))
+      t.assert.ok(/upgrade: websocket/i.test(d))
       c.write(SWITCHING_PROTOCOLS)
       c.write('hello: world\r\n')
       c.write('connection: upgrade\r\n')
@@ -42,9 +41,9 @@ test('basic upgrade', async (t) => {
       method: 'GET',
       protocol: 'Websocket'
     }, (err, data) => {
-      t.ifError(err)
+      t.assert.ifError(err)
 
-      t.strictEqual(signal.listenerCount('abort'), 0)
+      t.assert.strictEqual(signal.listenerCount('abort'), 0)
 
       const { headers, socket } = data
 
@@ -54,24 +53,22 @@ test('basic upgrade', async (t) => {
       })
 
       socket.on('close', () => {
-        t.strictEqual(recvData.toString(), 'Body')
+        t.assert.strictEqual(recvData.toString(), 'Body')
       })
 
-      t.deepStrictEqual(headers, {
+      t.assert.deepStrictEqual(headers, {
         hello: 'world',
         connection: 'upgrade',
         upgrade: 'websocket'
       })
       socket.end()
     })
-    t.strictEqual(signal.listenerCount('abort'), 1)
+    t.assert.strictEqual(signal.listenerCount('abort'), 1)
   })
-
-  await t.completed
 })
 
 test('basic upgrade promise', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = net.createServer({ joinDuplicateHeaders: true }, (c) => {
     c.on('data', (d) => {
@@ -105,22 +102,20 @@ test('basic upgrade promise', async (t) => {
     })
 
     socket.on('close', () => {
-      t.strictEqual(recvData.toString(), 'Body')
+      t.assert.strictEqual(recvData.toString(), 'Body')
     })
 
-    t.deepStrictEqual(headers, {
+    t.assert.deepStrictEqual(headers, {
       hello: 'world',
       connection: 'upgrade',
       upgrade: 'websocket'
     })
     socket.end()
   })
-
-  await t.completed
 })
 
 test('upgrade error', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const server = net.createServer({ joinDuplicateHeaders: true }, (c) => {
     c.on('data', (d) => {
@@ -148,42 +143,40 @@ test('upgrade error', async (t) => {
         protocol: 'Websocket'
       })
     } catch (err) {
-      t.ok(err)
+      t.assert.ok(err)
     }
   })
-
-  await t.completed
 })
 
 test('upgrade invalid opts', async (t) => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6)
 
   const client = new Client('http://localhost:5432')
 
   client.upgrade(null, err => {
-    t.ok(err instanceof errors.InvalidArgumentError)
-    t.strictEqual(err.message, 'invalid opts')
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.strictEqual(err.message, 'invalid opts')
   })
 
   try {
     client.upgrade(null, null)
-    t.fail()
+    t.assert.fail()
   } catch (err) {
-    t.ok(err instanceof errors.InvalidArgumentError)
-    t.strictEqual(err.message, 'invalid opts')
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.strictEqual(err.message, 'invalid opts')
   }
 
   try {
     client.upgrade({ path: '/' }, null)
-    t.fail()
+    t.assert.fail()
   } catch (err) {
-    t.ok(err instanceof errors.InvalidArgumentError)
-    t.strictEqual(err.message, 'invalid callback')
+    t.assert.ok(err instanceof errors.InvalidArgumentError)
+    t.assert.strictEqual(err.message, 'invalid callback')
   }
 })
 
 test('basic upgrade2', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = http.createServer({ joinDuplicateHeaders: true })
   server.on('upgrade', (req, c, head) => {
@@ -206,7 +199,7 @@ test('basic upgrade2', async (t) => {
       method: 'GET',
       protocol: 'Websocket'
     }, (err, data) => {
-      t.ifError(err)
+      t.assert.ifError(err)
 
       const { headers, socket } = data
 
@@ -216,10 +209,10 @@ test('basic upgrade2', async (t) => {
       })
 
       socket.on('close', () => {
-        t.strictEqual(recvData.toString(), 'Body')
+        t.assert.strictEqual(recvData.toString(), 'Body')
       })
 
-      t.deepStrictEqual(headers, {
+      t.assert.deepStrictEqual(headers, {
         hello: 'world',
         connection: 'upgrade',
         upgrade: 'websocket'
@@ -227,12 +220,10 @@ test('basic upgrade2', async (t) => {
       socket.end()
     })
   })
-
-  await t.completed
 })
 
 test('upgrade wait for empty pipeline', async (t) => {
-  t = tspl(t, { plan: 7 })
+  t.plan(7, { wait: true })
 
   let canConnect = false
   const server = http.createServer({ joinDuplicateHeaders: true }, (req, res) => {
@@ -240,7 +231,7 @@ test('upgrade wait for empty pipeline', async (t) => {
     canConnect = true
   })
   server.on('upgrade', (req, c, firstBodyChunk) => {
-    t.strictEqual(canConnect, true)
+    t.assert.strictEqual(canConnect, true)
     c.write(SWITCHING_PROTOCOLS)
     c.write('hello: world\r\n')
     c.write('connection: upgrade\r\n')
@@ -262,51 +253,49 @@ test('upgrade wait for empty pipeline', async (t) => {
       method: 'GET',
       blocking: false
     }, (err) => {
-      t.ifError(err)
+      t.assert.ifError(err)
     })
     client.once('connect', () => {
       process.nextTick(() => {
-        t.strictEqual(client[kBusy], false)
+        t.assert.strictEqual(client[kBusy], false)
 
         client.upgrade({
           path: '/'
         }, (err, { socket }) => {
-          t.ifError(err)
+          t.assert.ifError(err)
           let recvData = ''
           socket.on('data', (d) => {
             recvData += d
           })
 
           socket.on('end', () => {
-            t.strictEqual(recvData.toString(), 'Body')
+            t.assert.strictEqual(recvData.toString(), 'Body')
           })
 
           socket.write('Body')
           socket.end()
         })
-        t.strictEqual(client[kBusy], true)
+        t.assert.strictEqual(client[kBusy], true)
 
         client.request({
           path: '/',
           method: 'GET'
         }, (err) => {
-          t.ifError(err)
+          t.assert.ifError(err)
         })
       })
     })
   })
-
-  await t.completed
 })
 
 test('upgrade aborted', async (t) => {
-  t = tspl(t, { plan: 6 })
+  t.plan(6, { wait: true })
 
   const server = http.createServer({ joinDuplicateHeaders: true }, (req, res) => {
-    t.fail()
+    t.assert.fail()
   })
   server.on('upgrade', (req, c, firstBodyChunk) => {
-    t.fail()
+    t.assert.fail()
   })
   after(() => server.close())
 
@@ -322,24 +311,22 @@ test('upgrade aborted', async (t) => {
       signal,
       opaque: 'asd'
     }, (err, { opaque }) => {
-      t.strictEqual(opaque, 'asd')
-      t.ok(err instanceof errors.RequestAbortedError)
-      t.strictEqual(signal.listenerCount('abort'), 0)
+      t.assert.strictEqual(opaque, 'asd')
+      t.assert.ok(err instanceof errors.RequestAbortedError)
+      t.assert.strictEqual(signal.listenerCount('abort'), 0)
     })
-    t.strictEqual(client[kBusy], true)
-    t.strictEqual(signal.listenerCount('abort'), 1)
+    t.assert.strictEqual(client[kBusy], true)
+    t.assert.strictEqual(signal.listenerCount('abort'), 1)
     signal.emit('abort')
 
     client.close(() => {
-      t.ok(true, 'pass')
+      t.assert.ok(true, 'pass')
     })
   })
-
-  await t.completed
 })
 
 test('basic aborted after res', async (t) => {
-  t = tspl(t, { plan: 1 })
+  t.plan(1, { wait: true })
 
   const signal = new EE()
   const server = http.createServer({ joinDuplicateHeaders: true })
@@ -368,15 +355,13 @@ test('basic aborted after res', async (t) => {
       protocol: 'Websocket',
       signal
     }, (err) => {
-      t.ok(err instanceof errors.RequestAbortedError)
+      t.assert.ok(err instanceof errors.RequestAbortedError)
     })
   })
-
-  await t.completed
 })
 
 test('basic upgrade error', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = net.createServer({ joinDuplicateHeaders: true }, (c) => {
     c.on('data', (d) => {
@@ -403,19 +388,17 @@ test('basic upgrade error', async (t) => {
       method: 'GET',
       protocol: 'Websocket'
     }, (err, data) => {
-      t.ifError(err)
+      t.assert.ifError(err)
       data.socket.on('error', (err) => {
-        t.strictEqual(err, _err)
+        t.assert.strictEqual(err, _err)
       })
       throw _err
     })
   })
-
-  await t.completed
 })
 
 test('upgrade disconnect', async (t) => {
-  t = tspl(t, { plan: 3 })
+  t.plan(3, { wait: true })
 
   const server = net.createServer(connection => {
     connection.destroy()
@@ -428,28 +411,26 @@ test('upgrade disconnect', async (t) => {
     after(() => client.close())
 
     client.on('disconnect', (origin, [self], error) => {
-      t.strictEqual(client, self)
-      t.ok(error instanceof Error)
+      t.assert.strictEqual(client, self)
+      t.assert.ok(error instanceof Error)
     })
 
     client
       .upgrade({ path: '/', method: 'GET' })
       .then(() => {
-        t.fail()
+        t.assert.fail()
       })
       .catch(error => {
-        t.ok(error instanceof Error)
+        t.assert.ok(error instanceof Error)
       })
   })
-
-  await t.completed
 })
 
 test('upgrade invalid signal', async (t) => {
-  t = tspl(t, { plan: 2 })
+  t.plan(2, { wait: true })
 
   const server = net.createServer({ joinDuplicateHeaders: true }, () => {
-    t.fail()
+    t.assert.fail()
   })
   after(() => server.close())
 
@@ -458,7 +439,7 @@ test('upgrade invalid signal', async (t) => {
     after(() => client.destroy())
 
     client.on('disconnect', () => {
-      t.fail()
+      t.assert.fail()
     })
 
     client.upgrade({
@@ -468,10 +449,8 @@ test('upgrade invalid signal', async (t) => {
       signal: 'error',
       opaque: 'asd'
     }, (err, { opaque }) => {
-      t.strictEqual(opaque, 'asd')
-      t.ok(err instanceof errors.InvalidArgumentError)
+      t.assert.strictEqual(opaque, 'asd')
+      t.assert.ok(err instanceof errors.InvalidArgumentError)
     })
   })
-
-  await t.completed
 })

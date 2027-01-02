@@ -1,7 +1,6 @@
 'use strict'
 
 const assert = require('node:assert')
-const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { createSecureServer, constants } = require('node:http2')
 const { createReadStream, readFileSync } = require('node:fs')
@@ -13,7 +12,7 @@ const pem = require('@metcoder95/https-pem')
 const { Client, FormData, Response } = require('..')
 
 test('Should handle h2 request without body', async t => {
-  t = tspl(t, { plan: 9 })
+  t.plan(9, { wait: true })
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
   const expectedBody = ''
@@ -21,9 +20,9 @@ test('Should handle h2 request without body', async t => {
   const responseBody = []
 
   server.on('stream', async (stream, headers) => {
-    t.strictEqual(headers[':method'], 'POST')
-    t.strictEqual(headers[':path'], '/')
-    t.strictEqual(headers[':scheme'], 'https')
+    t.assert.strictEqual(headers[':method'], 'POST')
+    t.assert.strictEqual(headers[':path'], '/')
+    t.assert.strictEqual(headers[':scheme'], 'https')
 
     stream.respond({
       'content-type': 'text/plain; charset=utf-8',
@@ -51,7 +50,7 @@ test('Should handle h2 request without body', async t => {
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -67,25 +66,23 @@ test('Should handle h2 request without body', async t => {
     responseBody.push(chunk)
   }
 
-  t.strictEqual(response.statusCode, 200)
-  t.strictEqual(response.headers['content-type'], 'text/plain; charset=utf-8')
-  t.strictEqual(response.headers['x-custom-h2'], 'foo')
-  t.strictEqual(Buffer.concat(responseBody).toString('utf-8'), 'hello h2!')
-  t.strictEqual(requestChunks.length, 0)
-  t.strictEqual(Buffer.concat(requestChunks).toString('utf-8'), expectedBody)
-
-  await t.completed
+  t.assert.strictEqual(response.statusCode, 200)
+  t.assert.strictEqual(response.headers['content-type'], 'text/plain; charset=utf-8')
+  t.assert.strictEqual(response.headers['x-custom-h2'], 'foo')
+  t.assert.strictEqual(Buffer.concat(responseBody).toString('utf-8'), 'hello h2!')
+  t.assert.strictEqual(requestChunks.length, 0)
+  t.assert.strictEqual(Buffer.concat(requestChunks).toString('utf-8'), expectedBody)
 })
 
 test('Should send content-length: 0 for empty h2 requests with payload-expecting methods', async t => {
-  const assert = tspl(t, { plan: 18 })
+  t.plan(18, { wait: true })
   const methods = ['PUT', 'POST', 'PATCH', 'QUERY', 'PROPFIND', 'PROPPATCH']
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
 
   server.on('stream', (stream, headers) => {
-    assert.strictEqual(headers['content-length'], '0')
-    assert.ok(methods.includes(headers[':method']))
+    t.assert.strictEqual(headers['content-length'], '0')
+    t.assert.ok(methods.includes(headers[':method']))
 
     stream.respond({ ':status': 200 })
     stream.end('ok')
@@ -112,13 +109,11 @@ test('Should send content-length: 0 for empty h2 requests with payload-expecting
       body: ''
     })
 
-    assert.strictEqual(response.statusCode, 200)
+    t.assert.strictEqual(response.statusCode, 200)
 
     response.body.resume()
     await once(response.body, 'end')
   }
-
-  await assert.completed
 })
 
 test('Should end h2 zero-length request bodies with headers', async t => {
@@ -176,7 +171,7 @@ test('Should end h2 zero-length request bodies with headers', async t => {
 })
 
 test('Should handle h2 request with body (string or buffer) - dispatch', async t => {
-  t = tspl(t, { plan: 7 })
+  t.plan(7, { wait: true })
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
   const expectedBody = 'hello from client!'
@@ -208,7 +203,7 @@ test('Should handle h2 request with body (string or buffer) - dispatch', async t
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -224,38 +219,36 @@ test('Should handle h2 request with body (string or buffer) - dispatch', async t
     },
     {
       onRequestStart () {
-        t.ok(true, 'pass')
+        t.assert.ok(true, 'pass')
       },
       onResponseError (_controller, err) {
-        t.ifError(err)
+        t.assert.ifError(err)
       },
       onResponseStart (controller, statusCode) {
         const rawHeaders = controller.rawHeaders
-        t.strictEqual(statusCode, 200)
-        t.strictEqual(rawHeaders['content-type'], 'text/plain; charset=utf-8')
-        t.strictEqual(rawHeaders['x-custom-h2'], 'foo')
+        t.assert.strictEqual(statusCode, 200)
+        t.assert.strictEqual(rawHeaders['content-type'], 'text/plain; charset=utf-8')
+        t.assert.strictEqual(rawHeaders['x-custom-h2'], 'foo')
       },
       onResponseData (_controller, chunk) {
         response.push(chunk)
       },
       onBodySent (body) {
-        t.strictEqual(body.toString('utf-8'), expectedBody)
+        t.assert.strictEqual(body.toString('utf-8'), expectedBody)
       },
       onResponseEnd () {
-        t.strictEqual(Buffer.concat(response).toString('utf-8'), 'hello h2!')
-        t.strictEqual(
+        t.assert.strictEqual(Buffer.concat(response).toString('utf-8'), 'hello h2!')
+        t.assert.strictEqual(
           Buffer.concat(requestBody).toString('utf-8'),
           'hello from client!'
         )
       }
     }
   )
-
-  await t.completed
 })
 
 test('Should handle h2 request raw response headers', async t => {
-  t = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
 
@@ -282,7 +275,7 @@ test('Should handle h2 request raw response headers', async t => {
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -302,16 +295,14 @@ test('Should handle h2 request raw response headers', async t => {
     rawHeaders[headers[i]] = headers[i + 1]
   }
 
-  t.strictEqual(statusCode, 200)
-  t.strictEqual(Array.isArray(headers), true)
-  t.strictEqual(rawHeaders['content-type'], 'text/plain; charset=utf-8')
-  t.strictEqual(rawHeaders['x-custom-h2'], 'foo')
-
-  await t.completed
+  t.assert.strictEqual(statusCode, 200)
+  t.assert.strictEqual(Array.isArray(headers), true)
+  t.assert.strictEqual(rawHeaders['content-type'], 'text/plain; charset=utf-8')
+  t.assert.strictEqual(rawHeaders['x-custom-h2'], 'foo')
 })
 
 test('Should handle h2 request with body (stream)', async t => {
-  t = tspl(t, { plan: 8 })
+  t.plan(8, { wait: true })
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
   const expectedBody = readFileSync(__filename, 'utf-8')
@@ -320,9 +311,9 @@ test('Should handle h2 request with body (stream)', async t => {
   const responseBody = []
 
   server.on('stream', async (stream, headers) => {
-    t.strictEqual(headers[':method'], 'PUT')
-    t.strictEqual(headers[':path'], '/')
-    t.strictEqual(headers[':scheme'], 'https')
+    t.assert.strictEqual(headers[':method'], 'PUT')
+    t.assert.strictEqual(headers[':path'], '/')
+    t.assert.strictEqual(headers[':scheme'], 'https')
 
     stream.respond({
       'content-type': 'text/plain; charset=utf-8',
@@ -350,7 +341,7 @@ test('Should handle h2 request with body (stream)', async t => {
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -367,13 +358,11 @@ test('Should handle h2 request with body (stream)', async t => {
     responseBody.push(chunk)
   }
 
-  t.strictEqual(response.statusCode, 200)
-  t.strictEqual(response.headers['content-type'], 'text/plain; charset=utf-8')
-  t.strictEqual(response.headers['x-custom-h2'], 'foo')
-  t.strictEqual(Buffer.concat(responseBody).toString('utf-8'), 'hello h2!')
-  t.strictEqual(Buffer.concat(requestChunks).toString('utf-8'), expectedBody)
-
-  await t.completed
+  t.assert.strictEqual(response.statusCode, 200)
+  t.assert.strictEqual(response.headers['content-type'], 'text/plain; charset=utf-8')
+  t.assert.strictEqual(response.headers['x-custom-h2'], 'foo')
+  t.assert.strictEqual(Buffer.concat(responseBody).toString('utf-8'), 'hello h2!')
+  t.assert.strictEqual(Buffer.concat(requestChunks).toString('utf-8'), expectedBody)
 })
 
 test('Should handle h2 GET and HEAD requests with body', async () => {
@@ -452,7 +441,7 @@ test('Should handle h2 GET and HEAD requests with body', async () => {
 })
 
 test('Should handle h2 request with body (iterable)', async t => {
-  t = tspl(t, { plan: 8 })
+  t.plan(8, { wait: true })
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
   const expectedBody = 'hello'
@@ -470,9 +459,9 @@ test('Should handle h2 request with body (iterable)', async t => {
   }
 
   server.on('stream', (stream, headers) => {
-    t.strictEqual(headers[':method'], 'POST')
-    t.strictEqual(headers[':path'], '/')
-    t.strictEqual(headers[':scheme'], 'https')
+    t.assert.strictEqual(headers[':method'], 'POST')
+    t.assert.strictEqual(headers[':path'], '/')
+    t.assert.strictEqual(headers[':scheme'], 'https')
 
     stream.on('data', chunk => requestChunks.push(chunk))
 
@@ -498,7 +487,7 @@ test('Should handle h2 request with body (iterable)', async t => {
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -517,17 +506,15 @@ test('Should handle h2 request with body (iterable)', async t => {
 
   await once(response.body, 'end')
 
-  t.strictEqual(response.statusCode, 200)
-  t.strictEqual(response.headers['content-type'], 'text/plain; charset=utf-8')
-  t.strictEqual(response.headers['x-custom-h2'], 'foo')
-  t.strictEqual(Buffer.concat(responseBody).toString('utf-8'), 'hello h2!')
-  t.strictEqual(Buffer.concat(requestChunks).toString('utf-8'), expectedBody)
-
-  await t.completed
+  t.assert.strictEqual(response.statusCode, 200)
+  t.assert.strictEqual(response.headers['content-type'], 'text/plain; charset=utf-8')
+  t.assert.strictEqual(response.headers['x-custom-h2'], 'foo')
+  t.assert.strictEqual(Buffer.concat(responseBody).toString('utf-8'), 'hello h2!')
+  t.assert.strictEqual(Buffer.concat(requestChunks).toString('utf-8'), expectedBody)
 })
 
 test('Should handle h2 request with body (Blob)', async t => {
-  t = tspl(t, { plan: 8 })
+  t.plan(8, { wait: true })
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
   const expectedBody = 'asd'
@@ -538,9 +525,9 @@ test('Should handle h2 request with body (Blob)', async t => {
   })
 
   server.on('stream', (stream, headers) => {
-    t.strictEqual(headers[':method'], 'POST')
-    t.strictEqual(headers[':path'], '/')
-    t.strictEqual(headers[':scheme'], 'https')
+    t.assert.strictEqual(headers[':method'], 'POST')
+    t.assert.strictEqual(headers[':path'], '/')
+    t.assert.strictEqual(headers[':scheme'], 'https')
 
     stream.on('data', chunk => requestChunks.push(chunk))
 
@@ -566,7 +553,7 @@ test('Should handle h2 request with body (Blob)', async t => {
 
   client.on('disconnect', () => {
     if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
+      t.assert.fail('unexpected disconnect')
     }
   })
 
@@ -585,18 +572,16 @@ test('Should handle h2 request with body (Blob)', async t => {
 
   await once(response.body, 'end')
 
-  t.strictEqual(response.statusCode, 200)
-  t.strictEqual(response.headers['content-type'], 'text/plain; charset=utf-8')
-  t.strictEqual(response.headers['x-custom-h2'], 'foo')
-  t.strictEqual(Buffer.concat(responseBody).toString('utf-8'), 'hello h2!')
-  t.strictEqual(Buffer.concat(requestChunks).toString('utf-8'), expectedBody)
-
-  await t.completed
+  t.assert.strictEqual(response.statusCode, 200)
+  t.assert.strictEqual(response.headers['content-type'], 'text/plain; charset=utf-8')
+  t.assert.strictEqual(response.headers['x-custom-h2'], 'foo')
+  t.assert.strictEqual(Buffer.concat(responseBody).toString('utf-8'), 'hello h2!')
+  t.assert.strictEqual(Buffer.concat(requestChunks).toString('utf-8'), expectedBody)
 })
 
 test('Should handle h2 request with body (Blob:ArrayBuffer)',
   async t => {
-    t = tspl(t, { plan: 8 })
+    t.plan(8, { wait: true })
 
     const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
     const expectedBody = 'hello'
@@ -608,9 +593,9 @@ test('Should handle h2 request with body (Blob:ArrayBuffer)',
     buf.copy(new Uint8Array(body))
 
     server.on('stream', (stream, headers) => {
-      t.strictEqual(headers[':method'], 'POST')
-      t.strictEqual(headers[':path'], '/')
-      t.strictEqual(headers[':scheme'], 'https')
+      t.assert.strictEqual(headers[':method'], 'POST')
+      t.assert.strictEqual(headers[':path'], '/')
+      t.assert.strictEqual(headers[':scheme'], 'https')
 
       stream.on('data', chunk => requestChunks.push(chunk))
 
@@ -636,7 +621,7 @@ test('Should handle h2 request with body (Blob:ArrayBuffer)',
 
     client.on('disconnect', () => {
       if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
+        t.assert.fail('unexpected disconnect')
       }
     })
 
@@ -655,25 +640,23 @@ test('Should handle h2 request with body (Blob:ArrayBuffer)',
 
     await once(response.body, 'end')
 
-    t.strictEqual(response.statusCode, 200)
-    t.strictEqual(response.headers['content-type'], 'text/plain; charset=utf-8')
-    t.strictEqual(response.headers['x-custom-h2'], 'foo')
-    t.strictEqual(Buffer.concat(responseBody).toString('utf-8'), 'hello h2!')
-    t.strictEqual(Buffer.concat(requestChunks).toString('utf-8'), expectedBody)
-
-    await t.completed
+    t.assert.strictEqual(response.statusCode, 200)
+    t.assert.strictEqual(response.headers['content-type'], 'text/plain; charset=utf-8')
+    t.assert.strictEqual(response.headers['x-custom-h2'], 'foo')
+    t.assert.strictEqual(Buffer.concat(responseBody).toString('utf-8'), 'hello h2!')
+    t.assert.strictEqual(Buffer.concat(requestChunks).toString('utf-8'), expectedBody)
   }
 )
 
 test('#3803 - sending FormData bodies works', async (t) => {
-  const assert = tspl(t, { plan: 4 })
+  t.plan(4, { wait: true })
 
   const server = createSecureServer(await pem.generate({ opts: { keySize: 2048 } }))
   server.on('stream', async (stream, headers) => {
     const contentLength = Number(headers['content-length'])
 
-    assert.ok(!Number.isNaN(contentLength))
-    assert.ok(headers['content-type']?.startsWith('multipart/form-data; boundary='))
+    t.assert.ok(!Number.isNaN(contentLength))
+    t.assert.ok(headers['content-type']?.startsWith('multipart/form-data; boundary='))
 
     stream.respond({ ':status': 200 })
 
@@ -683,8 +666,8 @@ test('#3803 - sending FormData bodies works', async (t) => {
       }
     }).formData()
 
-    assert.deepEqual(fd.get('a'), 'b')
-    assert.deepEqual(fd.get('c').name, 'e.fgh')
+    t.assert.deepEqual(fd.get('a'), 'b')
+    t.assert.deepEqual(fd.get('c').name, 'e.fgh')
 
     stream.end()
   })
@@ -712,6 +695,4 @@ test('#3803 - sending FormData bodies works', async (t) => {
     method: 'POST',
     body: fd
   })
-
-  await assert.completed
 })
