@@ -83,6 +83,8 @@ describe('parseHttpDate', () => {
   test('asctime()', (t) => {
     const values = {
       'Sun Nov  6 08:49:37 1994': new Date(Date.UTC(1994, 10, 6, 8, 49, 37)),
+      'Sun Nov  6 08.49:37 1994': undefined, // Invalid separator
+      'Sun Nov  6 08:49.37 1994': undefined, // Invalid separator
       'Fri Aug 18 02:01:18 1950': new Date(Date.UTC(1950, 7, 18, 2, 1, 18)),
       'Wed Dec 11 23:20:57 2024': new Date(Date.UTC(2024, 11, 11, 23, 20, 57)),
 
