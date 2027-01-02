@@ -1,6 +1,6 @@
 import { Socket } from 'node:net'
 import { expectAssignable } from 'tsd'
-import { DiagnosticsChannel, buildConnector } from '../..'
+import { DiagnosticsChannel, WebSocket, buildConnector } from '../..'
 
 const request = {
   origin: '',
@@ -80,4 +80,32 @@ expectAssignable<DiagnosticsChannel.ClientConnectErrorMessage>({
     options: buildConnector.Options,
     callback: buildConnector.Callback
   ) => new Socket()
+})
+
+const websocket = new WebSocket('ws://localhost')
+expectAssignable<DiagnosticsChannel.WebSocketCreatedMessage>({
+  websocket,
+  url: 'ws://localhost/'
+})
+expectAssignable<DiagnosticsChannel.WebSocketHandshakeRequestMessage>({
+  websocket,
+  request: {
+    headers: {
+      'sec-websocket-version': '13'
+    }
+  }
+})
+expectAssignable<DiagnosticsChannel.WebSocketFrameSentMessage>({
+  websocket,
+  opcode: 1,
+  payloadData: Buffer.from('hello')
+})
+expectAssignable<DiagnosticsChannel.WebSocketFrameReceivedMessage>({
+  websocket,
+  opcode: 1,
+  payloadData: Buffer.from('hello')
+})
+expectAssignable<DiagnosticsChannel.WebSocketFrameErrorMessage>({
+  websocket,
+  error: new Error('Invalid frame')
 })
