@@ -2524,3 +2524,34 @@ test('Should handle a 1xx response before the final response', async t => {
   t.equal(response.status, 200)
   t.equal(await response.text(), 'ok')
 })
+
+test('#6060 - Should skip DNS lookup for IPv6 literal origins', async context => {
+  const t = tspl(context, { plan: 3 })
+
+  const server = createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'text/plain' })
+    res.end('ok')
+  })
+
+  server.listen(0, '::1')
+  await once(server, 'listening')
+
+  let lookupCalls = 0
+  const dispatcher = new Agent().compose(dns({
+    lookup (_origin, _opts, cb) {
+      lookupCalls++
+      cb(new Error('lookup should not be called for IP literals'))
+    }
+  }))
+
+  context.after(async () => {
+    await dispatcher.close()
+    await new Promise(resolve => server.close(resolve))
+  })
+
+  const response = await request(`http://[::1]:${server.address().port}/`, { dispatcher })
+
+  t.equal(lookupCalls, 0)
+  t.equal(response.statusCode, 200)
+  t.equal(await response.body.text(), 'ok')
+})
