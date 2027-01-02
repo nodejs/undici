@@ -711,3 +711,63 @@ test('Receiving non-Latin1 headers', async (t) => {
   t.assert.deepStrictEqual(cdHeaders, ContentDisposition)
   t.assert.deepStrictEqual(lengths, [30, 34, 94, 104, 90])
 })
+
+test('an empty chunk does not stop the response body', { timeout: 10_000 }, async (t) => {
+  const dispatcher = new Agent()
+  t.after(() => dispatcher.close())
+  dispatcher.dispatch = (opts, handler) => {
+    const controller = { rawHeaders: [], pause () {}, resume () {}, abort () {} }
+    handler.onRequestStart(controller)
+    handler.onResponseStart(controller, 200, {}, 'OK')
+    for (const chunk of ['', 'hello', '', ' world', '']) {
+      handler.onResponseData(controller, Buffer.from(chunk))
+    }
+    handler.onResponseEnd(controller, {})
+    return true
+  }
+
+  const response = await fetch('http://localhost', { dispatcher })
+  t.assert.strictEqual(await response.text(), 'hello world')
+})
+
+test('the server closes in the middle of the response body', async (t) => {
+  const server = createServer((req, res) => {
+    res.writeHead(200, { 'content-length': 100 })
+    res.write('partial')
+    setTimeout(() => res.destroy(), 50)
+  }).listen(0)
+  t.after(closeServerAsPromise(server))
+  await once(server, 'listening')
+
+  const response = await fetch(`http://localhost:${server.address().port}`)
+  await t.assert.rejects(response.text(), { name: 'TypeError', message: 'terminated' })
+})
+
+test('a slow reader stops the server, and then gets the whole body', { timeout: 30_000 }, async (t) => {
+  const total = 1024 // 64 MiB, more than the socket buffers hold
+  let sent = 0
+  const server = createServer(async (req, res) => {
+    for (; sent < total; sent++) {
+      if (!res.write(Buffer.alloc(64 * 1024, sent % 251))) {
+        await once(res, 'drain')
+      }
+    }
+    res.end()
+  }).listen(0)
+  t.after(closeServerAsPromise(server))
+  await once(server, 'listening')
+
+  const response = await fetch(`http://localhost:${server.address().port}`)
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  t.assert.ok(sent < total)
+
+  const hash = createHash('sha256')
+  for await (const chunk of response.body) {
+    hash.update(chunk)
+  }
+  const expected = createHash('sha256')
+  for (let i = 0; i < total; i++) {
+    expected.update(Buffer.alloc(64 * 1024, i % 251))
+  }
+  t.assert.strictEqual(hash.digest('hex'), expected.digest('hex'))
+})

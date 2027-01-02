@@ -2301,8 +2301,7 @@
             },
             {
               "name": "Object.prototype.highWaterMark accessor returning invalid value should not affect stream creation by 'fetch'",
-              "success": false,
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: fetch failed\""
+              "success": true
             },
             {
               "name": "Object.prototype.highWaterMark accessor returning invalid value should not affect stream creation by 'request'",
@@ -2442,8 +2441,7 @@
             },
             {
               "name": "throwing Object.prototype.highWaterMark accessor should not affect stream creation by 'fetch'",
-              "success": false,
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: fetch failed\""
+              "success": true
             },
             {
               "name": "throwing Object.prototype.highWaterMark accessor should not affect stream creation by 'request'",
