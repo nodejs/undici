@@ -222,6 +222,10 @@ describe('A connector should enforce maxCachedSessions across hostnames', () => 
       rejectUnauthorized: false
     })
 
+    // The connector only holds the sessions weakly. Keep them alive so that a
+    // garbage collection between two connections cannot empty the cache.
+    const sessions = []
+
     async function connectOnce ({ hostname, port }) {
       const { promise, resolve, reject } = Promise.withResolvers()
 
@@ -233,6 +237,7 @@ describe('A connector should enforce maxCachedSessions across hostnames', () => 
 
         const reused = socket.isSessionReused()
 
+        socket.on('session', (session) => sessions.push(session))
         socket.on('error', reject)
         socket.on('end', () => resolve(reused))
         socket.resume()

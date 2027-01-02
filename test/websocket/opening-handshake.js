@@ -189,6 +189,8 @@ test('WebSocket over H2 fails the handshake when the extended CONNECT response i
       session.on('close', () => sessions.delete(session))
     })
     .on('stream', (stream) => {
+      // Node.js v27+ errors the stream once the client resets it.
+      stream.on('error', () => {})
       stream.respond({ ':status': 401 })
       stream.end()
     })

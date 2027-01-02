@@ -519,6 +519,10 @@ describe('cache interceptor with async store', () => {
       }
     })
 
+    // Node.js v27 raised the default keepAliveTimeout to 65s. With the clock
+    // faked, the setImmediate that validates an idle keep-alive socket never
+    // runs, so keep the connection expiring when the clock is advanced.
+    server.keepAliveTimeout = 5000
     server.listen(0)
     await once(server, 'listening')
 
@@ -656,6 +660,10 @@ describe('cache interceptor with async store', () => {
       res.end('hello world ' + requestCount++)
     })
 
+    // Node.js v27 raised the default keepAliveTimeout to 65s. With the clock
+    // faked, the setImmediate that validates an idle keep-alive socket never
+    // runs, so keep the connection expiring when the clock is advanced.
+    server.keepAliveTimeout = 5000
     server.listen(0)
     await once(server, 'listening')
 
@@ -718,6 +726,10 @@ describe('cache interceptor with async store', () => {
       }
     })
 
+    // Node.js v27 raised the default keepAliveTimeout to 65s. With the clock
+    // faked, the setImmediate that validates an idle keep-alive socket never
+    // runs, so keep the connection expiring when the clock is advanced.
+    server.keepAliveTimeout = 5000
     server.listen(0)
     await once(server, 'listening')
 

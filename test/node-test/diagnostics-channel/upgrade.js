@@ -21,7 +21,8 @@ const requestChannels = {
 }
 
 function onExpectedTeardownError (error) {
-  if (error.code !== 'ECONNRESET') {
+  // Node.js v27+ errors a stream that is reset before its readable side ended.
+  if (error.code !== 'ECONNRESET' && error.code !== 'ERR_HTTP2_STREAM_ABORTED') {
     throw error
   }
 }
