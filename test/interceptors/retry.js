@@ -1253,3 +1253,43 @@ test('Should keep request headers given as an array of pairs when resuming', asy
     ['x-foo', 'bar']
   ].sort())
 })
+
+for (const [name, retryLength, expected] of [
+  ['the same length', 5, 'hello'],
+  ['a different length', 6, null]
+]) {
+  test(`Should handle a 200 with ${name} when retrying before the first body byte`, async t => {
+    let attempts = 0
+    const server = createServer((req, res) => {
+      if (++attempts === 1) {
+        res.writeHead(200, { 'content-length': '5' })
+        res.flushHeaders()
+        setTimeout(() => res.destroy(), 50)
+      } else {
+        res.writeHead(200, { 'content-length': retryLength })
+        res.end('hello!'.slice(0, retryLength))
+      }
+    })
+
+    server.listen(0)
+    await once(server, 'listening')
+
+    const client = new Client(`http://localhost:${server.address().port}`)
+      .compose(retry({ minTimeout: 1 }))
+
+    after(async () => {
+      await client.close()
+      server.close()
+    })
+
+    const { statusCode, body } = await client.request({ method: 'GET', path: '/' })
+    assert.strictEqual(statusCode, 200)
+
+    if (expected === null) {
+      await assert.rejects(body.text(), { message: 'Content-Range mismatch' })
+    } else {
+      assert.strictEqual(await body.text(), expected)
+    }
+    assert.strictEqual(attempts, 2)
+  })
+}
