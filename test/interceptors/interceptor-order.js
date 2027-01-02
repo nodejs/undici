@@ -31,6 +31,27 @@ test('compose rejects cache composed before redirect', () => {
   )
 })
 
+test('compose rejects more than one redirect together with cache', () => {
+  assert.throws(
+    () => new Agent().compose(redirect(), redirect(), cache()),
+    /cannot be composed with more than one redirect interceptor/
+  )
+
+  assert.throws(
+    () => new Agent().compose(redirect(), deduplicate(), redirect(), cache()),
+    /cannot be composed with more than one redirect interceptor/
+  )
+
+  assert.throws(
+    () => new Agent().compose(redirect(), cache(), redirect()),
+    /cannot be composed with more than one redirect interceptor/
+  )
+})
+
+test('compose allows more than one redirect without cache', () => {
+  assert.doesNotThrow(() => new Agent().compose(redirect(), redirect()))
+})
+
 test('compose allows cache composed after redirect regardless of deduplicate position', () => {
   assert.doesNotThrow(() => new Agent().compose(redirect(), cache()))
   assert.doesNotThrow(() => new Agent().compose(redirect(), deduplicate(), cache()))

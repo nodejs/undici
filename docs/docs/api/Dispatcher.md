@@ -721,7 +721,8 @@ cross-origin / credential-bearing redirect guards are silently disabled.
 This allows an attacker-controlled or cross-principal redirect response to be
 stored under the trusted origin's cache key and replayed to unrelated callers
 (see GHSA-75VM-9G8F-99J4, GHSA-MQG3-3V4R-CM32, GHSA-4W7W-5XRC-9H26 and
-GHSA-7XG3-FPHP-28HG).
+GHSA-7XG3-FPHP-28HG). For the same reason, `compose()` throws when more than
+one `redirect` interceptor is composed together with `cache`.
 
 ```js
 // Correct: cache is composed after redirect.
