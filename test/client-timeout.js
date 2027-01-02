@@ -3,6 +3,7 @@
 const { tspl } = require('@matteo.collina/tspl')
 const { test, after } = require('node:test')
 const { Client, errors } = require('..')
+const { guardAgainstUnexpectedDisconnect } = require('./utils/h2-disconnect-guard')
 const EventEmitter = require('node:events')
 const { createServer } = require('node:http')
 const { Readable } = require('node:stream')
@@ -237,11 +238,7 @@ test('parser resume with no body timeout', async (t) => {
     })
     after(() => client.destroy())
 
-    client.on('disconnect', () => {
-      if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
-      }
-    })
+    guardAgainstUnexpectedDisconnect(t, client)
 
     client.dispatch({
       path: '/',

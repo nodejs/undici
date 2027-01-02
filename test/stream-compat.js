@@ -3,6 +3,7 @@
 const { tspl } = require('@matteo.collina/tspl')
 const { test } = require('node:test')
 const { Client } = require('..')
+const { guardAgainstUnexpectedDisconnect } = require('./utils/h2-disconnect-guard')
 const { createServer } = require('node:http')
 const { once } = require('node:events')
 const { Readable } = require('node:stream')
@@ -63,11 +64,7 @@ test('IncomingMessage', async (t) => {
   await once(server, 'listening')
 
   const proxyClient = new Client(`http://localhost:${server.address().port}`)
-  proxyClient.on('disconnect', () => {
-    if (!proxyClient.closed && !proxyClient.destroyed) {
-      t.fail('unexpected disconnect')
-    }
-  })
+  guardAgainstUnexpectedDisconnect(t, proxyClient)
 
   const proxy = createServer({ joinDuplicateHeaders: true }, (req, res) => {
     proxyClient.request({
@@ -88,11 +85,7 @@ test('IncomingMessage', async (t) => {
   await once(proxy, 'listening')
 
   const client = new Client(`http://localhost:${proxy.address().port}`)
-  client.on('disconnect', () => {
-    if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
-    }
-  })
+  guardAgainstUnexpectedDisconnect(t, client)
 
   ctx.after(async () => {
     await client.destroy()

@@ -8,6 +8,7 @@ const { once } = require('node:events')
 const pem = require('@metcoder95/https-pem')
 
 const { Client } = require('..')
+const { guardAgainstUnexpectedDisconnect } = require('./utils/h2-disconnect-guard')
 
 test('Should handle h2 continue', async t => {
   t = tspl(t, { plan: 7 })
@@ -43,11 +44,7 @@ test('Should handle h2 continue', async t => {
   })
   after(() => client.close())
 
-  client.on('disconnect', () => {
-    if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
-    }
-  })
+  guardAgainstUnexpectedDisconnect(t, client)
 
   const response = await client.request({
     path: '/',
@@ -98,11 +95,7 @@ test('Should deliver an early final response to an Expect: 100-continue request 
   })
   after(() => client.close())
 
-  client.on('disconnect', () => {
-    if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
-    }
-  })
+  guardAgainstUnexpectedDisconnect(t, client)
 
   const response = await client.request({
     path: '/',

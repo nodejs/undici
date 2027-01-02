@@ -3,6 +3,7 @@
 const { tspl } = require('@matteo.collina/tspl')
 const { test } = require('node:test')
 const { Client, Pool } = require('..')
+const { guardAgainstUnexpectedDisconnect } = require('./utils/h2-disconnect-guard')
 const { createServer } = require('node:http')
 const { createProxy } = require('proxy')
 
@@ -23,11 +24,7 @@ test('connect through proxy', async (t) => {
 
   const client = new Client(proxyUrl)
 
-  client.on('disconnect', () => {
-    if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
-    }
-  })
+  guardAgainstUnexpectedDisconnect(t, client)
 
   const response = await client.request({
     method: 'GET',
@@ -68,11 +65,7 @@ test('connect through proxy with auth', async (t) => {
 
   const client = new Client(proxyUrl)
 
-  client.on('disconnect', () => {
-    if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
-    }
-  })
+  guardAgainstUnexpectedDisconnect(t, client)
 
   const response = await client.request({
     method: 'GET',
@@ -114,11 +107,7 @@ test('connect through proxy with auth but invalid credentials', async (t) => {
 
   const client = new Client(proxyUrl)
 
-  client.on('disconnect', () => {
-    if (!client.closed && !client.destroyed) {
-      t.fail('unexpected disconnect')
-    }
-  })
+  guardAgainstUnexpectedDisconnect(t, client)
 
   const response = await client.request({
     method: 'GET',
@@ -152,11 +141,7 @@ test('connect through proxy (with pool)', async (t) => {
 
   const pool = new Pool(proxyUrl)
 
-  pool.on('disconnect', () => {
-    if (!pool.closed && !pool.destroyed) {
-      t.fail('unexpected disconnect')
-    }
-  })
+  guardAgainstUnexpectedDisconnect(t, pool)
 
   const response = await pool.request({
     method: 'GET',

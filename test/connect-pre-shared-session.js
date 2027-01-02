@@ -3,6 +3,7 @@
 const { tspl } = require('@matteo.collina/tspl')
 const { test, after, mock } = require('node:test')
 const { Client } = require('..')
+const { guardAgainstUnexpectedDisconnect } = require('./utils/h2-disconnect-guard')
 const { createServer } = require('node:https')
 const pem = require('@metcoder95/https-pem')
 const tls = require('node:tls')
@@ -31,11 +32,7 @@ test('custom session passed to client will be used in tls connect call', async (
     })
     after(() => client.close())
 
-    client.on('disconnect', () => {
-      if (!client.closed && !client.destroyed) {
-        t.fail('unexpected disconnect')
-      }
-    })
+    guardAgainstUnexpectedDisconnect(t, client)
 
     const { statusCode, headers, body } = await client.request({
       path: '/',

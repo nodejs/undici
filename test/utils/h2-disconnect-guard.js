@@ -1,6 +1,6 @@
 'use strict'
 
-// The client drops an idle h2 socket itself once keepAliveTimeout elapses and
+// The client drops an idle socket itself once keepAliveTimeout elapses and
 // reconnects transparently on the next request. A saturated CI runner can
 // stretch the gap between two requests past that deadline, so this is a
 // disconnect the test caused, not one the peer forced on it.
