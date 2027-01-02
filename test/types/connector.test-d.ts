@@ -1,4 +1,4 @@
-import { expectAssignable } from 'tsd'
+import { expectAssignable, expectError } from 'tsd'
 import { Client, buildConnector } from '../..'
 import { TLSSocket } from 'node:tls'
 import { Socket } from 'node:net'
@@ -38,3 +38,11 @@ expectAssignable<buildConnector.Options>({
   socketPath: '/var/run/undici.sock',
   httpSocket: new Socket()
 })
+
+// Options buildConnector() rejects at runtime must not type check.
+expectError<buildConnector.BuildOptions>({ allowHalfOpen: true })
+expectError<buildConnector.BuildOptions>({ ALPNProtocols: ['h2'] })
+expectError<buildConnector.BuildOptions>({ port: 443 })
+expectError<buildConnector.BuildOptions>({ host: 'example.com' })
+expectError<buildConnector.BuildOptions>({ socket: new Socket() })
+expectError<buildConnector.BuildOptions>({ localAddress: '127.0.0.1' })
