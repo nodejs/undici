@@ -18,6 +18,8 @@ const {
   ErrorEvent,
   createFastMessageEvent,
   EventSource,
+  Agent,
+  ProxyAgent,
   EnvHttpProxyAgent,
   getGlobalDispatcher,
   setGlobalDispatcher
@@ -43,6 +45,8 @@ test('bundle sets constructor.name and .name properly', (t) => {
   t.assert.strictEqual(ErrorEvent.name, 'ErrorEvent')
   t.assert.strictEqual(createFastMessageEvent.name, 'createFastMessageEvent')
   t.assert.strictEqual(EventSource.name, 'EventSource')
+  t.assert.strictEqual(Agent.name, 'Agent')
+  t.assert.strictEqual(ProxyAgent.name, 'ProxyAgent')
   t.assert.strictEqual(EnvHttpProxyAgent.name, 'EnvHttpProxyAgent')
   t.assert.strictEqual(getGlobalDispatcher.name, 'getGlobalDispatcher')
   t.assert.strictEqual(setGlobalDispatcher.name, 'setGlobalDispatcher')
