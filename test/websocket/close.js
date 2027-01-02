@@ -1,5 +1,7 @@
 'use strict'
 
+const { createHash } = require('node:crypto')
+const net = require('node:net')
 const { tspl } = require('@matteo.collina/tspl')
 const { describe, test, after } = require('node:test')
 const { WebSocketServer } = require('ws')
@@ -38,6 +40,44 @@ describe('Close', () => {
 
       const ws = new WebSocket(`ws://localhost:${server.address().port}`)
       ws.addEventListener('open', () => ws.close(1000, 'Goodbye'))
+    })
+  })
+
+  test('Close frame in response echoes the received code and reason', (t) => {
+    return new Promise((resolve) => {
+      const server = net.createServer((socket) => {
+        socket.once('data', (head) => {
+          const key = /sec-websocket-key: (.*)\r\n/i.exec(String(head))[1]
+          const accept = createHash('sha1')
+            .update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
+            .digest('base64')
+
+          socket.write(
+            'HTTP/1.1 101 Switching Protocols\r\n' +
+            'Connection: Upgrade\r\n' +
+            'Upgrade: websocket\r\n' +
+            `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
+          )
+          socket.write(Buffer.concat([Buffer.from([0x88, 5, 0x03, 0xe8]), Buffer.from('bye')]))
+
+          socket.once('data', (frame) => {
+            const length = frame[1] & 127
+            const mask = frame.subarray(2, 6)
+            const body = frame.subarray(6, 6 + length).map((byte, i) => byte ^ mask[i % 4])
+
+            t.assert.strictEqual(body.readUInt16BE(0), 1000)
+            t.assert.strictEqual(body.subarray(2).toString(), 'bye')
+            socket.end()
+            server.close()
+            resolve()
+          })
+        })
+      })
+
+      server.listen(0, '127.0.0.1', () => {
+        const ws = new WebSocket(`ws://127.0.0.1:${server.address().port}/`)
+        ws.addEventListener('close', () => {})
+      })
     })
   })
 
