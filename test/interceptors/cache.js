@@ -513,6 +513,127 @@ describe('Cache Interceptor', () => {
     }
   })
 
+  test('304 does not overwrite stored content-length and content-encoding', async () => {
+    let revalidationRequests = 0
+    const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
+      res.setHeader('cache-control', 'public, max-age=0, stale-while-revalidate=60')
+      res.setHeader('etag', '"a"')
+
+      if (req.headers['if-none-match']) {
+        revalidationRequests++
+        res.statusCode = 304
+        res.setHeader('cache-control', 'public, max-age=60')
+        res.setHeader('content-length', '999')
+        res.setHeader('content-encoding', 'gzip')
+        res.setHeader('x-updated', '1')
+        res.end()
+        return
+      }
+
+      res.end('asd')
+    }).listen(0)
+
+    const client = new Client(`http://localhost:${server.address().port}`)
+      .compose(interceptors.cache())
+
+    after(async () => {
+      server.close()
+      await client.close()
+    })
+
+    await once(server, 'listening')
+
+    const request = {
+      origin: 'localhost',
+      method: 'GET',
+      path: '/'
+    }
+
+    {
+      const res = await client.request(request)
+      strictEqual(await res.body.text(), 'asd')
+    }
+
+    {
+      // Stale response served while revalidating in the background
+      const res = await client.request(request)
+      strictEqual(await res.body.text(), 'asd')
+    }
+
+    await sleep(100)
+    equal(revalidationRequests, 1)
+
+    {
+      // Served from the entry freshened by the 304
+      const res = await client.request(request)
+      equal(revalidationRequests, 1)
+      strictEqual(res.headers['x-updated'], '1')
+      strictEqual(res.headers['content-length'], '3')
+      strictEqual(res.headers['content-encoding'], undefined)
+      strictEqual(await res.body.text(), 'asd')
+    }
+  })
+
+  test('304 does not add content-length missing from the stored response', async () => {
+    let revalidationRequests = 0
+    const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
+      res.setHeader('cache-control', 'public, max-age=0, stale-while-revalidate=60')
+      res.setHeader('etag', '"a"')
+
+      if (req.headers['if-none-match']) {
+        revalidationRequests++
+        res.statusCode = 304
+        res.setHeader('cache-control', 'public, max-age=60')
+        res.setHeader('content-length', '3')
+        res.setHeader('x-updated', '1')
+        res.end()
+        return
+      }
+
+      // Chunked, so the stored response has no content-length
+      res.write('a')
+      res.end('sd')
+    }).listen(0)
+
+    const client = new Client(`http://localhost:${server.address().port}`)
+      .compose(interceptors.cache())
+
+    after(async () => {
+      server.close()
+      await client.close()
+    })
+
+    await once(server, 'listening')
+
+    const request = {
+      origin: 'localhost',
+      method: 'GET',
+      path: '/'
+    }
+
+    {
+      const res = await client.request(request)
+      strictEqual(res.headers['content-length'], undefined)
+      strictEqual(await res.body.text(), 'asd')
+    }
+
+    {
+      const res = await client.request(request)
+      strictEqual(await res.body.text(), 'asd')
+    }
+
+    await sleep(100)
+    equal(revalidationRequests, 1)
+
+    {
+      const res = await client.request(request)
+      equal(revalidationRequests, 1)
+      strictEqual(res.headers['x-updated'], '1')
+      strictEqual(res.headers['content-length'], undefined)
+      strictEqual(await res.body.text(), 'asd')
+    }
+  })
+
   test('Vary array-valued request headers are matched by value, not mutable reference', async () => {
     let requestsToOrigin = 0
     const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
