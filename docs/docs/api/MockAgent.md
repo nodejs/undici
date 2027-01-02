@@ -619,4 +619,4 @@ console.log(mockAgent.isMockActive) // false
 [`mockAgent.getCallHistory()`]: #mockagentgetcallhistory
 [`mockAgent.pendingInterceptors()`]: #mockagentpendinginterceptors
 [`mockAgent.request()`]: Dispatcher.md#dispatcherrequestoptions-callback
-[`setGlobalDispatcher()`]: Dispatcher.md#setglobaldispatcherdispatcher
+[`setGlobalDispatcher()`]: ../index.md#undicisetglobaldispatcherdispatcher

@@ -512,7 +512,7 @@ production.
 [`'undici:request:headers'`]: #event-undicirequestheaders
 [`ProxyAgent`]: ProxyAgent.md#class-proxyagent
 [`WebSocket`]: WebSocket.md#class-websocket
-[`dedupe`]: Dispatcher.md#dedupe
+[`dedupe`]: Interceptors.md#interceptorsdeduplicateopts
 [`diagnostics_channel`]: https://nodejs.org/api/diagnostics_channel.html
 [`socket.address()`]: https://nodejs.org/api/net.html#socketaddress
 [Debug]: Debug.md

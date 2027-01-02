@@ -274,9 +274,9 @@ requests. Forwarded from the underlying dispatcher's [`'drain'`][] event.
 [`'drain'`]: Dispatcher.md#event-drain
 [`Client`]: Client.md#class-client
 [`ClientStats`]: ClientStats.md
-[`Dispatcher.close()`]: Dispatcher.md#dispatcherclosecallback-promise
+[`Dispatcher.close()`]: Dispatcher.md#dispatcherclosecallback
 [`Dispatcher.connect()`]: Dispatcher.md#dispatcherconnectoptions-callback
-[`Dispatcher.destroy()`]: Dispatcher.md#dispatcherdestroyerror-callback-promise
+[`Dispatcher.destroy()`]: Dispatcher.md#dispatcherdestroyerror-callback
 [`Dispatcher.dispatch()`]: Dispatcher.md#dispatcherdispatchoptions-handler
 [`Dispatcher.pipeline()`]: Dispatcher.md#dispatcherpipelineoptions-handler
 [`Dispatcher.request()`]: Dispatcher.md#dispatcherrequestoptions-callback

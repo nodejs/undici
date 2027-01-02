@@ -354,8 +354,8 @@ await agent.close()
 
 [`Agent`]: Agent.md#class-agent
 [`Dispatcher`]: Dispatcher.md#class-dispatcher
-[`InvalidArgumentError`]: Errors.md#undicierrorsundiciinvalidargumenterror
+[`InvalidArgumentError`]: Errors.md#class-invalidargumenterror
 [`MockAgent`]: MockAgent.md#class-mockagent
-[`UndiciError`]: Errors.md#undicierrorsundicierror
+[`UndiciError`]: Errors.md#class-undicierror
 [`agent.getRecorder()`]: #agentgetrecorder
-[`setGlobalDispatcher()`]: Dispatcher.md#setglobaldispatcherdispatcher
+[`setGlobalDispatcher()`]: ../index.md#undicisetglobaldispatcherdispatcher

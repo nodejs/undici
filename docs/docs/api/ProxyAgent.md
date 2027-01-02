@@ -239,10 +239,10 @@ console.log('response data', await response.json())
 [WHATWG URL Specification]: https://url.spec.whatwg.org
 [`'drain'`]: Dispatcher.md#event-drain
 [`Agent`]: Agent.md#class-agent
-[`Dispatcher.close()`]: Dispatcher.md#dispatcherclosecallback-promise
+[`Dispatcher.close()`]: Dispatcher.md#dispatcherclosecallback
 [`Dispatcher.dispatch()`]: Dispatcher.md#dispatcherdispatchoptions-handler
 [`Dispatcher.request()`]: Dispatcher.md#dispatcherrequestoptions-callback
 [`Socks5ProxyAgent`]: Socks5ProxyAgent.md#class-socks5proxyagent
 [`fetch`]: Fetch.md
 [`request`]: Dispatcher.md#dispatcherrequestoptions-callback
-[`setGlobalDispatcher`]: Dispatcher.md#setglobaldispatcherdispatcher
+[`setGlobalDispatcher`]: ../index.md#undicisetglobaldispatcherdispatcher
