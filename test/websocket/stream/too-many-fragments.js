@@ -10,10 +10,10 @@ const {
 } = require('../../..')
 
 test('Too many fragments via WebSocketStream triggers close 1008', async (t) => {
-  // WebSocketStream reads its dispatcher from the global one (its options
-  // dictionary doesn't accept a dispatcher), so we swap it for the duration
-  // of this test. The fragment-count limit must apply to WebSocketStream
-  // the same way it applies to the WebSocket API.
+  // The test keeps using the global dispatcher to cover the default path used
+  // when WebSocketStream is created without an explicit `dispatcher` option.
+  // The fragment-count limit must apply to WebSocketStream the same way it
+  // applies to the WebSocket API.
   const previous = getGlobalDispatcher()
   const agent = new Agent({
     webSocket: {

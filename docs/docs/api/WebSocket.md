@@ -363,10 +363,18 @@ added: v7.0.0
   * `signal` {AbortSignal|null} An `AbortSignal` that aborts the opening
     handshake and rejects [`webSocketStream.opened`][] and
     [`webSocketStream.closed`][] when triggered. **Default:** `null`.
+  * `dispatcher` {Dispatcher} The dispatcher used to open the connection.
+    **Default:** the global dispatcher.
+  * `headers` {HeadersInit|null} Additional headers to send with the handshake
+    request. (optional)
+
 
 Creates a new `WebSocketStream` and begins connecting to `url`. As with
 [`new WebSocket()`][], a repeated or invalid subprotocol causes a `SyntaxError`
 `DOMException` to be thrown.
+
+The `dispatcher` and `headers` options are undici extensions that mirror
+[`new WebSocket()`][]; they are not available in browsers.
 
 ```mjs
 import { WebSocketStream } from 'undici'

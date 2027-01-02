@@ -153,6 +153,8 @@ interface WebSocketInit {
 interface WebSocketStreamOptions {
   protocols?: string | string[]
   signal?: AbortSignal
+  dispatcher?: Dispatcher
+  headers?: HeadersInit
 }
 
 interface WebSocketCloseInfo {
