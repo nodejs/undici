@@ -3,10 +3,10 @@
 const { createServer } = require('node:http')
 const { describe, test, after } = require('node:test')
 const { once } = require('node:events')
-const { strictEqual, notStrictEqual } = require('node:assert')
+const { strictEqual, notStrictEqual, deepStrictEqual, ok } = require('node:assert')
 const { setTimeout: sleep } = require('node:timers/promises')
 const diagnosticsChannel = require('node:diagnostics_channel')
-const { Client, interceptors } = require('../../index')
+const { Client, Pool, interceptors } = require('../../index')
 const { makeDeduplicationKey } = require('../../lib/util/cache')
 
 describe('Deduplicate Interceptor', () => {
@@ -1512,6 +1512,291 @@ describe('Deduplicate Interceptor', () => {
 
     // The primary request is unaffected
     const res = await primary
+    strictEqual(await res.body.text(), 'response-body')
+  })
+
+  // https://github.com/nodejs/undici/issues/5711
+  test('aborting the primary request leaves the deduplicated requests running', async () => {
+    let requestsToOrigin = 0
+    const reachedOrigin = Promise.withResolvers()
+    const release = Promise.withResolvers()
+    const server = createServer(async (req, res) => {
+      requestsToOrigin++
+      reachedOrigin.resolve()
+      await release.promise
+      res.end('response-body')
+    }).listen(0)
+
+    const client = new Client(`http://localhost:${server.address().port}`)
+      .compose(interceptors.deduplicate())
+
+    after(async () => {
+      release.resolve()
+      server.close()
+      await client.close()
+    })
+
+    await once(server, 'listening')
+
+    const abortController = new AbortController()
+
+    const primary = client.request({ origin: 'localhost', method: 'GET', path: '/', signal: abortController.signal })
+    const deduplicated = client.request({ origin: 'localhost', method: 'GET', path: '/' })
+    const primaryOutcome = primary.then(() => 'resolved', err => err)
+
+    await reachedOrigin.promise
+    abortController.abort()
+    strictEqual((await primaryOutcome)?.name, 'AbortError')
+
+    release.resolve()
+    const res = await deduplicated
+    strictEqual(res.statusCode, 200)
+    strictEqual(await res.body.text(), 'response-body')
+    strictEqual(requestsToOrigin, 1)
+  })
+
+  test('a primary request that stops reading and aborts does not stall the deduplicated requests', async () => {
+    const payload = 'a'.repeat(1024 * 1024)
+    const server = createServer((req, res) => {
+      res.end(payload)
+    }).listen(0)
+
+    const client = new Client(`http://localhost:${server.address().port}`)
+      .compose(interceptors.deduplicate())
+
+    after(async () => {
+      server.close()
+      await client.close()
+    })
+
+    await once(server, 'listening')
+
+    const paused = Promise.withResolvers()
+    let primaryController
+    client.dispatch({ origin: 'localhost', method: 'GET', path: '/' }, {
+      onRequestStart (controller) {
+        primaryController = controller
+      },
+      onResponseData (controller) {
+        controller.pause()
+        paused.resolve()
+      },
+      onResponseError () {}
+    })
+    const deduplicated = client.request({ origin: 'localhost', method: 'GET', path: '/' })
+
+    await paused.promise
+    primaryController.abort(new Error('primary gave up'))
+    strictEqual(primaryController.aborted, true)
+
+    const res = await deduplicated
+    strictEqual((await res.body.text()).length, payload.length)
+  })
+
+  test('aborting every request of a deduplicated group aborts the request to the origin', async () => {
+    const reachedOrigin = Promise.withResolvers()
+    const originClosed = Promise.withResolvers()
+    const server = createServer((req, res) => {
+      res.on('close', originClosed.resolve)
+      reachedOrigin.resolve()
+    }).listen(0)
+
+    const client = new Client(`http://localhost:${server.address().port}`)
+      .compose(interceptors.deduplicate())
+
+    const events = []
+    const onPendingRequests = (message) => events.push(message.type)
+    diagnosticsChannel.subscribe('undici:request:pending-requests', onPendingRequests)
+
+    after(async () => {
+      diagnosticsChannel.unsubscribe('undici:request:pending-requests', onPendingRequests)
+      server.close()
+      await client.close()
+    })
+
+    await once(server, 'listening')
+
+    const primaryAbort = new AbortController()
+    const deduplicatedAbort = new AbortController()
+
+    const primary = client.request({ origin: 'localhost', method: 'GET', path: '/', signal: primaryAbort.signal })
+    const deduplicated = client.request({ origin: 'localhost', method: 'GET', path: '/', signal: deduplicatedAbort.signal })
+    const primaryOutcome = primary.then(() => 'resolved', err => err)
+    const deduplicatedOutcome = deduplicated.then(() => 'resolved', err => err)
+
+    await reachedOrigin.promise
+
+    primaryAbort.abort()
+    strictEqual((await primaryOutcome)?.name, 'AbortError')
+    deepStrictEqual(events, ['added'])
+
+    deduplicatedAbort.abort()
+    strictEqual((await deduplicatedOutcome)?.name, 'AbortError')
+    await originClosed.promise
+    deepStrictEqual(events, ['added', 'removed'])
+  })
+
+  test('aborting the primary request before it starts leaves the deduplicated requests running', async () => {
+    let requestsToOrigin = 0
+    const server = createServer((req, res) => {
+      requestsToOrigin++
+      res.end('response-body')
+    }).listen(0)
+
+    const client = new Client(`http://localhost:${server.address().port}`)
+      .compose(interceptors.deduplicate())
+
+    after(async () => {
+      server.close()
+      await client.close()
+    })
+
+    await once(server, 'listening')
+
+    const abortController = new AbortController()
+
+    const primary = client.request({ origin: 'localhost', method: 'GET', path: '/', signal: abortController.signal })
+    const deduplicated = client.request({ origin: 'localhost', method: 'GET', path: '/' })
+    const primaryOutcome = primary.then(() => 'resolved', err => err)
+
+    // The client has not connected yet.
+    abortController.abort()
+    strictEqual((await primaryOutcome)?.name, 'AbortError')
+
+    const res = await deduplicated
+    strictEqual(await res.body.text(), 'response-body')
+    strictEqual(requestsToOrigin, 1)
+  })
+
+  test('aborting the primary request in a pool queue leaves the deduplicated requests running', async () => {
+    const reachedOrigin = Promise.withResolvers()
+    const release = Promise.withResolvers()
+    const server = createServer(async (req, res) => {
+      if (req.url === '/busy') {
+        reachedOrigin.resolve()
+        await release.promise
+      }
+      res.end('response-body')
+    }).listen(0)
+
+    const pool = new Pool(`http://localhost:${server.address().port}`, { connections: 1, pipelining: 1 })
+      .compose(interceptors.deduplicate())
+
+    after(async () => {
+      release.resolve()
+      server.close()
+      await pool.close()
+    })
+
+    await once(server, 'listening')
+
+    const busy = pool.request({ origin: 'localhost', method: 'GET', path: '/busy' })
+    await reachedOrigin.promise
+
+    const abortController = new AbortController()
+
+    const primary = pool.request({ origin: 'localhost', method: 'GET', path: '/', signal: abortController.signal })
+    const deduplicated = pool.request({ origin: 'localhost', method: 'GET', path: '/' })
+    const primaryOutcome = primary.then(() => 'resolved', err => err)
+
+    abortController.abort()
+    strictEqual((await primaryOutcome)?.name, 'AbortError')
+
+    release.resolve()
+    await (await busy).body.dump()
+    const res = await deduplicated
+    strictEqual(await res.body.text(), 'response-body')
+  })
+
+  test('aborting every caller while the shared request is queued settles them all', async () => {
+    const reachedOrigin = Promise.withResolvers()
+    const release = Promise.withResolvers()
+    const server = createServer(async (req, res) => {
+      if (req.url === '/busy') {
+        reachedOrigin.resolve()
+        await release.promise
+      }
+      res.end('response-body')
+    }).listen(0)
+
+    const pool = new Pool(`http://localhost:${server.address().port}`, { connections: 1, pipelining: 1 })
+      .compose(interceptors.deduplicate())
+
+    after(async () => {
+      release.resolve()
+      server.close()
+      await pool.close()
+    })
+
+    await once(server, 'listening')
+
+    pool.request({ origin: 'localhost', method: 'GET', path: '/busy' })
+    await reachedOrigin.promise
+
+    const events = []
+    const onPendingRequests = (message) => events.push(message.type)
+    diagnosticsChannel.subscribe('undici:request:pending-requests', onPendingRequests)
+    after(() => diagnosticsChannel.unsubscribe('undici:request:pending-requests', onPendingRequests))
+
+    const primaryAbort = new AbortController()
+    const deduplicatedAbort = new AbortController()
+    const primary = pool.request({ origin: 'localhost', method: 'GET', path: '/', signal: primaryAbort.signal })
+    const deduplicated = pool.request({ origin: 'localhost', method: 'GET', path: '/', signal: deduplicatedAbort.signal })
+
+    const outcomes = Promise.all([primary, deduplicated].map(request =>
+      request.then(() => 'resolved', err => err)
+    ))
+
+    primaryAbort.abort()
+    deduplicatedAbort.abort()
+
+    const settled = await Promise.race([
+      outcomes.then(outcomes => outcomes.map(outcome => outcome?.name)),
+      sleep(1000).then(() => null)
+    ])
+    deepStrictEqual(settled, ['AbortError', 'AbortError'])
+    ok(events.includes('removed'))
+  })
+
+  test('aborting the primary request does not cancel a redirect that the deduplicated requests follow', async () => {
+    const reachedOrigin = Promise.withResolvers()
+    const release = Promise.withResolvers()
+    const server = createServer(async (req, res) => {
+      if (req.url === '/') {
+        reachedOrigin.resolve()
+        await release.promise
+        res.writeHead(302, { location: '/target' })
+        res.end()
+        return
+      }
+      res.end('response-body')
+    }).listen(0)
+
+    const origin = `http://localhost:${server.address().port}`
+    const client = new Client(origin)
+      .compose(interceptors.redirect({ maxRedirections: 1 }), interceptors.deduplicate())
+
+    after(async () => {
+      release.resolve()
+      server.close()
+      await client.close()
+    })
+
+    await once(server, 'listening')
+
+    const abortController = new AbortController()
+
+    const primary = client.request({ origin, method: 'GET', path: '/', signal: abortController.signal })
+    const deduplicated = client.request({ origin, method: 'GET', path: '/' })
+    const primaryOutcome = primary.then(() => 'resolved', err => err)
+
+    await reachedOrigin.promise
+    abortController.abort()
+    strictEqual((await primaryOutcome)?.name, 'AbortError')
+
+    release.resolve()
+    const res = await deduplicated
+    strictEqual(res.statusCode, 200)
     strictEqual(await res.body.text(), 'response-body')
   })
 })
