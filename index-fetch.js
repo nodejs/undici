@@ -1,6 +1,8 @@
 'use strict'
 
 const { getGlobalDispatcher, setGlobalDispatcher } = require('./lib/global')
+const Agent = require('./lib/dispatcher/agent')
+const ProxyAgent = require('./lib/dispatcher/proxy-agent')
 const EnvHttpProxyAgent = require('./lib/dispatcher/env-http-proxy-agent')
 const fetchImpl = require('./lib/web/fetch').fetch
 
@@ -60,6 +62,8 @@ const api = require('./lib/api')
 const Dispatcher = require('./lib/dispatcher/dispatcher')
 Object.assign(Dispatcher.prototype, api)
 // Expose the fetch implementation to be enabled in Node.js core via a flag
+module.exports.Agent = Agent
+module.exports.ProxyAgent = ProxyAgent
 module.exports.EnvHttpProxyAgent = EnvHttpProxyAgent
 module.exports.getGlobalDispatcher = getGlobalDispatcher
 module.exports.setGlobalDispatcher = setGlobalDispatcher
