@@ -70,7 +70,8 @@
       "cases": [
         {
           "name": "MessageEvent.origin is the origin of the final URL after a cross-origin redirect",
-          "success": true
+          "success": false,
+          "message": "assert_unreached: error event Reached unreachable code"
         }
       ]
     },
@@ -1139,11 +1140,13 @@
             },
             {
               "name": "Fetch /fetch/api/basic/../resources/redirect.py?location=http://www1.web-platform.test:8000/fetch/api/resources/top.txt with same-origin mode",
-              "success": true
+              "success": false,
+              "message": "assert_unreached: Should have rejected: undefined Reached unreachable code"
             },
             {
               "name": "Fetch /fetch/api/basic/../resources/redirect.py?location=https://web-platform.test:8443/fetch/api/resources/top.txt with same-origin mode",
-              "success": true
+              "success": false,
+              "message": "assert_unreached: Should have rejected: undefined Reached unreachable code"
             },
             {
               "name": "Fetch http://web-platform.test:8000/fetch/api/resources/top.txt with same-origin mode",
@@ -4690,7 +4693,8 @@
             },
             {
               "name": "Redirect 301: same origin to cors",
-              "success": true
+              "success": false,
+              "message": "assert_equals: Origin is correctly set after redirect expected \"http://web-platform.test:8000\" but got \"\""
             },
             {
               "name": "Redirect 302: cors to another cors",
@@ -4709,7 +4713,8 @@
             },
             {
               "name": "Redirect 302: same origin to cors",
-              "success": true
+              "success": false,
+              "message": "assert_equals: Origin is correctly set after redirect expected \"http://web-platform.test:8000\" but got \"\""
             },
             {
               "name": "Redirect 303: cors to another cors",
@@ -4728,7 +4733,8 @@
             },
             {
               "name": "Redirect 303: same origin to cors",
-              "success": true
+              "success": false,
+              "message": "assert_equals: Origin is correctly set after redirect expected \"http://web-platform.test:8000\" but got \"\""
             },
             {
               "name": "Redirect 307: cors to another cors",
@@ -4747,7 +4753,8 @@
             },
             {
               "name": "Redirect 307: same origin to cors",
-              "success": true
+              "success": false,
+              "message": "assert_equals: Origin is correctly set after redirect expected \"http://web-platform.test:8000\" but got \"\""
             },
             {
               "name": "Redirect 308: cors to another cors",
@@ -4766,7 +4773,8 @@
             },
             {
               "name": "Redirect 308: same origin to cors",
-              "success": true
+              "success": false,
+              "message": "assert_equals: Origin is correctly set after redirect expected \"http://web-platform.test:8000\" but got \"\""
             }
           ]
         },
@@ -6721,11 +6729,13 @@
           "cases": [
             {
               "name": "original => remote => original with mode: \"cors\"",
-              "success": true
+              "success": false,
+              "message": "assert_equals: expected \"cors\" but got \"basic\""
             },
             {
               "name": "original => remote => original with mode: \"no-cors\"",
-              "success": true
+              "success": false,
+              "message": "assert_equals: expected \"opaque\" but got \"basic\""
             }
           ]
         },
@@ -7459,7 +7469,8 @@
             },
             {
               "name": "[GET] Redirect 301 Same origin to other origin",
-              "success": true
+              "success": false,
+              "message": "assert_equals: Check origin header expected (string) \"http://web-platform.test:8000\" but got (object) null"
             },
             {
               "name": "[GET] Redirect 301 Same origin to same origin",
@@ -7477,7 +7488,8 @@
             },
             {
               "name": "[GET] Redirect 302 Same origin to other origin",
-              "success": true
+              "success": false,
+              "message": "assert_equals: Check origin header expected (string) \"http://web-platform.test:8000\" but got (object) null"
             },
             {
               "name": "[GET] Redirect 302 Same origin to same origin",
@@ -7495,7 +7507,8 @@
             },
             {
               "name": "[GET] Redirect 303 Same origin to other origin",
-              "success": true
+              "success": false,
+              "message": "assert_equals: Check origin header expected (string) \"http://web-platform.test:8000\" but got (object) null"
             },
             {
               "name": "[GET] Redirect 303 Same origin to same origin",
@@ -7513,7 +7526,8 @@
             },
             {
               "name": "[GET] Redirect 307 Same origin to other origin",
-              "success": true
+              "success": false,
+              "message": "assert_equals: Check origin header expected (string) \"http://web-platform.test:8000\" but got (object) null"
             },
             {
               "name": "[GET] Redirect 307 Same origin to same origin",
@@ -7531,7 +7545,8 @@
             },
             {
               "name": "[GET] Redirect 308 Same origin to other origin",
-              "success": true
+              "success": false,
+              "message": "assert_equals: Check origin header expected (string) \"http://web-platform.test:8000\" but got (object) null"
             },
             {
               "name": "[GET] Redirect 308 Same origin to same origin",
@@ -7549,7 +7564,8 @@
             },
             {
               "name": "[POST] Redirect 301 Same origin to other origin",
-              "success": true
+              "success": false,
+              "message": "assert_equals: Check origin header expected (string) \"http://web-platform.test:8000\" but got (object) null"
             },
             {
               "name": "[POST] Redirect 301 Same origin to same origin",
@@ -7567,7 +7583,8 @@
             },
             {
               "name": "[POST] Redirect 302 Same origin to other origin",
-              "success": true
+              "success": false,
+              "message": "assert_equals: Check origin header expected (string) \"http://web-platform.test:8000\" but got (object) null"
             },
             {
               "name": "[POST] Redirect 302 Same origin to same origin",
@@ -7585,7 +7602,8 @@
             },
             {
               "name": "[POST] Redirect 303 Same origin to other origin",
-              "success": true
+              "success": false,
+              "message": "assert_equals: Check origin header expected (string) \"http://web-platform.test:8000\" but got (object) null"
             },
             {
               "name": "[POST] Redirect 303 Same origin to same origin",
