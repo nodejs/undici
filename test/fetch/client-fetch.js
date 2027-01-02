@@ -711,3 +711,13 @@ test('Receiving non-Latin1 headers', async (t) => {
   t.assert.deepStrictEqual(cdHeaders, ContentDisposition)
   t.assert.deepStrictEqual(lengths, [30, 34, 94, 104, 90])
 })
+
+// https://github.com/nodejs/undici/issues/3741
+test('fetching a file: URL rejects with a descriptive error', async (t) => {
+  await t.assert.rejects(fetch('file:///path/to/file.txt'), (err) => {
+    t.assert.ok(err instanceof TypeError)
+    t.assert.strictEqual(err.message, 'fetch failed')
+    t.assert.strictEqual(err.cause.message, 'file scheme is not supported by fetch')
+    return true
+  })
+})
