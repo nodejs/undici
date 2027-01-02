@@ -3624,13 +3624,14 @@ describe('Cache Interceptor', () => {
   })
 
   test('stale-while-revalidate returns stale immediately and revalidates in background (RFC 5861)', async () => {
+    const clock = FakeTimers.install({ toFake: ['Date'] })
+
     let requestsToOrigin = 0
     let revalidationRequests = 0
     let serverResponse = 'original-response'
 
     const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
-      const responseDate = new Date()
-      res.setHeader('date', responseDate.toUTCString())
+      res.setHeader('date', new Date().toUTCString())
       res.setHeader('cache-control', 'max-age=1, stale-while-revalidate=10')
 
       if (req.headers['if-modified-since']) {
@@ -3650,6 +3651,7 @@ describe('Cache Interceptor', () => {
     after(async () => {
       server.close()
       await client.close()
+      clock.uninstall()
     })
 
     await once(server, 'listening')
@@ -3668,13 +3670,13 @@ describe('Cache Interceptor', () => {
     }
 
     // Wait for response to become stale
-    await sleep(1100)
+    clock.tick(1100)
 
     // Request stale content - should return immediately with stale content
-    const startTime = Date.now()
+    const startTime = performance.now()
     {
       const res = await client.request(request)
-      const responseTime = Date.now() - startTime
+      const responseTime = performance.now() - startTime
 
       // Should return stale content immediately (< 50ms)
       equal(res.statusCode, 200)
@@ -3695,12 +3697,13 @@ describe('Cache Interceptor', () => {
   })
 
   test('stale-while-revalidate updates cache after background revalidation (receiving new data)', async () => {
+    const clock = FakeTimers.install({ toFake: ['Date'] })
+
     let requestsToOrigin = 0
     let revalidationRequests = 0
 
     const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
-      const responseDate = new Date()
-      res.setHeader('date', responseDate.toUTCString())
+      res.setHeader('date', new Date().toUTCString())
       res.setHeader('cache-control', 'max-age=1, stale-while-revalidate=10')
 
       if (req.headers['if-modified-since']) {
@@ -3719,6 +3722,7 @@ describe('Cache Interceptor', () => {
     after(async () => {
       server.close()
       await client.close()
+      clock.uninstall()
     })
 
     await once(server, 'listening')
@@ -3737,7 +3741,7 @@ describe('Cache Interceptor', () => {
     }
 
     // Wait for staleness
-    await sleep(1100)
+    clock.tick(1100)
 
     // First stale request - gets stale content immediately
     {
@@ -3751,9 +3755,9 @@ describe('Cache Interceptor', () => {
     // is flaky on slow/loaded CI runners (the revalidation round-trip plus
     // cache write can take longer than a hardcoded delay).
     {
-      const deadline = Date.now() + 5000
+      const deadline = performance.now() + 5000
       let body = 'original-response'
-      while (Date.now() < deadline && body === 'original-response') {
+      while (performance.now() < deadline && body === 'original-response') {
         const res = await client.request(request)
         body = await res.body.text()
         if (body === 'original-response') {

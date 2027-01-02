@@ -17,6 +17,7 @@ const net = require('node:net')
 const { Readable, Writable } = require('node:stream')
 const { test } = require('node:test')
 const { tspl } = require('@matteo.collina/tspl')
+const FakeTimers = require('@sinonjs/fake-timers')
 
 const { Client, Pool, Agent, interceptors, cacheStores } = require('..')
 
@@ -497,9 +498,13 @@ test('an abort during a stale-if-error revalidation does not serve the stale res
 })
 
 test('the caller\'s abort does not cancel a background revalidation', async (t) => {
+  const clock = FakeTimers.install({ toFake: ['Date'] })
+  t.after(() => clock.uninstall())
+
   let requests = 0
   const server = createServer((req, res) => {
     requests++
+    res.setHeader('date', new Date().toUTCString())
     res.setHeader('cache-control', 'max-age=1, stale-while-revalidate=60')
     res.end('cached')
   })
@@ -519,7 +524,7 @@ test('the caller\'s abort does not cancel a background revalidation', async (t) 
   t.after(() => client.destroy())
   await (await client.compose(interceptors.cache({ store })).request({ path: '/', method: 'GET' })).body.dump()
   await client.close()
-  await new Promise(resolve => setTimeout(resolve, 1100))
+  clock.tick(1100)
 
   // The stale entry is served and revalidated in the background, on a
   // connection that never opens.
