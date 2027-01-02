@@ -787,6 +787,52 @@ describe('Cache Interceptor', () => {
     }
   })
 
+  for (const { statusCode, body, expected } of [
+    { statusCode: 304, body: '', expected: 'cached' },
+    { statusCode: 200, body: 'fresh', expected: 'fresh' },
+    { statusCode: 503, body: 'unavailable', expected: 'cached' } // stale-if-error
+  ]) {
+    test(`revalidates when the origin sends early hints before a ${statusCode}`, async () => {
+      let requestsToOrigin = 0
+      const server = createServer({ joinDuplicateHeaders: true }, (req, res) => {
+        requestsToOrigin++
+        res.setHeader('cache-control', 'max-age=0, stale-if-error=60')
+        res.setHeader('etag', '"asd123"')
+        res.writeEarlyHints({ link: '</style.css>; rel=preload; as=style' })
+        if (req.headers['if-none-match'] === '"asd123"') {
+          res.statusCode = statusCode
+          res.end(body)
+        } else {
+          res.end('cached')
+        }
+      }).listen(0)
+
+      const client = new Client(`http://localhost:${server.address().port}`)
+        .compose(interceptors.cache())
+
+      after(async () => {
+        server.close()
+        await client.close()
+      })
+
+      await once(server, 'listening')
+
+      const request = { origin: 'localhost', method: 'GET', path: '/' }
+
+      {
+        const res = await client.request(request)
+        strictEqual(await res.body.text(), 'cached')
+      }
+
+      {
+        const res = await client.request(request)
+        strictEqual(res.statusCode, 200)
+        strictEqual(await res.body.text(), expected)
+        strictEqual(requestsToOrigin, 2)
+      }
+    })
+  }
+
   test('stores response with max-age=0 and etag, revalidates it on reuse', async () => {
     let requestsToOrigin = 0
     let revalidationRequests = 0
