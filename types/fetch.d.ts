@@ -27,7 +27,7 @@ export type BodyInit =
   | null
   | string
 
-export class BodyMixin {
+export interface BodyMixin {
   readonly body: ReadableStream | null
   readonly bodyUsed: boolean
 
@@ -178,7 +178,9 @@ export type RequestRedirect = 'error' | 'follow' | 'manual'
 
 export type RequestDuplex = 'half'
 
-export declare class Request extends BodyMixin {
+export interface Request extends BodyMixin {}
+
+export declare class Request {
   constructor (input: RequestInfo, init?: RequestInit)
 
   readonly cache: RequestCache
@@ -216,7 +218,9 @@ export type ResponseType =
 
 export type ResponseRedirectStatus = 301 | 302 | 303 | 307 | 308
 
-export declare class Response extends BodyMixin {
+export interface Response extends BodyMixin {}
+
+export declare class Response {
   constructor (body?: BodyInit, init?: ResponseInit)
 
   readonly headers: Headers
