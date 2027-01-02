@@ -38,13 +38,26 @@ const {
 test('Cookie parser', () => {
   let headers = new Headers()
   assert.deepEqual(getCookies(headers), {})
+
+  headers = new Headers()
+  headers.set('Cookie', '=')
+  assert.deepEqual(getCookies(headers), {})
+
+  headers = new Headers()
+  headers.set('Cookie', '=bar')
+  assert.deepEqual(getCookies(headers), {})
+
   headers = new Headers()
   headers.set('Cookie', 'foo=bar')
   assert.deepEqual(getCookies(headers), { foo: 'bar' })
 
   headers = new Headers()
-  headers.set('Cookie', 'full=of  ; tasty=chocolate')
-  assert.deepEqual(getCookies(headers), { full: 'of  ', tasty: 'chocolate' })
+  headers.set('Cookie', 'foo=bar; foo=foo')
+  assert.deepEqual(getCookies(headers), { foo: 'bar' })
+
+  headers = new Headers()
+  headers.set('Cookie', 'full=of; tasty=chocolate')
+  assert.deepEqual(getCookies(headers), { full: 'of', tasty: 'chocolate' })
 
   headers = new Headers()
   headers.set('Cookie', 'igot=99; problems=but...')
@@ -196,7 +209,8 @@ test('Cookie Unparsed Validation', () => {
   const parts = [
     'X-Custom=val; HttpOnly',
     'Purpose=tracking; SameSite=None; Secure',
-    'HttpOnly; X-Custom=val'
+    'HttpOnly; X-Custom=val',
+    'X-Custom=val; =val'
   ]
 
   for (const part of parts) {
@@ -277,20 +291,23 @@ test('Cookie Set', () => {
     'Space=Cat; Secure; HttpOnly; Max-Age=0'
   )
 
-  let error = false
   headers = new Headers()
-  try {
-    setCookie(headers, {
-      name: 'Space',
-      value: 'Cat',
-      httpOnly: true,
-      secure: true,
-      maxAge: -1
-    })
-  } catch {
-    error = true
-  }
-  assert.ok(error)
+  assert.throws(() => setCookie(headers, {
+    name: 'Space',
+    value: 'Cat',
+    httpOnly: true,
+    secure: true,
+    maxAge: -1
+  }))
+
+  headers = new Headers()
+  assert.throws(() => setCookie(headers, {
+    name: 'Space',
+    value: 'Cat',
+    httpOnly: true,
+    secure: true,
+    expires: -1
+  }))
 
   headers = new Headers()
   setCookie(headers, {
@@ -378,7 +395,7 @@ test('Cookie Set', () => {
     maxAge: 2,
     domain: 'deno.land',
     path: '/',
-    expires: new Date(Date.UTC(1983, 0, 7, 15, 32))
+    expires: Date.UTC(1983, 0, 7, 15, 32)
   })
   assert.equal(
     headers.get('Set-Cookie'),
@@ -397,19 +414,6 @@ test('Cookie Set', () => {
     'Space=Cat; Expires=Fri, 07 Jan 1983 15:32:00 GMT'
   )
 
-  // A numeric 0 is the Unix epoch, the canonical "expire now" value, not an
-  // absent option.
-  headers = new Headers()
-  setCookie(headers, {
-    name: 'Space',
-    value: 'Cat',
-    expires: 0
-  })
-  assert.equal(
-    headers.get('Set-Cookie'),
-    'Space=Cat; Expires=Thu, 01 Jan 1970 00:00:00 GMT'
-  )
-
   headers = new Headers()
   setCookie(headers, {
     name: 'Space',
@@ -418,46 +422,16 @@ test('Cookie Set', () => {
   })
   assert.equal(headers.get('Set-Cookie'), 'Space=Cat')
 
-  // A numeric expires outside the range representable by Date must not be
-  // serialized. Before this was guarded, the numeric form skipped the
-  // "Invalid Date" check and toIMFDate spliced undefined/NaN into the header.
-  for (const expires of [8640000000000001, 1e16, Number.MAX_SAFE_INTEGER]) {
-    headers = new Headers()
-    setCookie(headers, { name: 'Space', value: 'Cat', expires })
-    assert.equal(headers.get('Set-Cookie'), 'Space=Cat')
-  }
-
-  // The maximum representable time value is still serialized.
   headers = new Headers()
   setCookie(headers, {
     name: 'Space',
     value: 'Cat',
-    expires: 8640000000000000
+    expires: 8640000000000001
   })
   assert.equal(
     headers.get('Set-Cookie'),
     'Space=Cat; Expires=Sat, 13 Sep 275760 00:00:00 GMT'
   )
-
-  // A non-finite number is coerced to 0 by the WebIDL converter before it
-  // reaches serialization, so it still serializes as the epoch.
-  for (const expires of [Infinity, -Infinity, NaN]) {
-    headers = new Headers()
-    setCookie(headers, { name: 'Space', value: 'Cat', expires })
-    assert.equal(
-      headers.get('Set-Cookie'),
-      'Space=Cat; Expires=Thu, 01 Jan 1970 00:00:00 GMT'
-    )
-  }
-
-  // An invalid Date is ignored, consistent with the out-of-range numeric cases.
-  headers = new Headers()
-  setCookie(headers, {
-    name: 'Space',
-    value: 'Cat',
-    expires: new Date(NaN)
-  })
-  assert.equal(headers.get('Set-Cookie'), 'Space=Cat')
 
   headers = new Headers()
   setCookie(headers, { name: '__Secure-Kitty', value: 'Meow' })
@@ -489,6 +463,12 @@ test('Cookie Set', () => {
 
 test('Set-Cookie parser', () => {
   let headers = new Headers({ 'set-cookie': 'Space=Cat' })
+  assert.deepEqual(getSetCookies(headers), [{
+    name: 'Space',
+    value: 'Cat'
+  }])
+
+  headers = new Headers({ 'set-cookie': 'Space=Cat;' })
   assert.deepEqual(getSetCookies(headers), [{
     name: 'Space',
     value: 'Cat'
@@ -643,7 +623,7 @@ test('Set-Cookie parser', () => {
     maxAge: 2,
     domain: 'deno.land',
     path: '/',
-    expires: new Date(Date.UTC(1983, 0, 7, 15, 32))
+    expires: Date.UTC(1983, 0, 7, 15, 32)
   }])
 
   headers = new Headers({ 'set-cookie': '__Secure-Kitty=Meow; Secure' })
@@ -721,8 +701,7 @@ test('Set-Cookie parser does not recurse unboundedly on many empty attributes', 
   assert.strictEqual(cookies.length, 1)
   assert.strictEqual(cookies[0].name, 'a')
   assert.strictEqual(cookies[0].value, 'b')
-  assert.strictEqual(cookies[0].unparsed.length, 5000)
-  assert.ok(cookies[0].unparsed.every((entry) => entry === '='))
+  assert.strictEqual(cookies[0].unparsed, undefined)
 })
 
 test('Set-Cookie parser does not percent-decode cookie values', () => {

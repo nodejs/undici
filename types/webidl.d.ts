@@ -147,6 +147,11 @@ interface WebidlConverters {
   ['unsigned short'] (V: unknown, flags?: number): number
 
   /**
+   * @see https://webidl.spec.whatwg.org/#es-double
+   */
+  double (V: unknown): number
+
+  /**
    * @see https://webidl.spec.whatwg.org/#idl-ArrayBuffer
    */
   ArrayBuffer (

@@ -5,7 +5,7 @@ import type { Headers } from './fetch'
 export interface Cookie {
   name: string
   value: string
-  expires?: Date | number
+  expires?: number
   maxAge?: number
   domain?: string
   path?: string
