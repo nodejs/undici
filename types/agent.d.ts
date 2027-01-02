@@ -21,7 +21,7 @@ declare class Agent extends Dispatcher {
 declare namespace Agent {
   export interface Options extends Pool.Options {
     /** Default: `(origin, opts) => new Pool(origin, opts)`. */
-    factory?(origin: string | URL, opts: Object): Dispatcher;
+    factory?(origin: string | URL, opts: Object, dispatchOpts?: Agent.DispatchOptions): Dispatcher;
     maxOrigins?: number
   }
 

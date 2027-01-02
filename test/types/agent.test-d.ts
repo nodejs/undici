@@ -6,6 +6,14 @@ import { URL } from 'node:url'
 expectAssignable<Agent>(new Agent())
 expectAssignable<Agent>(new Agent({}))
 expectAssignable<Agent>(new Agent({ factory: () => new Dispatcher() }))
+expectAssignable<Agent>(new Agent({
+  factory: (origin, opts, dispatchOpts) => {
+    expectAssignable<string | URL>(origin)
+    expectAssignable<Object>(opts)
+    expectAssignable<Agent.DispatchOptions | undefined>(dispatchOpts)
+    return new Dispatcher()
+  }
+}))
 
 {
   const agent = new Agent()
