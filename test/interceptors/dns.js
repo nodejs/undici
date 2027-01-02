@@ -1803,6 +1803,78 @@ test('Should handle max cached items', async t => {
   t.equal(await response3.body.text(), 'hello world! (x2)')
 })
 
+async function setupFullCache (t, records) {
+  const clock = FakeTimers.install({ toFake: ['Date'] })
+  const lookups = []
+  const hostnames = []
+
+  const server = createServer({ joinDuplicateHeaders: true }, (req, res) => res.end('ok'))
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const localOrigin = `http://127.0.0.1:${server.address().port}`
+
+  const client = new Agent().compose([
+    dispatch => (opts, handler) => {
+      hostnames.push(new URL(opts.origin).hostname)
+      return dispatch({ ...opts, origin: localOrigin }, handler)
+    },
+    dns({
+      maxItems: 1,
+      maxTTL: 1000,
+      lookup (origin, _opts, cb) {
+        lookups.push(origin.hostname)
+        cb(null, records.map(record => ({ ...record })))
+      }
+    })
+  ])
+
+  t.after(async () => {
+    clock.uninstall()
+    await client.close()
+    server.close()
+    await once(server, 'close')
+  })
+
+  const get = async hostname => {
+    const { body } = await client.request({ method: 'GET', path: '/', origin: `http://${hostname}` })
+    await body.dump()
+  }
+
+  return { clock, lookups, hostnames, get }
+}
+
+test('Should cache a new hostname once a full cache holds an expired one', async t => {
+  const { clock, lookups, hostnames, get } = await setupFullCache(t, [
+    { address: '127.0.0.1', family: 4, ttl: 100 }
+  ])
+  t = tspl(t, { plan: 2 })
+
+  await get('a.test')
+  await get('b.test')
+  clock.tick(101)
+  await get('b.test')
+  await get('b.test')
+
+  t.deepStrictEqual(lookups, ['a.test', 'b.test'])
+  t.deepStrictEqual(hostnames, ['127.0.0.1', 'b.test', '127.0.0.1', '127.0.0.1'])
+})
+
+test('Should keep a hostname in a full cache while any of its records is fresh', async t => {
+  const { clock, lookups, hostnames, get } = await setupFullCache(t, [
+    { address: '::1', family: 6, ttl: 100 },
+    { address: '127.0.0.1', family: 4, ttl: 500 }
+  ])
+  t = tspl(t, { plan: 2 })
+
+  await get('a.test')
+  clock.tick(101)
+  await get('b.test')
+  await get('a.test')
+
+  t.deepStrictEqual(lookups, ['a.test'])
+  t.deepStrictEqual(hostnames, ['127.0.0.1', 'b.test', '127.0.0.1'])
+})
+
 test('Should support external storage', async t => {
   t = tspl(t, { plan: 9 })
 
